@@ -1,0 +1,180 @@
+//! Strider's window manager core.
+//!
+//! Two ways to run it (DESIGN.md 3.1):
+//! - [`run`]: on the calling thread until quit (the terminal `strider.exe`).
+//! - [`spawn`]: on its own thread (T2), controlled through a [`CoreHandle`]
+//!   by the settings app (T1).
+
+mod anim;
+mod rescue;
+mod session;
+mod settings;
+mod wm;
+
+use std::cell::{Cell, RefCell};
+use std::collections::VecDeque;
+use std::sync::mpsc::{self, Receiver, Sender, SyncSender};
+use std::time::Duration;
+
+use strider_platform::host::{Host, QuitHandle};
+use strider_platform::{console, dpi, events};
+
+pub use anim::AnimMode;
+pub use rescue::rescue_offscreen;
+pub use settings::{Combo, Rule, Settings, key_names};
+pub use strider_layout::layout::Align;
+pub use wm::{
+    Action, AppWindow, BINDINGS, Command, DisplayInfo, HotkeyStatus, Options, Report, combo_name,
+};
+use wm::{Input, Wm};
+
+thread_local! {
+    static WM: RefCell<Option<Wm>> = const { RefCell::new(None) };
+    static QUEUE: RefCell<VecDeque<Input>> = const { RefCell::new(VecDeque::new()) };
+    static BUSY: Cell<bool> = const { Cell::new(false) };
+}
+
+/// Every hook event and hidden-window message comes through here.
+///
+/// Handling one input can cause Windows to deliver another before we're
+/// done (re-entrancy). Instead of touching the WM twice at once, nested
+/// inputs are queued and handled right after, in order.
+fn feed(input: Input) {
+    QUEUE.with(|q| q.borrow_mut().push_back(input));
+    if BUSY.with(|b| b.replace(true)) {
+        return;
+    }
+    loop {
+        let next = QUEUE.with(|q| q.borrow_mut().pop_front());
+        let Some(input) = next else { break };
+        WM.with(|w| {
+            if let Some(wm) = w.borrow_mut().as_mut() {
+                wm.handle(input);
+            }
+        });
+    }
+    BUSY.with(|b| b.set(false));
+}
+
+/// On a panic, put windows back before the process dies.
+fn install_panic_hook() {
+    let previous = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |info| {
+        let n = rescue::restore_all();
+        eprintln!("Strider crashed; restored {n} windows.");
+        previous(info);
+    }));
+}
+
+/// The shared loop behind [`run`] and [`spawn`].
+fn run_inner(
+    opts: Options,
+    commands: Option<Receiver<Command>>,
+    ready: Option<SyncSender<Result<QuitHandle, String>>>,
+) -> Result<(), String> {
+    dpi::set_per_monitor_v2();
+    // COM for the virtual-desktop manager, on this (the core) thread.
+    strider_platform::vdesk::init_com();
+
+    let n = rescue_offscreen(true);
+    if n > 0 {
+        println!("Brought back {n} window(s) left off-screen by an earlier run.");
+    }
+
+    let host = Host::create(|m| feed(Input::Host(m))).map_err(|e| format!("hidden window: {e}"))?;
+    let quit = host.quit_handle();
+    strider_platform::input::set_scroll_enabled(opts.scroll_pan);
+    strider_platform::input::start_scroll_hook(host.frame_target());
+    console::install_ctrl_handler(quit);
+    install_panic_hook();
+
+    let mut wm = Wm::new(opts, host)?;
+    wm.register_hotkeys();
+    println!("Hotkeys:");
+    for h in wm.hotkey_statuses() {
+        let combo = if h.combo.is_empty() {
+            &h.requested
+        } else {
+            &h.combo
+        };
+        let note = match (&h.note, h.ok) {
+            (Some(n), true) => format!("  ({n})"),
+            (Some(n), false) => format!("  <- {n}"),
+            (None, _) => String::new(),
+        };
+        println!("  {combo:<24} {}{note}", h.label);
+    }
+    println!("Ctrl+C also quits and puts windows back.\n");
+    if let Some(rx) = commands {
+        wm.set_commands(rx);
+    }
+
+    WM.with(|w| *w.borrow_mut() = Some(wm));
+    let hooks = events::install_hooks(false, |ev| feed(Input::Win(ev)));
+    WM.with(|w| {
+        if let Some(wm) = w.borrow_mut().as_mut() {
+            wm.set_hooks(hooks);
+            wm.start();
+        }
+    });
+    if let Some(ready) = ready {
+        let _ = ready.send(Ok(quit));
+    }
+
+    events::run_message_loop();
+    WM.with(|w| w.borrow_mut().take());
+    Ok(())
+}
+
+/// Run the window manager on this thread until the user quits.
+pub fn run(opts: Options) -> Result<(), String> {
+    run_inner(opts, None, None)
+}
+
+/// A handle to a core running on its own thread (from [`spawn`]).
+/// Cheap to clone and safe to use from any thread.
+#[derive(Clone)]
+pub struct CoreHandle {
+    tx: Sender<Command>,
+    wake: QuitHandle,
+}
+
+impl CoreHandle {
+    /// Send a command; the core handles it on its own thread.
+    pub fn send(&self, cmd: Command) {
+        if self.tx.send(cmd).is_ok() {
+            self.wake.wake();
+        }
+    }
+
+    /// Send a command that replies, and wait (up to 3 s) for the answer.
+    pub fn ask<T>(&self, make: impl FnOnce(Sender<T>) -> Command) -> Option<T> {
+        let (tx, rx) = mpsc::channel();
+        self.send(make(tx));
+        rx.recv_timeout(Duration::from_secs(3)).ok()
+    }
+}
+
+/// Start the window manager on its own thread (DESIGN.md 3.1, T2).
+///
+/// Returns once it's up. `on_exit` runs on the core thread when it stops
+/// (for example after the quit hotkey), so the app can exit too.
+pub fn spawn(opts: Options, on_exit: impl FnOnce() + Send + 'static) -> Result<CoreHandle, String> {
+    let (tx, rx) = mpsc::channel();
+    let (ready_tx, ready_rx) = mpsc::sync_channel(1);
+    std::thread::Builder::new()
+        .name("strider-core".into())
+        .spawn(move || {
+            let err_tx = ready_tx.clone();
+            if let Err(e) = run_inner(opts, Some(rx), Some(ready_tx)) {
+                let _ = err_tx.send(Err(e));
+            }
+            on_exit();
+        })
+        .map_err(|e| format!("core thread: {e}"))?;
+    match ready_rx.recv_timeout(Duration::from_secs(10)) {
+        Ok(Ok(wake)) => Ok(CoreHandle { tx, wake }),
+        Ok(Err(e)) => Err(e),
+        Err(_) => Err("the window manager didn't start in time".into()),
+    }
+}

@@ -1,0 +1,27 @@
+//! Win32 access for Strider.
+//!
+//! Rule (DESIGN.md 10): `unsafe` appears only in this crate. Each wrapper is
+//! small, says why it's sound, and returns plain Rust types, so the rest of
+//! Strider is ordinary safe Rust.
+
+pub mod animator;
+pub mod console;
+pub mod dpi;
+pub mod events;
+pub mod host;
+pub mod input;
+pub mod island;
+pub mod monitor;
+pub mod overlay;
+pub mod position;
+pub mod vdesk;
+pub mod window;
+
+pub use strider_layout::geom::{Insets, Rect};
+pub use strider_layout::model::WinId;
+
+use windows::Win32::Foundation::RECT;
+
+fn rect_from(r: RECT) -> Rect {
+    Rect::from_ltrb(r.left, r.top, r.right, r.bottom)
+}

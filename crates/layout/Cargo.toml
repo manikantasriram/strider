@@ -1,0 +1,8 @@
+[package]
+name = "strider-layout"
+description = "Pure strip model and layout math. No Windows dependency, so it is fully unit-testable."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]

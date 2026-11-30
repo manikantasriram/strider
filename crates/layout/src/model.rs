@@ -1,0 +1,949 @@
+//! The strip: an ordered row of columns plus a scroll position (DESIGN.md 4).
+//!
+//! A column holds one or more windows ("tiles"):
+//! - **Stacked**: tiles share the column top to bottom, each with a height
+//!   weight you can grow or shrink.
+//! - **Tabbed**: only the active tile shows, at full height; the others wait
+//!   behind it and you switch with up/down (ChainYourMac-style tabs).
+
+/// A window handle that is safe to pass between threads.
+///
+/// An `HWND` is a raw pointer, which Rust won't let cross threads. The number
+/// itself stays valid, so we store it as an `isize` and only turn it back into
+/// an `HWND` inside `strider-platform` (DESIGN.md 3.1, "HWND and threads").
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub struct WinId(pub isize);
+
+/// How wide a column wants to be.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum WidthSpec {
+    /// Share of the usable width, e.g. 0.5 = half. Values above 1.0 make a
+    /// column wider than the screen (Paneru-style 1.5x / 2x).
+    Fraction(f32),
+    /// Exact width, used after the user drags a window edge or when an app
+    /// refuses the size we asked for.
+    Pixels(i32),
+}
+
+/// The default width presets cycled by the "cycle width" hotkey. The user
+/// can edit the list in Settings (ChainYourMac: "you can edit them").
+pub const WIDTH_PRESETS: [f32; 5] = [1.0 / 4.0, 1.0 / 3.0, 1.0 / 2.0, 2.0 / 3.0, 3.0 / 4.0];
+
+/// Optional extra presets wider than the screen (Paneru-style, DESIGN.md 2.5).
+pub const WIDE_PRESETS: [f32; 7] = [
+    1.0 / 4.0,
+    1.0 / 3.0,
+    1.0 / 2.0,
+    2.0 / 3.0,
+    3.0 / 4.0,
+    1.5,
+    2.0,
+];
+
+/// Which screen edge a pinned column sticks to (DESIGN.md phase 2, M3).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PinSide {
+    Left,
+    Right,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ColumnMode {
+    Stacked,
+    Tabbed,
+}
+
+/// One window inside a column.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Tile {
+    pub win: WinId,
+    /// Share of the column height when stacked (1.0 = normal).
+    pub weight: f32,
+}
+
+/// Height weights stay within these bounds so no tile vanishes.
+pub const MIN_WEIGHT: f32 = 0.25;
+pub const MAX_WEIGHT: f32 = 4.0;
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Column {
+    /// Never empty: a column with no tiles is removed.
+    pub tiles: Vec<Tile>,
+    /// Index of the focused tile (the visible tab when tabbed).
+    pub active: usize,
+    pub mode: ColumnMode,
+    pub width: WidthSpec,
+    /// Width to go back to when the 100 % toggle is switched off.
+    pub restore_width: Option<WidthSpec>,
+    /// Pinned columns stay at a screen edge while the rest scrolls. They
+    /// keep their place in `Strip::columns`, so unpinning puts them back
+    /// exactly where they were in the strip.
+    pub pinned: Option<PinSide>,
+}
+
+impl Column {
+    pub fn new(win: WinId, width: WidthSpec) -> Self {
+        Self {
+            tiles: vec![Tile { win, weight: 1.0 }],
+            active: 0,
+            mode: ColumnMode::Stacked,
+            width,
+            restore_width: None,
+            pinned: None,
+        }
+    }
+
+    /// The column's focused window.
+    pub fn win(&self) -> WinId {
+        self.tiles[self.active].win
+    }
+
+    pub fn contains(&self, win: WinId) -> bool {
+        self.tiles.iter().any(|t| t.win == win)
+    }
+
+    pub fn wins(&self) -> impl Iterator<Item = WinId> + '_ {
+        self.tiles.iter().map(|t| t.win)
+    }
+
+    pub fn is_full(&self) -> bool {
+        matches!(self.width, WidthSpec::Fraction(f) if (f - 1.0).abs() < 0.001)
+    }
+}
+
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Strip {
+    pub columns: Vec<Column>,
+    /// Viewport left edge in strip space (pixels from the first column).
+    pub scroll_x: i32,
+    /// Index of the focused column, if any.
+    pub focused: Option<usize>,
+    /// Each window's column width before the last bento, so "pop out all"
+    /// gives every window its own width back.
+    pub before_bento: Vec<(WinId, WidthSpec)>,
+}
+
+impl Strip {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Number of columns.
+    pub fn len(&self) -> usize {
+        self.columns.len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.columns.is_empty()
+    }
+
+    /// Number of windows across all columns.
+    pub fn window_count(&self) -> usize {
+        self.columns.iter().map(|c| c.tiles.len()).sum()
+    }
+
+    /// Every window, column by column, top to bottom.
+    pub fn all_wins(&self) -> Vec<WinId> {
+        self.columns.iter().flat_map(|c| c.wins()).collect()
+    }
+
+    /// Column holding `win`.
+    pub fn index_of(&self, win: WinId) -> Option<usize> {
+        self.columns.iter().position(|c| c.contains(win))
+    }
+
+    /// (column, tile) holding `win`.
+    pub fn tile_of(&self, win: WinId) -> Option<(usize, usize)> {
+        let c = self.index_of(win)?;
+        let t = self.columns[c].tiles.iter().position(|t| t.win == win)?;
+        Some((c, t))
+    }
+
+    pub fn focused_win(&self) -> Option<WinId> {
+        self.focused.map(|i| self.columns[i].win())
+    }
+
+    /// Add a window at the right end (used when adopting existing windows).
+    pub fn push(&mut self, win: WinId, width: WidthSpec) {
+        if self.index_of(win).is_some() {
+            return;
+        }
+        self.columns.push(Column::new(win, width));
+        if self.focused.is_none() {
+            self.focused = Some(self.columns.len() - 1);
+        }
+    }
+
+    /// New windows open to the right of the focused column and take focus
+    /// (DESIGN.md phase 1). Returns the new column's index.
+    pub fn insert_right_of_focused(&mut self, win: WinId, width: WidthSpec) -> usize {
+        if let Some(i) = self.index_of(win) {
+            return i;
+        }
+        let at = match self.focused {
+            Some(i) => i + 1,
+            None => self.columns.len(),
+        };
+        self.columns.insert(at, Column::new(win, width));
+        self.focused = Some(at);
+        at
+    }
+
+    /// Insert a window as a new column at `at` (clamped), without changing focus.
+    pub fn insert_at(&mut self, at: usize, win: WinId, width: WidthSpec) -> usize {
+        if let Some(i) = self.index_of(win) {
+            return i;
+        }
+        let at = at.min(self.columns.len());
+        self.columns.insert(at, Column::new(win, width));
+        if let Some(f) = self.focused.as_mut()
+            && *f >= at
+        {
+            *f += 1;
+        }
+        if self.focused.is_none() {
+            self.focused = Some(at);
+        }
+        at
+    }
+
+    /// Remove a window. An emptied column disappears; focus then moves to
+    /// the left neighbour, like closing a tab.
+    pub fn remove(&mut self, win: WinId) -> bool {
+        let Some((c, t)) = self.tile_of(win) else {
+            return false;
+        };
+        let col = &mut self.columns[c];
+        if col.tiles.len() > 1 {
+            col.tiles.remove(t);
+            if col.active >= col.tiles.len() || col.active > t {
+                col.active = col.active.saturating_sub(1).min(col.tiles.len() - 1);
+            }
+            return true;
+        }
+        self.remove_column(c);
+        true
+    }
+
+    fn remove_column(&mut self, i: usize) -> Column {
+        let col = self.columns.remove(i);
+        self.focused = match self.focused {
+            _ if self.columns.is_empty() => None,
+            Some(f) if f > i => Some(f - 1),
+            Some(f) if f == i => Some(i.saturating_sub(1).min(self.columns.len() - 1)),
+            other => other,
+        };
+        col
+    }
+
+    /// Set focus to the column (and tile) holding `win`.
+    pub fn focus_win(&mut self, win: WinId) -> bool {
+        match self.tile_of(win) {
+            Some((c, t)) => {
+                self.focused = Some(c);
+                self.columns[c].active = t;
+                true
+            }
+            None => false,
+        }
+    }
+
+    /// Move focus one column left (`delta = -1`) or right (`delta = 1`).
+    /// Stops at the ends instead of wrapping.
+    pub fn focus_step(&mut self, delta: isize) -> Option<WinId> {
+        let f = self.focused? as isize;
+        let next = (f + delta).clamp(0, self.columns.len() as isize - 1) as usize;
+        self.focused = Some(next);
+        Some(self.columns[next].win())
+    }
+
+    /// Move focus up/down inside the focused column (switches tabs when
+    /// tabbed). Stops at the ends.
+    pub fn focus_vertical(&mut self, delta: isize) -> Option<WinId> {
+        let col = &mut self.columns[self.focused?];
+        let next = (col.active as isize + delta).clamp(0, col.tiles.len() as isize - 1) as usize;
+        col.active = next;
+        Some(col.win())
+    }
+
+    /// Swap the focused column with its neighbour; focus follows it.
+    pub fn move_focused(&mut self, delta: isize) -> bool {
+        let Some(f) = self.focused else { return false };
+        let target = f as isize + delta;
+        if target < 0 || target as usize >= self.columns.len() {
+            return false;
+        }
+        self.columns.swap(f, target as usize);
+        self.focused = Some(target as usize);
+        true
+    }
+
+    /// Move the focused window up/down inside its stack.
+    pub fn move_in_stack(&mut self, delta: isize) -> bool {
+        let Some(f) = self.focused else { return false };
+        let col = &mut self.columns[f];
+        let target = col.active as isize + delta;
+        if target < 0 || target as usize >= col.tiles.len() {
+            return false;
+        }
+        col.tiles.swap(col.active, target as usize);
+        col.active = target as usize;
+        true
+    }
+
+    /// Stack: take the focused window out of its column and put it at the
+    /// bottom of the neighbouring column (`delta` -1 = left, 1 = right).
+    /// Its old column disappears if it was alone there.
+    pub fn stack_into(&mut self, delta: isize) -> bool {
+        let Some(f) = self.focused else { return false };
+        let target = f as isize + delta;
+        if target < 0 || target as usize >= self.columns.len() {
+            return false;
+        }
+        let target = target as usize;
+        let win = self.columns[f].win();
+        let src_len = self.columns[f].tiles.len();
+        let tile = if src_len > 1 {
+            let col = &mut self.columns[f];
+            let t = col.tiles.remove(col.active);
+            col.active = col.active.min(col.tiles.len() - 1);
+            t
+        } else {
+            self.remove_column(f).tiles[0]
+        };
+        // Removing a column left of the target shifts the target down.
+        let target = if src_len == 1 && target > f {
+            target - 1
+        } else {
+            target
+        };
+        let dest = &mut self.columns[target];
+        dest.tiles.push(Tile { win, weight: 1.0 });
+        dest.active = dest.tiles.len() - 1;
+        let _ = tile;
+        self.focused = Some(target);
+        true
+    }
+
+    /// Pop out: the focused window leaves its stack and becomes its own
+    /// column, just right of the stack. Returns false if it's already alone.
+    pub fn pop_out(&mut self) -> bool {
+        let Some(f) = self.focused else { return false };
+        let col = &mut self.columns[f];
+        if col.tiles.len() < 2 {
+            return false;
+        }
+        let tile = col.tiles.remove(col.active);
+        col.active = col.active.min(col.tiles.len() - 1);
+        if col.tiles.len() == 1 {
+            col.mode = ColumnMode::Stacked;
+        }
+        let width = col.width;
+        let mut new_col = Column::new(tile.win, width);
+        new_col.pinned = None;
+        self.columns.insert(f + 1, new_col);
+        self.focused = Some(f + 1);
+        true
+    }
+
+    /// Pop out all: every stacked window gets its own column, side by side,
+    /// in reading order (columns left to right, tiles top to bottom).
+    pub fn pop_out_all(&mut self) -> bool {
+        if self.columns.iter().all(|c| c.tiles.len() == 1) {
+            return false;
+        }
+        let focused = self.focused_win();
+        let mut out = Vec::new();
+        for col in self.columns.drain(..) {
+            for t in &col.tiles {
+                let own = self
+                    .before_bento
+                    .iter()
+                    .find(|(w, _)| *w == t.win)
+                    .map(|(_, w)| *w);
+                let mut c = Column::new(t.win, own.unwrap_or(col.width));
+                c.pinned = if col.tiles.len() == 1 {
+                    col.pinned
+                } else {
+                    None
+                };
+                c.restore_width = if col.tiles.len() == 1 {
+                    col.restore_width
+                } else {
+                    None
+                };
+                out.push(c);
+            }
+        }
+        self.columns = out;
+        self.before_bento.clear();
+        if let Some(w) = focused {
+            self.focus_win(w);
+        }
+        true
+    }
+
+    /// Bento: every window on the strip goes into one grid that fits the
+    /// screen exactly: about sqrt(n) equal columns, windows filled top to
+    /// bottom in strip order, earlier columns taking any extra. Pins and
+    /// tabs are dropped (the grid is the whole screen). Returns false when
+    /// there is nothing to arrange.
+    pub fn bento(&mut self) -> bool {
+        let wins: Vec<WinId> = self
+            .columns
+            .iter()
+            .flat_map(|c| c.tiles.iter().map(|t| t.win))
+            .collect();
+        let n = wins.len();
+        if n < 2 {
+            return false;
+        }
+        let focused = self.focused_win();
+        self.before_bento = self
+            .columns
+            .iter()
+            .flat_map(|c| {
+                c.tiles
+                    .iter()
+                    .map(move |t| (t.win, c.restore_width.unwrap_or(c.width)))
+            })
+            .collect();
+        let cols = bento_columns(n);
+        let width = WidthSpec::Fraction(1.0 / cols as f32);
+        let mut it = wins.into_iter();
+        let mut out = Vec::with_capacity(cols);
+        for j in 0..cols {
+            let rows = n / cols + usize::from(j < n % cols);
+            let mut col: Option<Column> = None;
+            for _ in 0..rows {
+                let Some(w) = it.next() else { break };
+                match col.as_mut() {
+                    Some(c) => c.tiles.push(Tile {
+                        win: w,
+                        weight: 1.0,
+                    }),
+                    None => col = Some(Column::new(w, width)),
+                }
+            }
+            out.extend(col);
+        }
+        self.columns = out;
+        self.scroll_x = 0;
+        self.focused = Some(0);
+        if let Some(w) = focused {
+            self.focus_win(w);
+        }
+        true
+    }
+
+    /// Does every column fit side by side on a screen `screen_w` wide
+    /// (with `gap` between them)? `px` turns a width into pixels.
+    pub fn fits(&self, screen_w: i32, gap: i32, px: impl Fn(WidthSpec) -> i32) -> bool {
+        let total: i32 = self
+            .columns
+            .iter()
+            .filter(|c| c.pinned.is_none())
+            .map(|c| px(c.width))
+            .sum::<i32>()
+            + gap * (self.columns.len() as i32 - 1).max(0);
+        total <= screen_w + 2
+    }
+
+    /// Toggle the focused column between stacked and tabbed.
+    pub fn toggle_tabs(&mut self) -> Option<ColumnMode> {
+        let col = &mut self.columns[self.focused?];
+        col.mode = match col.mode {
+            ColumnMode::Stacked => ColumnMode::Tabbed,
+            ColumnMode::Tabbed => ColumnMode::Stacked,
+        };
+        Some(col.mode)
+    }
+
+    /// Make the focused window taller (`factor` > 1) or shorter (< 1) in
+    /// its stack. Returns the new weight, or None if it isn't in a stack.
+    pub fn resize_tile(&mut self, factor: f32) -> Option<f32> {
+        let col = &mut self.columns[self.focused?];
+        if col.tiles.len() < 2 || col.mode == ColumnMode::Tabbed {
+            return None;
+        }
+        let t = &mut col.tiles[col.active];
+        t.weight = (t.weight * factor).clamp(MIN_WEIGHT, MAX_WEIGHT);
+        Some(t.weight)
+    }
+
+    /// Move the focused column to the next preset up (`forward`) or down,
+    /// wrapping at the ends.
+    ///
+    /// `current` is the column's width as a fraction. The caller works it
+    /// out (with `layout::fraction_of`) because a pixel width only means a
+    /// fraction once you know the screen size.
+    pub fn cycle_focused_width(
+        &mut self,
+        presets: &[f32],
+        forward: bool,
+        current: f32,
+    ) -> Option<f32> {
+        let f = self.focused?;
+        if presets.is_empty() {
+            return None;
+        }
+        let next = if forward {
+            presets
+                .iter()
+                .copied()
+                .find(|p| *p > current + 0.01)
+                .unwrap_or(presets[0])
+        } else {
+            presets
+                .iter()
+                .rev()
+                .copied()
+                .find(|p| *p < current - 0.01)
+                .unwrap_or(presets[presets.len() - 1])
+        };
+        let col = &mut self.columns[f];
+        col.width = WidthSpec::Fraction(next);
+        col.restore_width = None;
+        Some(next)
+    }
+
+    /// Pin the focused column to `side`, or unpin it if it's already pinned
+    /// there. Pinning to the other side moves it across. Returns the new state.
+    pub fn toggle_focused_pin(&mut self, side: PinSide) -> Option<Option<PinSide>> {
+        let f = self.focused?;
+        let col = &mut self.columns[f];
+        col.pinned = if col.pinned == Some(side) {
+            None
+        } else {
+            Some(side)
+        };
+        Some(col.pinned)
+    }
+
+    /// Toggle the focused column between 100 % and its previous width.
+    /// Returns `Some(true)` if it is now full width.
+    pub fn toggle_focused_full(&mut self) -> Option<bool> {
+        let f = self.focused?;
+        let col = &mut self.columns[f];
+        if col.is_full() {
+            if let Some(prev) = col.restore_width.take() {
+                col.width = prev;
+                return Some(false);
+            }
+            // Already 100 % with nothing to go back to: stay full.
+            return Some(true);
+        }
+        col.restore_width = Some(col.width);
+        col.width = WidthSpec::Fraction(1.0);
+        Some(true)
+    }
+}
+
+/// Number of bento columns for `n` windows: the smallest c with c*c >= n
+/// (2 -> 2 side by side, 3-4 -> 2x2, 5-9 -> 3 columns, ...).
+pub fn bento_columns(n: usize) -> usize {
+    let mut c = 1;
+    while c * c < n {
+        c += 1;
+    }
+    c
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const HALF: WidthSpec = WidthSpec::Fraction(0.5);
+
+    fn strip_of(n: isize) -> Strip {
+        let mut s = Strip::new();
+        for i in 1..=n {
+            s.push(WinId(i), HALF);
+        }
+        s
+    }
+
+    /// Column contents as nested ids, e.g. [[1], [2, 3]].
+    fn shape(s: &Strip) -> Vec<Vec<isize>> {
+        s.columns
+            .iter()
+            .map(|c| c.wins().map(|w| w.0).collect())
+            .collect()
+    }
+
+    fn order(s: &Strip) -> Vec<isize> {
+        s.columns.iter().map(|c| c.win().0).collect()
+    }
+
+    #[test]
+    fn new_window_opens_right_of_focused_and_takes_focus() {
+        let mut s = strip_of(3);
+        s.focused = Some(0);
+        let at = s.insert_right_of_focused(WinId(9), HALF);
+        assert_eq!(at, 1);
+        assert_eq!(order(&s), vec![1, 9, 2, 3]);
+        assert_eq!(s.focused_win(), Some(WinId(9)));
+    }
+
+    #[test]
+    fn insert_into_empty_strip() {
+        let mut s = Strip::new();
+        s.insert_right_of_focused(WinId(1), HALF);
+        assert_eq!(order(&s), vec![1]);
+        assert_eq!(s.focused, Some(0));
+    }
+
+    #[test]
+    fn insert_at_keeps_focus_on_same_window() {
+        let mut s = strip_of(3);
+        s.focused = Some(1);
+        s.insert_at(0, WinId(9), HALF);
+        assert_eq!(order(&s), vec![9, 1, 2, 3]);
+        assert_eq!(s.focused_win(), Some(WinId(2)));
+    }
+
+    #[test]
+    fn duplicate_insert_is_ignored() {
+        let mut s = strip_of(2);
+        s.insert_right_of_focused(WinId(2), HALF);
+        assert_eq!(order(&s), vec![1, 2]);
+    }
+
+    #[test]
+    fn removing_focused_moves_focus_left() {
+        let mut s = strip_of(3);
+        s.focused = Some(1);
+        assert!(s.remove(WinId(2)));
+        assert_eq!(order(&s), vec![1, 3]);
+        assert_eq!(s.focused_win(), Some(WinId(1)));
+    }
+
+    #[test]
+    fn removing_first_focused_keeps_focus_on_new_first() {
+        let mut s = strip_of(3);
+        s.focused = Some(0);
+        s.remove(WinId(1));
+        assert_eq!(s.focused_win(), Some(WinId(2)));
+    }
+
+    #[test]
+    fn removing_left_of_focus_keeps_same_window_focused() {
+        let mut s = strip_of(3);
+        s.focused = Some(2);
+        s.remove(WinId(1));
+        assert_eq!(s.focused_win(), Some(WinId(3)));
+    }
+
+    #[test]
+    fn removing_last_window_clears_focus() {
+        let mut s = strip_of(1);
+        s.remove(WinId(1));
+        assert!(s.is_empty());
+        assert_eq!(s.focused, None);
+    }
+
+    #[test]
+    fn focus_step_clamps_at_ends() {
+        let mut s = strip_of(3);
+        s.focused = Some(0);
+        assert_eq!(s.focus_step(-1), Some(WinId(1)));
+        assert_eq!(s.focus_step(1), Some(WinId(2)));
+        assert_eq!(s.focus_step(5), Some(WinId(3)));
+    }
+
+    #[test]
+    fn move_focused_swaps_and_follows() {
+        let mut s = strip_of(3);
+        s.focused = Some(0);
+        assert!(s.move_focused(1));
+        assert_eq!(order(&s), vec![2, 1, 3]);
+        assert_eq!(s.focused_win(), Some(WinId(1)));
+        s.focused = Some(0);
+        assert!(!s.move_focused(-1));
+    }
+
+    fn frac(s: &Strip) -> f32 {
+        match s.columns[s.focused.unwrap()].width {
+            WidthSpec::Fraction(f) => f,
+            WidthSpec::Pixels(_) => panic!("expected a fraction"),
+        }
+    }
+
+    #[test]
+    fn width_cycle_goes_up_then_wraps() {
+        let mut s = strip_of(1);
+        assert_eq!(
+            s.cycle_focused_width(&WIDTH_PRESETS, true, 0.5),
+            Some(2.0 / 3.0)
+        );
+        assert_eq!(
+            s.cycle_focused_width(&WIDTH_PRESETS, true, frac(&s)),
+            Some(3.0 / 4.0)
+        );
+        assert_eq!(
+            s.cycle_focused_width(&WIDTH_PRESETS, true, frac(&s)),
+            Some(1.0 / 4.0)
+        );
+    }
+
+    #[test]
+    fn width_cycle_goes_down_then_wraps() {
+        let mut s = strip_of(1);
+        assert_eq!(
+            s.cycle_focused_width(&WIDTH_PRESETS, false, 0.5),
+            Some(1.0 / 3.0)
+        );
+        assert_eq!(
+            s.cycle_focused_width(&WIDTH_PRESETS, false, frac(&s)),
+            Some(1.0 / 4.0)
+        );
+        assert_eq!(
+            s.cycle_focused_width(&WIDTH_PRESETS, false, frac(&s)),
+            Some(3.0 / 4.0)
+        );
+    }
+
+    #[test]
+    fn custom_presets_and_empty_list() {
+        let mut s = strip_of(1);
+        assert_eq!(s.cycle_focused_width(&[0.4, 0.6], true, 0.5), Some(0.6));
+        assert_eq!(s.cycle_focused_width(&[], true, 0.5), None);
+    }
+
+    #[test]
+    fn odd_pixel_width_snaps_to_neighbouring_preset() {
+        let mut s = strip_of(1);
+        assert_eq!(s.cycle_focused_width(&WIDTH_PRESETS, true, 0.41), Some(0.5));
+        assert_eq!(
+            s.cycle_focused_width(&WIDTH_PRESETS, false, 0.41),
+            Some(1.0 / 3.0)
+        );
+    }
+
+    #[test]
+    fn wide_presets_go_past_the_screen() {
+        let mut s = strip_of(1);
+        assert_eq!(s.cycle_focused_width(&WIDE_PRESETS, true, 0.75), Some(1.5));
+        assert_eq!(s.cycle_focused_width(&WIDE_PRESETS, true, 1.5), Some(2.0));
+        assert_eq!(s.cycle_focused_width(&WIDE_PRESETS, true, 2.0), Some(0.25));
+    }
+
+    #[test]
+    fn full_toggle_remembers_previous_width() {
+        let mut s = strip_of(1);
+        s.columns[0].width = WidthSpec::Pixels(700);
+        assert_eq!(s.toggle_focused_full(), Some(true));
+        assert_eq!(s.columns[0].width, WidthSpec::Fraction(1.0));
+        assert_eq!(s.toggle_focused_full(), Some(false));
+        assert_eq!(s.columns[0].width, WidthSpec::Pixels(700));
+    }
+
+    #[test]
+    fn cycling_while_full_forgets_the_old_width() {
+        let mut s = strip_of(1);
+        s.toggle_focused_full();
+        s.cycle_focused_width(&WIDTH_PRESETS, true, 1.0);
+        assert_eq!(s.columns[0].restore_width, None);
+        assert_eq!(s.toggle_focused_full(), Some(true));
+    }
+
+    #[test]
+    fn pin_toggles_and_switches_sides() {
+        let mut s = strip_of(3);
+        s.focused = Some(1);
+        assert_eq!(
+            s.toggle_focused_pin(PinSide::Left),
+            Some(Some(PinSide::Left))
+        );
+        assert_eq!(
+            s.toggle_focused_pin(PinSide::Right),
+            Some(Some(PinSide::Right))
+        );
+        assert_eq!(s.toggle_focused_pin(PinSide::Right), Some(None));
+        assert_eq!(order(&s), vec![1, 2, 3], "pinning never reorders the strip");
+    }
+
+    // ---- stacks, tabs, bento -------------------------------------------
+
+    #[test]
+    fn stack_into_right_neighbour() {
+        let mut s = strip_of(3);
+        s.focused = Some(0);
+        assert!(s.stack_into(1));
+        assert_eq!(shape(&s), vec![vec![2, 1], vec![3]]);
+        assert_eq!(
+            s.focused_win(),
+            Some(WinId(1)),
+            "the moved window keeps focus"
+        );
+    }
+
+    #[test]
+    fn stack_into_left_neighbour() {
+        let mut s = strip_of(3);
+        s.focused = Some(2);
+        assert!(s.stack_into(-1));
+        assert_eq!(shape(&s), vec![vec![1], vec![2, 3]]);
+        assert_eq!(s.focused_win(), Some(WinId(3)));
+    }
+
+    #[test]
+    fn stacking_from_a_stack_leaves_the_rest() {
+        let mut s = strip_of(3);
+        s.focused = Some(1);
+        s.stack_into(-1); // [[1,2],[3]]
+        s.focused = Some(0);
+        s.columns[0].active = 0; // window 1
+        assert!(s.stack_into(1));
+        assert_eq!(shape(&s), vec![vec![2], vec![3, 1]]);
+    }
+
+    #[test]
+    fn stack_at_the_edge_does_nothing() {
+        let mut s = strip_of(2);
+        s.focused = Some(0);
+        assert!(!s.stack_into(-1));
+        assert_eq!(shape(&s), vec![vec![1], vec![2]]);
+    }
+
+    #[test]
+    fn pop_out_makes_its_own_column_to_the_right() {
+        let mut s = strip_of(3);
+        s.focused = Some(0);
+        s.stack_into(1); // [[2,1],[3]], focus on 1
+        assert!(s.pop_out());
+        assert_eq!(shape(&s), vec![vec![2], vec![1], vec![3]]);
+        assert_eq!(s.focused_win(), Some(WinId(1)));
+        assert!(!s.pop_out(), "already alone");
+    }
+
+    #[test]
+    fn focus_vertical_and_reorder_within_stack() {
+        let mut s = strip_of(3);
+        s.focused = Some(1);
+        s.stack_into(-1);
+        s.focused = Some(0);
+        s.focus_win(WinId(3));
+        s.stack_into(-1); // [[1,2,3]] focus 3
+        assert_eq!(shape(&s), vec![vec![1, 2, 3]]);
+        assert_eq!(s.focus_vertical(-1), Some(WinId(2)));
+        assert_eq!(s.focus_vertical(-5), Some(WinId(1)));
+        assert!(s.move_in_stack(1));
+        assert_eq!(shape(&s), vec![vec![2, 1, 3]]);
+        assert_eq!(s.focused_win(), Some(WinId(1)));
+        assert!(!s.move_in_stack(-5));
+    }
+
+    #[test]
+    fn removing_a_stacked_window_keeps_the_column() {
+        let mut s = strip_of(2);
+        s.focused = Some(1);
+        s.stack_into(-1); // [[1,2]] focus 2
+        assert!(s.remove(WinId(2)));
+        assert_eq!(shape(&s), vec![vec![1]]);
+        assert_eq!(s.focused_win(), Some(WinId(1)));
+        assert_eq!(s.window_count(), 1);
+    }
+
+    #[test]
+    fn tabs_toggle_and_switch() {
+        let mut s = strip_of(2);
+        s.focused = Some(1);
+        s.stack_into(-1);
+        assert_eq!(s.toggle_tabs(), Some(ColumnMode::Tabbed));
+        assert_eq!(
+            s.focus_vertical(-1),
+            Some(WinId(1)),
+            "up switches to the previous tab"
+        );
+        assert_eq!(s.resize_tile(1.2), None, "no heights in tab mode");
+        assert_eq!(s.toggle_tabs(), Some(ColumnMode::Stacked));
+    }
+
+    #[test]
+    fn taller_and_shorter_are_clamped() {
+        let mut s = strip_of(2);
+        s.focused = Some(1);
+        s.stack_into(-1);
+        assert_eq!(s.resize_tile(1.5), Some(1.5));
+        for _ in 0..10 {
+            s.resize_tile(2.0);
+        }
+        assert_eq!(s.resize_tile(1.0), Some(MAX_WEIGHT));
+        for _ in 0..20 {
+            s.resize_tile(0.5);
+        }
+        assert_eq!(s.resize_tile(1.0), Some(MIN_WEIGHT));
+    }
+
+    #[test]
+    fn bento_pairs_columns_into_a_grid_and_pop_out_all_undoes_it() {
+        let mut s = strip_of(5);
+        s.focused = Some(2);
+        assert!(s.bento());
+        assert_eq!(shape(&s), vec![vec![1, 2], vec![3, 4], vec![5]]);
+        assert_eq!(s.focused_win(), Some(WinId(3)), "focus follows the window");
+        assert!(s.pop_out_all());
+        assert_eq!(shape(&s), vec![vec![1], vec![2], vec![3], vec![4], vec![5]]);
+        assert_eq!(s.focused_win(), Some(WinId(3)));
+        assert!(!s.pop_out_all(), "nothing stacked any more");
+    }
+
+    #[test]
+    fn bento_puts_every_window_in_one_grid_even_pinned_ones() {
+        let mut s = strip_of(3);
+        s.columns[0].pinned = Some(PinSide::Left);
+        assert!(s.bento());
+        assert_eq!(shape(&s), vec![vec![1, 2], vec![3]]);
+        assert!(s.columns.iter().all(|c| c.pinned.is_none()));
+        assert!(
+            s.columns
+                .iter()
+                .all(|c| c.width == WidthSpec::Fraction(0.5))
+        );
+    }
+
+    #[test]
+    fn bento_grid_shapes_fit_one_screen() {
+        assert_eq!(bento_columns(2), 2);
+        assert_eq!(bento_columns(4), 2);
+        assert_eq!(bento_columns(5), 3);
+        assert_eq!(bento_columns(9), 3);
+        assert_eq!(bento_columns(10), 4);
+        for n in 2..=16usize {
+            let mut s = strip_of(n as isize);
+            s.scroll_x = 500;
+            assert!(s.bento());
+            let c = bento_columns(n);
+            assert_eq!(s.columns.len(), c, "n={n}");
+            assert_eq!(
+                s.columns.iter().map(|c| c.tiles.len()).sum::<usize>(),
+                n,
+                "every window kept"
+            );
+            let rows: Vec<usize> = s.columns.iter().map(|c| c.tiles.len()).collect();
+            assert!(
+                rows.iter().max().unwrap_or(&0) - rows.iter().min().unwrap_or(&0) <= 1,
+                "balanced: {rows:?}"
+            );
+            assert_eq!(s.scroll_x, 0);
+            assert!(s.fits(1900, 10, |w| match w {
+                WidthSpec::Fraction(f) => ((1900.0 - 10.0 * (c as f32 - 1.0)) * f).floor() as i32,
+                WidthSpec::Pixels(p) => p,
+            }));
+        }
+        let mut one = strip_of(1);
+        assert!(!one.bento());
+    }
+
+    #[test]
+    fn pop_out_all_after_bento_gives_each_window_its_own_width_back() {
+        let mut s = strip_of(4);
+        s.columns[2].width = WidthSpec::Pixels(700);
+        assert!(s.bento());
+        assert!(s.pop_out_all());
+        let widths: Vec<WidthSpec> = s.columns.iter().map(|c| c.width).collect();
+        assert_eq!(widths, vec![HALF, HALF, WidthSpec::Pixels(700), HALF]);
+        assert!(s.before_bento.is_empty());
+    }
+}

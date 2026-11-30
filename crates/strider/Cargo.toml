@@ -1,0 +1,9 @@
+[package]
+name = "strider"
+description = "Strider window manager (terminal version until the M5 settings app)."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+strider-core.workspace = true

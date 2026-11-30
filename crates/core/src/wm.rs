@@ -1,0 +1,2797 @@
+//! The window manager.
+//!
+//! One [`Screen`] (a strip) per display per virtual desktop. Flow for every
+//! input (DESIGN.md 3.2):
+//! 1. update the strip model (`strider_layout::model`),
+//! 2. `layout::plan()` turns it into rectangles (pure, unit-tested),
+//! 3. [`Wm::apply`] moves (or animates) only windows whose target changed,
+//! 4. a "settle" pass checks where windows actually ended up (DESIGN.md 4.3),
+//! 5. overlays follow: focus border, dimming, tab bars, strip indicator.
+
+use std::collections::{HashMap, VecDeque};
+use std::sync::mpsc::{Receiver, Sender};
+use std::time::{Duration, Instant};
+
+use serde::Serialize;
+use strider_layout::classify::Verdict;
+use strider_layout::geom::{Insets, Rect};
+use strider_layout::layout::{
+    Align, Area, HardEdges, LayoutConfig, Placement, Span, fraction_of, geometry, plan,
+    scroll_for_focus, scroll_to_center, tab_bars, usable,
+};
+use strider_layout::model::{
+    Column, ColumnMode, MAX_WEIGHT, MIN_WEIGHT, PinSide, Strip, Tile, WidthSpec, WinId,
+};
+use strider_layout::parking::{is_off_all_monitors, parking_spot, sliver};
+use strider_platform::animator::Animator;
+use strider_platform::console;
+use strider_platform::events::{Hooks, WinEvent, WinEventKind};
+use strider_platform::host::{self, Host, HostMsg, Mods, SystemChange};
+use strider_platform::island::{Island, IslandDot, IslandModel};
+use strider_platform::monitor::{self, MonitorInfo};
+use strider_platform::overlay::{self, Border, Dims, OverlayEvent, TabBars, TabModel};
+use strider_platform::position::{self, Placed};
+use strider_platform::vdesk::VirtualDesktops;
+use strider_platform::window::{self, WindowInfo};
+
+use crate::anim::{AnimMode, Stats, WinAnim, ease_out_expo, lerp};
+use crate::rescue;
+use crate::session::{LiveWin, SavedColumn, SavedScreen, SavedTile, Session, match_windows};
+use crate::settings::{Combo, IndicatorStyle, Rule, Settings, parse_color_or, percent_to_fraction};
+
+/// Runtime settings (from the settings file, or the terminal's flags).
+#[derive(Clone, Debug)]
+pub struct Options {
+    /// Gap between columns, in DIPs (scaled by the monitor's DPI).
+    pub inner_gap: i32,
+    /// Gap at the work-area edges, in DIPs.
+    pub outer_gap: i32,
+    pub align: Align,
+    /// If not empty, only manage windows of these executables (e.g.
+    /// `strider-testwin.exe`). Handy for safe testing.
+    pub only_exe: Vec<String>,
+    /// Add 150 % and 200 % to the width cycle (columns wider than the screen).
+    pub wide_presets: bool,
+    /// Log every window move and animation timings.
+    pub verbose: bool,
+    /// Animation length in ms; 0 = instant moves (DESIGN.md 5.3).
+    pub anim_ms: u32,
+    /// How frames move windows (the M4 spike compares the two).
+    pub anim_mode: AnimMode,
+    /// Exact hotkeys to use (from saved settings). `None` = the defaults,
+    /// adding Win to any that are taken (first run, terminal mode).
+    pub hotkeys: Option<Vec<(Action, Combo)>>,
+    /// Width presets as fractions, cycled by "cycle width".
+    pub presets: Vec<f32>,
+    pub focus_border: bool,
+    /// 0xRRGGBB.
+    pub border_color: u32,
+    /// DIPs.
+    pub border_width: i32,
+    pub dim_inactive: bool,
+    /// 0–255.
+    pub dim_alpha: u8,
+    pub indicator: bool,
+    pub rules: Vec<Rule>,
+    pub disabled_displays: Vec<String>,
+    pub restore_session: bool,
+    pub indicator_style: IndicatorStyle,
+    /// Windows keep the height they opened with (aligned to the top).
+    pub keep_height: bool,
+    /// Ctrl+Alt + mouse wheel / two-finger swipe pans the strip.
+    pub scroll_pan: bool,
+}
+
+impl Default for Options {
+    fn default() -> Self {
+        let mut o = Self {
+            inner_gap: 8,
+            outer_gap: 8,
+            align: Align::Edge,
+            only_exe: Vec::new(),
+            wide_presets: false,
+            verbose: false,
+            anim_ms: 180,
+            anim_mode: AnimMode::Async,
+            hotkeys: None,
+            presets: Vec::new(),
+            focus_border: true,
+            border_color: 0xF59E0B,
+            border_width: 3,
+            dim_inactive: false,
+            dim_alpha: 76,
+            indicator: true,
+            rules: Vec::new(),
+            disabled_displays: Vec::new(),
+            restore_session: true,
+            indicator_style: IndicatorStyle::default(),
+            keep_height: false,
+            scroll_pan: true,
+        };
+        Settings::default().apply_to(&mut o);
+        o.hotkeys = None;
+        o
+    }
+}
+
+/// Requests from the settings app or the CLI (DESIGN.md 3.1: T1 → T2).
+/// `Apply` carries a whole `Settings`, so it is the big variant; commands are
+/// rare (one per settings change), so boxing would only add noise.
+#[allow(clippy::large_enum_variant)]
+pub enum Command {
+    /// Apply new settings live; reply with the resulting state.
+    Apply(Settings, Sender<Report>),
+    /// Just report the current state.
+    Report(Sender<Report>),
+    /// Put every window back and stop tiling until `Resume`.
+    Pause,
+    Resume,
+    /// Bring back windows stranded off-screen; reply with how many.
+    Rescue(Sender<usize>),
+    /// Run a hotkey action (CLI / `strider://` URLs).
+    Run(Action),
+    /// List app windows (for the per-app rule picker).
+    Windows(Sender<Vec<AppWindow>>),
+    /// Put windows back and stop the core thread.
+    Quit,
+}
+
+/// One hotkey's outcome after (re-)registering.
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct HotkeyStatus {
+    pub action: &'static str,
+    pub label: &'static str,
+    /// The combo that is actually active now.
+    pub combo: String,
+    /// The combo that was asked for.
+    pub requested: String,
+    /// False if `requested` couldn't be registered (taken by Windows or
+    /// another app). The previous combo then stays active.
+    pub ok: bool,
+    pub note: Option<String>,
+}
+
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DisplayInfo {
+    pub name: String,
+    pub size: String,
+    pub primary: bool,
+    pub enabled: bool,
+    pub windows: usize,
+}
+
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppWindow {
+    pub exe: String,
+    pub title: String,
+    pub tiled: bool,
+}
+
+/// State the settings app shows.
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Report {
+    pub hotkeys: Vec<HotkeyStatus>,
+    pub paused: bool,
+    pub windows: usize,
+    pub monitor: String,
+    pub displays: Vec<DisplayInfo>,
+    pub focus_border: bool,
+    pub dim_inactive: bool,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Action {
+    FocusLeft,
+    FocusRight,
+    FocusUp,
+    FocusDown,
+    MoveLeft,
+    MoveRight,
+    MoveUp,
+    MoveDown,
+    CycleWidth,
+    CycleWidthBack,
+    ToggleFull,
+    Center,
+    StackLeft,
+    StackRight,
+    PopOut,
+    ToggleTabs,
+    Taller,
+    Shorter,
+    Bento,
+    PopOutAll,
+    PinLeft,
+    PinRight,
+    NextDisplay,
+    ToggleBorder,
+    ToggleDim,
+    Quit,
+    FocusFirst,
+    FocusLast,
+    /// Jump to window 1–9 on the strip.
+    Jump(u8),
+    EqualizeHeights,
+    /// Take the window out of the strip (floating) or put it back.
+    ToggleFloat,
+    PopOutLeft,
+}
+
+const JUMP_IDS: [&str; 9] = [
+    "jump-1", "jump-2", "jump-3", "jump-4", "jump-5", "jump-6", "jump-7", "jump-8", "jump-9",
+];
+const JUMP_LABELS: [&str; 9] = [
+    "jump to window 1",
+    "jump to window 2",
+    "jump to window 3",
+    "jump to window 4",
+    "jump to window 5",
+    "jump to window 6",
+    "jump to window 7",
+    "jump to window 8",
+    "jump to window 9",
+];
+
+const CA: Mods = Mods {
+    win: false,
+    alt: true,
+    ctrl: true,
+    shift: false,
+};
+const CAS: Mods = Mods {
+    win: false,
+    alt: true,
+    ctrl: true,
+    shift: true,
+};
+const LEFT: u32 = 0x25;
+const UP: u32 = 0x26;
+const RIGHT: u32 = 0x27;
+const DOWN: u32 = 0x28;
+const LBRACKET: u32 = 0xDB;
+const RBRACKET: u32 = 0xDD;
+const EQUALS: u32 = 0xBB;
+const MINUS: u32 = 0xBD;
+
+/// Default hotkeys, ChainYourMac-style on Ctrl+Alt (⌃⌥ on a Mac):
+/// (action, modifiers, virtual key, key name, description).
+pub const BINDINGS: &[(Action, Mods, u32, &str, &str)] = &[
+    (Action::FocusLeft, CA, LEFT, "Left", "focus left"),
+    (Action::FocusRight, CA, RIGHT, "Right", "focus right"),
+    (
+        Action::FocusUp,
+        CA,
+        UP,
+        "Up",
+        "focus up in stack / previous tab",
+    ),
+    (
+        Action::FocusDown,
+        CA,
+        DOWN,
+        "Down",
+        "focus down in stack / next tab",
+    ),
+    (Action::MoveLeft, CAS, LEFT, "Left", "move left"),
+    (Action::MoveRight, CAS, RIGHT, "Right", "move right"),
+    (Action::MoveUp, CAS, UP, "Up", "move up in stack"),
+    (Action::MoveDown, CAS, DOWN, "Down", "move down in stack"),
+    (Action::CycleWidth, CA, b'R' as u32, "R", "cycle width"),
+    (
+        Action::CycleWidthBack,
+        CAS,
+        b'R' as u32,
+        "R",
+        "cycle width backwards",
+    ),
+    (Action::ToggleFull, CA, b'F' as u32, "F", "full width"),
+    (Action::Center, CA, b'C' as u32, "C", "center"),
+    (
+        Action::StackLeft,
+        CA,
+        LBRACKET,
+        "[",
+        "stack into left column",
+    ),
+    (
+        Action::StackRight,
+        CA,
+        RBRACKET,
+        "]",
+        "stack into right column",
+    ),
+    (Action::PopOut, CAS, RBRACKET, "]", "pop out of stack"),
+    (
+        Action::ToggleTabs,
+        CAS,
+        b'T' as u32,
+        "T",
+        "tabs on/off for this stack",
+    ),
+    (Action::Taller, CA, EQUALS, "=", "taller in stack"),
+    (Action::Shorter, CA, MINUS, "-", "shorter in stack"),
+    (
+        Action::Bento,
+        CA,
+        b'B' as u32,
+        "B",
+        "bento: stack windows into a grid",
+    ),
+    (
+        Action::PopOutAll,
+        CAS,
+        b'B' as u32,
+        "B",
+        "pop out all: every window side by side",
+    ),
+    (
+        Action::PinLeft,
+        CA,
+        b'P' as u32,
+        "P",
+        "pin to left edge / unpin",
+    ),
+    (
+        Action::PinRight,
+        CAS,
+        b'P' as u32,
+        "P",
+        "pin to right edge / unpin",
+    ),
+    (
+        Action::NextDisplay,
+        CA,
+        b'N' as u32,
+        "N",
+        "send to next display",
+    ),
+    (
+        Action::ToggleBorder,
+        CAS,
+        b'O' as u32,
+        "O",
+        "focus border on/off",
+    ),
+    (
+        Action::ToggleDim,
+        CAS,
+        b'D' as u32,
+        "D",
+        "dim inactive on/off",
+    ),
+    (
+        Action::Quit,
+        CAS,
+        b'Q' as u32,
+        "Q",
+        "quit (puts windows back)",
+    ),
+    (Action::FocusFirst, CA, 0x24, "Home", "focus first window"),
+    (Action::FocusLast, CA, 0x23, "End", "focus last window"),
+    (Action::Jump(1), CA, b'1' as u32, "1", "jump to window 1"),
+    (Action::Jump(2), CA, b'2' as u32, "2", "jump to window 2"),
+    (Action::Jump(3), CA, b'3' as u32, "3", "jump to window 3"),
+    (Action::Jump(4), CA, b'4' as u32, "4", "jump to window 4"),
+    (Action::Jump(5), CA, b'5' as u32, "5", "jump to window 5"),
+    (Action::Jump(6), CA, b'6' as u32, "6", "jump to window 6"),
+    (Action::Jump(7), CA, b'7' as u32, "7", "jump to window 7"),
+    (Action::Jump(8), CA, b'8' as u32, "8", "jump to window 8"),
+    (Action::Jump(9), CA, b'9' as u32, "9", "jump to window 9"),
+    (
+        Action::EqualizeHeights,
+        CA,
+        b'0' as u32,
+        "0",
+        "equalize heights in stack",
+    ),
+    (
+        Action::ToggleFloat,
+        CA,
+        b'T' as u32,
+        "T",
+        "float / unfloat window",
+    ),
+    (
+        Action::PopOutLeft,
+        CAS,
+        LBRACKET,
+        "[",
+        "pop out of stack to the left",
+    ),
+];
+
+impl Action {
+    /// Every action, in the order the settings app lists them.
+    pub const ALL: [Action; 40] = [
+        Action::FocusFirst,
+        Action::FocusLast,
+        Action::Jump(1),
+        Action::Jump(2),
+        Action::Jump(3),
+        Action::Jump(4),
+        Action::Jump(5),
+        Action::Jump(6),
+        Action::Jump(7),
+        Action::Jump(8),
+        Action::Jump(9),
+        Action::EqualizeHeights,
+        Action::ToggleFloat,
+        Action::PopOutLeft,
+        Action::FocusLeft,
+        Action::FocusRight,
+        Action::FocusUp,
+        Action::FocusDown,
+        Action::MoveLeft,
+        Action::MoveRight,
+        Action::MoveUp,
+        Action::MoveDown,
+        Action::CycleWidth,
+        Action::CycleWidthBack,
+        Action::ToggleFull,
+        Action::Center,
+        Action::StackLeft,
+        Action::StackRight,
+        Action::PopOut,
+        Action::ToggleTabs,
+        Action::Taller,
+        Action::Shorter,
+        Action::Bento,
+        Action::PopOutAll,
+        Action::PinLeft,
+        Action::PinRight,
+        Action::NextDisplay,
+        Action::ToggleBorder,
+        Action::ToggleDim,
+        Action::Quit,
+    ];
+
+    fn binding(&self) -> &'static (Action, Mods, u32, &'static str, &'static str) {
+        BINDINGS
+            .iter()
+            .find(|b| b.0 == *self)
+            .expect("every action has a default binding")
+    }
+
+    /// Stable id used in settings.json, the CLI and `strider://` URLs.
+    pub fn id(&self) -> &'static str {
+        match self {
+            Action::FocusLeft => "focus-left",
+            Action::FocusRight => "focus-right",
+            Action::FocusUp => "focus-up",
+            Action::FocusDown => "focus-down",
+            Action::MoveLeft => "move-left",
+            Action::MoveRight => "move-right",
+            Action::MoveUp => "move-up",
+            Action::MoveDown => "move-down",
+            Action::CycleWidth => "width-up",
+            Action::CycleWidthBack => "width-down",
+            Action::ToggleFull => "toggle-full",
+            Action::Center => "center",
+            Action::StackLeft => "stack-left",
+            Action::StackRight => "stack-right",
+            Action::PopOut => "pop-out",
+            Action::ToggleTabs => "toggle-tabs",
+            Action::Taller => "taller",
+            Action::Shorter => "shorter",
+            Action::Bento => "bento",
+            Action::PopOutAll => "pop-out-all",
+            Action::PinLeft => "pin-left",
+            Action::PinRight => "pin-right",
+            Action::NextDisplay => "next-display",
+            Action::ToggleBorder => "toggle-border",
+            Action::ToggleDim => "toggle-dim",
+            Action::Quit => "quit",
+            Action::FocusFirst => "focus-first",
+            Action::FocusLast => "focus-last",
+            Action::Jump(n) => JUMP_IDS[(*n).clamp(1, 9) as usize - 1],
+            Action::EqualizeHeights => "equalize-heights",
+            Action::ToggleFloat => "toggle-float",
+            Action::PopOutLeft => "pop-out-left",
+        }
+    }
+
+    pub fn from_id(id: &str) -> Option<Action> {
+        Action::ALL.iter().copied().find(|a| a.id() == id)
+    }
+
+    pub fn label(&self) -> &'static str {
+        match self {
+            Action::Jump(n) => JUMP_LABELS[(*n).clamp(1, 9) as usize - 1],
+            _ => self.binding().4,
+        }
+    }
+
+    pub fn default_combo(&self) -> Combo {
+        let b = self.binding();
+        Combo { mods: b.1, vk: b.2 }
+    }
+}
+
+/// Human-readable combo, e.g. `Ctrl+Alt+Left`.
+pub fn combo_name(m: Mods, key: &str) -> String {
+    let mut parts = Vec::new();
+    if m.ctrl {
+        parts.push("Ctrl");
+    }
+    if m.win {
+        parts.push("Win");
+    }
+    if m.alt {
+        parts.push("Alt");
+    }
+    if m.shift {
+        parts.push("Shift");
+    }
+    parts.push(key);
+    parts.join("+")
+}
+
+pub const SETTLE_TIMER: usize = 1;
+const INDICATOR_TIMER: usize = 2;
+const RECOVER_TIMER: usize = 3;
+const SESSION_TIMER: usize = 4;
+const PAN_TIMER: usize = 5;
+/// While a tile is being dragged in a grid that fits the screen: follow it live.
+const DRAG_TIMER: usize = 6;
+const SETTLE_MS: u32 = 250;
+
+pub enum Input {
+    Win(WinEvent),
+    Host(HostMsg),
+}
+
+/// One strip: a display on one virtual desktop.
+pub struct Screen {
+    pub monitor: MonitorInfo,
+    pub desktop: u128,
+    pub area: Area,
+    pub cfg: LayoutConfig,
+    pub strip: Strip,
+}
+
+pub struct Wm {
+    opts: Options,
+    monitors: Vec<MonitorInfo>,
+    monitor_rects: Vec<Rect>,
+    screens: Vec<Screen>,
+    /// The screen the user is working on.
+    cur: Option<usize>,
+    current_desktop: u128,
+    vdm: Option<VirtualDesktops>,
+    /// The foreground window is one of ours (tiled). Border/dims follow it.
+    fg_managed: bool,
+    /// The user is dragging this window; don't fight them.
+    dragging: Option<WinId>,
+    /// Sizes when the drag began, for live grid resizing.
+    drag_start: Option<DragStart>,
+    /// Last target per window: (visible frame, is it on screen?).
+    targets: HashMap<WinId, (Rect, bool)>,
+    retries: HashMap<WinId, u8>,
+    pending_width: HashMap<WinId, i32>,
+    /// exe and class per managed window, for session saving.
+    meta: HashMap<WinId, (String, String)>,
+    host: Host,
+    hooks: Option<Hooks>,
+    quitting: bool,
+    started: Instant,
+    // ---- animation (M4) ----
+    animator: Animator,
+    anims: Vec<WinAnim>,
+    anim_start: Option<Instant>,
+    last_virtual: HashMap<WinId, Rect>,
+    stats: Stats,
+    // ---- settings app (M5) ----
+    bound: Vec<(i32, Action)>,
+    hotkeys: Vec<HotkeyStatus>,
+    commands: Option<Receiver<Command>>,
+    paused: bool,
+    // ---- overlays ----
+    border: Border,
+    dims: Dims,
+    indicator: Island,
+    tabbars: TabBars,
+    indicator_until: Option<Instant>,
+    indicator_screen: usize,
+    /// Windows the user floated with Ctrl+Alt+T (not re-adopted).
+    floated: std::collections::HashSet<WinId>,
+    /// Height each window had when adopted ("keep original height").
+    orig_h: HashMap<WinId, i32>,
+    /// Ctrl+Alt + scroll in progress: move without animation.
+    panning: bool,
+    /// Recent pan steps (when, pixels) for momentum when the wheel stops.
+    pan_samples: VecDeque<(Instant, i32)>,
+    /// A live grid resize is being laid out: move neighbours instantly.
+    live_resizing: bool,
+}
+
+fn hard_edges(m: &Rect, all: &[Rect]) -> HardEdges {
+    let overlaps_vertically = |o: &Rect| o.y < m.bottom() && m.y < o.bottom();
+    let others = || all.iter().filter(|o| *o != m && overlaps_vertically(o));
+    HardEdges {
+        left: others().any(|o| (o.right() - m.x).abs() <= 1),
+        right: others().any(|o| (o.x - m.right()).abs() <= 1),
+    }
+}
+
+fn center_in(r: &Rect, area: &Rect) -> bool {
+    let (cx, cy) = (r.x + r.w / 2, r.y + r.h / 2);
+    cx >= area.x && cx < area.right() && cy >= area.y && cy < area.bottom()
+}
+
+fn close(a: &Rect, b: &Rect) -> bool {
+    (a.x - b.x).abs() <= 1
+        && (a.y - b.y).abs() <= 1
+        && (a.w - b.w).abs() <= 1
+        && (a.h - b.h).abs() <= 1
+}
+
+impl Wm {
+    pub fn new(opts: Options, host: Host) -> Result<Wm, String> {
+        let monitors = monitor::monitors();
+        if monitors.is_empty() {
+            return Err("no monitors found".into());
+        }
+        let monitor_rects = monitors.iter().map(|m| m.rect).collect();
+        let animator = Animator::start(host.frame_target());
+        Ok(Wm {
+            opts,
+            monitors,
+            monitor_rects,
+            screens: Vec::new(),
+            cur: None,
+            current_desktop: 0,
+            vdm: VirtualDesktops::new(),
+            fg_managed: true,
+            dragging: None,
+            drag_start: None,
+            targets: HashMap::new(),
+            retries: HashMap::new(),
+            pending_width: HashMap::new(),
+            meta: HashMap::new(),
+            host,
+            hooks: None,
+            quitting: false,
+            started: Instant::now(),
+            animator,
+            anims: Vec::new(),
+            anim_start: None,
+            last_virtual: HashMap::new(),
+            stats: Stats::default(),
+            bound: Vec::new(),
+            hotkeys: Vec::new(),
+            commands: None,
+            paused: false,
+            border: Border::default(),
+            dims: Dims::default(),
+            indicator: Island::default(),
+            tabbars: TabBars::default(),
+            indicator_until: None,
+            indicator_screen: 0,
+            floated: Default::default(),
+            orig_h: HashMap::new(),
+            panning: false,
+            pan_samples: VecDeque::new(),
+            live_resizing: false,
+        })
+    }
+
+    /// Log a line. Never panics: if the terminal or log pipe has gone away,
+    /// `println!` would crash the WM, so write errors are ignored.
+    fn log(&self, msg: impl AsRef<str>) {
+        use std::io::Write;
+        let _ = writeln!(
+            std::io::stdout(),
+            "[{:>7.2}s] {}",
+            self.started.elapsed().as_secs_f32(),
+            msg.as_ref()
+        );
+    }
+
+    pub fn set_hooks(&mut self, hooks: Hooks) {
+        self.hooks = Some(hooks);
+    }
+
+    pub fn set_commands(&mut self, rx: Receiver<Command>) {
+        self.commands = Some(rx);
+    }
+
+    pub fn hotkey_statuses(&self) -> &[HotkeyStatus] {
+        &self.hotkeys
+    }
+
+    // ---------------------------------------------------------------- screens
+
+    fn make_cfg(&self, m: &MonitorInfo) -> LayoutConfig {
+        let dpi = m.dpi as i32;
+        LayoutConfig {
+            inner_gap: self.opts.inner_gap * dpi / 96,
+            outer_gap: self.opts.outer_gap * dpi / 96,
+            align: self.opts.align,
+            tab_bar: 28 * dpi / 96,
+        }
+    }
+
+    fn monitor_index_for(&self, r: &Rect) -> Option<usize> {
+        self.monitors.iter().position(|m| center_in(r, &m.rect))
+    }
+
+    fn enabled(&self, mi: usize) -> bool {
+        !self
+            .opts
+            .disabled_displays
+            .iter()
+            .any(|d| d == &self.monitors[mi].name)
+    }
+
+    fn desktop_of(&self, win: WinId) -> u128 {
+        self.vdm.as_ref().map(|v| v.desktop_of(win)).unwrap_or(0)
+    }
+
+    /// Find or create the strip for monitor `mi` on desktop `desk`.
+    fn screen_index(&mut self, mi: usize, desk: u128) -> usize {
+        let name = self.monitors[mi].name.clone();
+        if let Some(i) = self
+            .screens
+            .iter()
+            .position(|s| s.monitor.name == name && s.desktop == desk)
+        {
+            return i;
+        }
+        let m = self.monitors[mi].clone();
+        let cfg = self.make_cfg(&m);
+        let area = Area {
+            work: m.work_area,
+            hard: hard_edges(&m.rect, &self.monitor_rects),
+        };
+        self.screens.push(Screen {
+            monitor: m,
+            desktop: desk,
+            area,
+            cfg,
+            strip: Strip::new(),
+        });
+        self.screens.len() - 1
+    }
+
+    fn screen_of(&self, win: WinId) -> Option<usize> {
+        self.screens
+            .iter()
+            .position(|s| s.strip.index_of(win).is_some())
+    }
+
+    /// Screens on the desktop the user is looking at.
+    fn visible_screens(&self) -> Vec<usize> {
+        (0..self.screens.len())
+            .filter(|i| {
+                let d = self.screens[*i].desktop;
+                d == 0 || self.current_desktop == 0 || d == self.current_desktop
+            })
+            .collect()
+    }
+
+    /// The screen actions apply to: the one with the focused window.
+    fn active_screen(&mut self) -> Option<usize> {
+        if let Some(fg) = window::foreground()
+            && let Some(si) = self.screen_of(fg)
+        {
+            self.cur = Some(si);
+        }
+        self.cur
+            .filter(|i| *i < self.screens.len() && !self.screens[*i].strip.is_empty())
+    }
+
+    fn total_windows(&self) -> usize {
+        self.screens.iter().map(|s| s.strip.window_count()).sum()
+    }
+
+    fn rule_for(&self, exe: &str) -> Option<&Rule> {
+        self.opts.rules.iter().find(|r| r.matches(exe))
+    }
+
+    fn eligible(&self, info: &WindowInfo) -> bool {
+        if !self.opts.only_exe.is_empty()
+            && !self
+                .opts
+                .only_exe
+                .iter()
+                .any(|e| e.eq_ignore_ascii_case(info.exe_name()))
+        {
+            return false;
+        }
+        let v = info.verdict();
+        match self.rule_for(info.exe_name()).map(|r| r.action.as_str()) {
+            Some("float") => false,
+            // "Tile" overrides Strider's own float guess, but Windows still
+            // won't let us move elevated windows.
+            Some("tile") => {
+                matches!(v, Verdict::Tile | Verdict::Float(_)) && info.elevated == Some(false)
+            }
+            _ => v == Verdict::Tile,
+        }
+    }
+
+    // ------------------------------------------------------------- hotkeys
+
+    /// (Re-)register every hotkey (DESIGN.md 6.1).
+    ///
+    /// - With no saved hotkeys, use the defaults and add Win to any that are
+    ///   taken.
+    /// - With saved hotkeys, use them exactly. If one is taken, keep that
+    ///   action's previous combo and report the conflict, so the settings
+    ///   app can show it and not save it.
+    pub fn register_hotkeys(&mut self) {
+        let previous: HashMap<&'static str, String> = self
+            .hotkeys
+            .iter()
+            .map(|h| (h.action, h.combo.clone()))
+            .collect();
+        for (id, _) in self.bound.drain(..) {
+            self.host.unregister_hotkey(id);
+        }
+        let fallback = self.opts.hotkeys.is_none();
+        let wanted: Vec<(Action, Combo)> = self.opts.hotkeys.clone().unwrap_or_else(|| {
+            Action::ALL
+                .iter()
+                .map(|a| (*a, a.default_combo()))
+                .collect()
+        });
+        let mut statuses = Vec::new();
+        for (i, (action, combo)) in wanted.into_iter().enumerate() {
+            let id = i as i32 + 1;
+            let register = |c: Combo| self.host.register_hotkey(id, c.mods, c.vk);
+            let mut status = HotkeyStatus {
+                action: action.id(),
+                label: action.label(),
+                combo: combo.name(),
+                requested: combo.name(),
+                ok: true,
+                note: None,
+            };
+            if !register(combo) {
+                status.ok = false;
+                let retry = if fallback {
+                    Some(Combo {
+                        mods: Mods {
+                            win: true,
+                            ..combo.mods
+                        },
+                        ..combo
+                    })
+                } else {
+                    previous
+                        .get(action.id())
+                        .and_then(|p| Combo::parse(p).ok())
+                        .filter(|p| *p != combo)
+                };
+                match retry {
+                    Some(r) if register(r) => {
+                        status.combo = r.name();
+                        if fallback {
+                            status.ok = true;
+                            status.note = Some("default was taken, so Win was added".into());
+                        } else {
+                            status.note = Some(format!(
+                                "taken by Windows or another app; kept {}",
+                                r.name()
+                            ));
+                        }
+                    }
+                    _ => {
+                        status.combo = String::new();
+                        status.note = Some("taken by Windows or another app".into());
+                    }
+                }
+            }
+            if !status.combo.is_empty() {
+                self.bound.push((id, action));
+            }
+            statuses.push(status);
+        }
+        self.hotkeys = statuses;
+    }
+
+    fn report(&self) -> Report {
+        let primary = &self.monitors[0];
+        Report {
+            hotkeys: self.hotkeys.clone(),
+            paused: self.paused,
+            windows: self.total_windows(),
+            monitor: format!(
+                "{}×{} at {}%",
+                primary.rect.w,
+                primary.rect.h,
+                primary.scale_percent()
+            ),
+            displays: self
+                .monitors
+                .iter()
+                .enumerate()
+                .map(|(i, m)| DisplayInfo {
+                    name: m.name.clone(),
+                    size: format!("{}×{} at {}%", m.rect.w, m.rect.h, m.scale_percent()),
+                    primary: m.primary,
+                    enabled: self.enabled(i),
+                    windows: self
+                        .screens
+                        .iter()
+                        .filter(|s| s.monitor.name == m.name)
+                        .map(|s| s.strip.window_count())
+                        .sum(),
+                })
+                .collect(),
+            focus_border: self.opts.focus_border,
+            dim_inactive: self.opts.dim_inactive,
+        }
+    }
+
+    // ------------------------------------------------------------- startup
+
+    /// Adopt the windows already open: restore the saved session if there is
+    /// one, then add the rest left to right.
+    pub fn start(&mut self) {
+        for m in &self.monitors {
+            self.log(format!(
+                "display {}{}: {}x{} at {}% · work area {}x{}{}",
+                m.name,
+                if m.primary { " (primary)" } else { "" },
+                m.rect.w,
+                m.rect.h,
+                m.scale_percent(),
+                m.work_area.w,
+                m.work_area.h,
+                if self.opts.disabled_displays.contains(&m.name) {
+                    " · Strider off"
+                } else {
+                    ""
+                }
+            ));
+        }
+        if let Some(fg) = window::foreground() {
+            self.current_desktop = self.desktop_of(fg);
+        }
+        let mut live: Vec<(WinId, Rect, Rect, WindowInfo)> = window::top_level_windows()
+            .into_iter()
+            .filter_map(|id| {
+                let info = WindowInfo::read(id);
+                if !self.eligible(&info) {
+                    return None;
+                }
+                let (frame, wr) = (info.frame?, info.window_rect?);
+                Some((id, frame, wr, info))
+            })
+            .collect();
+        if self.opts.restore_session {
+            self.restore_session(&mut live);
+        }
+        live.sort_by_key(|(_, frame, _, _)| frame.x);
+        for (id, frame, wr, info) in live {
+            self.adopt(id, &info, frame, wr, false);
+        }
+        if let Some(fg) = window::foreground()
+            && let Some(si) = self.screen_of(fg)
+        {
+            self.screens[si].strip.focus_win(fg);
+            self.cur = Some(si);
+        }
+        if self.cur.is_none() {
+            self.cur = (0..self.screens.len()).find(|i| !self.screens[*i].strip.is_empty());
+        }
+        self.log(format!(
+            "{} windows in {} strip(s)",
+            self.total_windows(),
+            self.screens.len()
+        ));
+        self.scroll_and_apply_all();
+    }
+
+    /// Rebuild saved columns (order, widths, stacks, tabs, pins).
+    fn restore_session(&mut self, live: &mut Vec<(WinId, Rect, Rect, WindowInfo)>) {
+        let session = Session::load();
+        let mut restored = 0;
+        for ss in session.screens {
+            let Some(mi) = self.monitors.iter().position(|m| m.name == ss.monitor) else {
+                continue;
+            };
+            if !self.enabled(mi) {
+                continue;
+            }
+            let desk = u128::from_str_radix(&ss.desktop, 16).unwrap_or(0);
+            let lives: Vec<LiveWin> = live
+                .iter()
+                .map(|(id, _, _, info)| LiveWin {
+                    hwnd: id.0,
+                    exe: info.exe_name().into(),
+                    class: info.class.clone(),
+                    title: info.title.clone(),
+                })
+                .collect();
+            let all: Vec<SavedTile> = ss.columns.iter().flat_map(|c| c.tiles.clone()).collect();
+            let matched = match_windows(&all, &lives);
+            let mut taken: Vec<usize> = Vec::new();
+            let mut k = 0;
+            let mut columns = Vec::new();
+            for sc in &ss.columns {
+                let mut tiles = Vec::new();
+                for st in &sc.tiles {
+                    if let Some(j) = matched[k] {
+                        tiles.push(Tile {
+                            win: live[j].0,
+                            weight: st.weight.clamp(MIN_WEIGHT, MAX_WEIGHT),
+                        });
+                        taken.push(j);
+                    }
+                    k += 1;
+                }
+                if tiles.is_empty() {
+                    continue;
+                }
+                let width = if sc.width > 0.0 {
+                    WidthSpec::Fraction(sc.width)
+                } else {
+                    WidthSpec::Pixels(-sc.width as i32)
+                };
+                let mut col = Column::new(tiles[0].win, width);
+                col.active = sc.active.min(tiles.len() - 1);
+                col.tiles = tiles;
+                col.mode = if sc.tabbed {
+                    ColumnMode::Tabbed
+                } else {
+                    ColumnMode::Stacked
+                };
+                col.pinned = match sc.pinned.as_deref() {
+                    Some("left") => Some(PinSide::Left),
+                    Some("right") => Some(PinSide::Right),
+                    _ => None,
+                };
+                columns.push(col);
+            }
+            if columns.is_empty() {
+                continue;
+            }
+            let si = self.screen_index(mi, desk);
+            for j in &taken {
+                let (id, frame, wr, info) = &live[*j];
+                rescue::remember(*id, *wr, position::is_maximized(*id));
+                self.orig_h.entry(*id).or_insert(frame.h);
+                self.meta
+                    .insert(*id, (info.exe_name().to_string(), info.class.clone()));
+                restored += 1;
+            }
+            let strip = &mut self.screens[si].strip;
+            strip.columns.extend(columns);
+            strip.focused = ss.focused.filter(|f| *f < strip.columns.len()).or(Some(0));
+            taken.sort_unstable();
+            for j in taken.into_iter().rev() {
+                live.remove(j);
+            }
+        }
+        if restored > 0 {
+            self.log(format!(
+                "restored session: {restored} window(s) back in their columns"
+            ));
+        }
+    }
+
+    fn save_session(&self) {
+        if !self.opts.restore_session {
+            return;
+        }
+        let screens = self
+            .screens
+            .iter()
+            .filter(|s| !s.strip.is_empty())
+            .map(|s| SavedScreen {
+                monitor: s.monitor.name.clone(),
+                desktop: format!("{:x}", s.desktop),
+                focused: s.strip.focused,
+                columns: s
+                    .strip
+                    .columns
+                    .iter()
+                    .map(|c| SavedColumn {
+                        tiles: c
+                            .tiles
+                            .iter()
+                            .map(|t| {
+                                let (exe, class) =
+                                    self.meta.get(&t.win).cloned().unwrap_or_default();
+                                SavedTile {
+                                    hwnd: t.win.0,
+                                    exe,
+                                    class,
+                                    title: window::title(t.win),
+                                    weight: t.weight,
+                                }
+                            })
+                            .collect(),
+                        active: c.active,
+                        tabbed: c.mode == ColumnMode::Tabbed,
+                        width: match c.width {
+                            WidthSpec::Fraction(f) => f,
+                            WidthSpec::Pixels(p) => -(p as f32),
+                        },
+                        pinned: c.pinned.map(|p| {
+                            if p == PinSide::Left {
+                                "left".into()
+                            } else {
+                                "right".into()
+                            }
+                        }),
+                    })
+                    .collect(),
+            })
+            .collect();
+        if let Err(e) = (Session { screens }).save() {
+            self.log(format!("couldn't save session: {e}"));
+        }
+    }
+
+    /// Add a window to the strip of the display it's on.
+    /// `interactive`: a window that just opened (goes right of focus and
+    /// takes focus) rather than one found at startup (goes at the end).
+    fn adopt(
+        &mut self,
+        win: WinId,
+        info: &WindowInfo,
+        frame: Rect,
+        wr: Rect,
+        interactive: bool,
+    ) -> Option<usize> {
+        let mi = self
+            .monitor_index_for(&frame)
+            .or_else(|| {
+                self.cur
+                    .map(|c| self.screens[c].monitor.name.clone())
+                    .and_then(|n| self.monitors.iter().position(|m| m.name == n))
+            })
+            .unwrap_or(0);
+        if !self.enabled(mi) {
+            return None;
+        }
+        // A window that has only just opened isn't registered with the
+        // virtual-desktop service yet (its desktop reads as 0). It opened on
+        // the desktop the user is looking at.
+        let mut desk = self.desktop_of(win);
+        if desk == 0 {
+            desk = self.current_desktop;
+        }
+        if desk != 0 && self.current_desktop == 0 {
+            self.current_desktop = desk;
+        }
+        let si = self.screen_index(mi, desk);
+        rescue::remember(win, wr, position::is_maximized(win));
+        self.meta
+            .insert(win, (info.exe_name().to_string(), info.class.clone()));
+        self.orig_h.entry(win).or_insert(frame.h);
+        let max_w = usable(&self.screens[si].area.work, &self.screens[si].cfg).w;
+        let rule = self.rule_for(info.exe_name()).cloned();
+        let width = match &rule {
+            Some(r) if r.action == "width" => WidthSpec::Fraction(percent_to_fraction(
+                r.value.unwrap_or(50).clamp(5, 300) as u32,
+            )),
+            _ => WidthSpec::Pixels(frame.w.min(max_w)),
+        };
+        let strip = &mut self.screens[si].strip;
+        let col = match &rule {
+            Some(r) if r.action == "slot" => {
+                let at = strip.insert_at((r.value.unwrap_or(1).max(1) - 1) as usize, win, width);
+                if interactive {
+                    strip.focused = Some(at);
+                }
+                at
+            }
+            _ if interactive => strip.insert_right_of_focused(win, width),
+            _ => {
+                strip.push(win, width);
+                strip.len() - 1
+            }
+        };
+        match rule.as_ref().map(|r| r.action.as_str()) {
+            Some("pin-left") => strip.columns[col].pinned = Some(PinSide::Left),
+            Some("pin-right") => strip.columns[col].pinned = Some(PinSide::Right),
+            _ => {}
+        }
+        if interactive {
+            self.cur = Some(si);
+        }
+        if self.opts.verbose || interactive {
+            self.log(format!(
+                "{} \"{}\"",
+                if interactive { "opened" } else { "adopted" },
+                info.title
+            ));
+        }
+        Some(si)
+    }
+
+    /// Adopt eligible windows on enabled displays that aren't managed yet
+    /// (after resume, or after turning a display back on).
+    fn adopt_missing(&mut self) {
+        for id in window::top_level_windows() {
+            if self.screen_of(id).is_some() {
+                continue;
+            }
+            let info = WindowInfo::read(id);
+            if !self.eligible(&info) {
+                continue;
+            }
+            if let (Some(frame), Some(wr)) = (info.frame, info.window_rect)
+                && self.monitor_index_for(&frame).is_some()
+            {
+                self.adopt(id, &info, frame, wr, false);
+            }
+        }
+    }
+
+    // -------------------------------------------------------------- inputs
+
+    pub fn handle(&mut self, input: Input) {
+        if self.quitting {
+            return;
+        }
+        // While paused, only the settings app's commands matter.
+        if self.paused && !matches!(input, Input::Host(HostMsg::Wake)) {
+            return;
+        }
+        match input {
+            Input::Win(ev) => self.on_event(ev),
+            Input::Host(HostMsg::Wake) => self.on_commands(),
+            Input::Host(HostMsg::Hotkey(id)) => {
+                let action = self.bound.iter().find(|(i, _)| *i == id).map(|(_, a)| *a);
+                if let Some(action) = action {
+                    let t0 = Instant::now();
+                    self.on_action(action);
+                    let ms = t0.elapsed().as_secs_f32() * 1000.0;
+                    if self.opts.verbose || ms > 50.0 {
+                        self.log(format!("{action:?} handled in {ms:.1} ms"));
+                    }
+                }
+            }
+            Input::Host(HostMsg::Frame) => self.on_frame(),
+            Input::Host(HostMsg::Timer(SETTLE_TIMER)) => self.settle(),
+            Input::Host(HostMsg::Timer(INDICATOR_TIMER)) => self.indicator_tick(),
+            Input::Host(HostMsg::Timer(RECOVER_TIMER)) => self.recover(),
+            Input::Host(HostMsg::Timer(SESSION_TIMER)) => {
+                self.host.kill_timer(SESSION_TIMER);
+                self.save_session();
+            }
+            Input::Host(HostMsg::Timer(PAN_TIMER)) => self.pan_settle(),
+            Input::Host(HostMsg::Timer(DRAG_TIMER)) => self.drag_tick(),
+            Input::Host(HostMsg::Timer(_)) => {}
+            Input::Host(HostMsg::Overlay(e)) => self.on_overlay(e),
+            Input::Host(HostMsg::Scroll(u)) => self.on_scroll(u),
+            Input::Host(HostMsg::System(c)) => self.on_system(c),
+            Input::Host(HostMsg::QuitRequested) => self.shutdown(),
+        }
+    }
+
+    fn on_event(&mut self, ev: WinEvent) {
+        use WinEventKind::*;
+        let managed = self.screen_of(ev.win);
+        match ev.kind {
+            Show | Uncloaked | MinimizeEnd | Foreground => {
+                if ev.kind == Foreground {
+                    self.fg_managed = managed.is_some();
+                    if let Some(si) = managed {
+                        let d = self.screens[si].desktop;
+                        if d != 0 && d != self.current_desktop {
+                            self.current_desktop = d; // switched virtual desktop
+                        }
+                    }
+                }
+                if let Some(si) = managed {
+                    if ev.kind == Foreground {
+                        self.cur = Some(si);
+                        if self.screens[si].strip.focused_win() != Some(ev.win) {
+                            // Clicked or Alt-Tabbed to: scroll it into view.
+                            self.screens[si].strip.focus_win(ev.win);
+                            self.scroll_and_apply(si);
+                        } else {
+                            self.refresh_overlays(None);
+                        }
+                    }
+                } else if let Some(si) = self.try_adopt(ev.win, ev.kind) {
+                    self.scroll_and_apply(si);
+                } else if ev.kind == Foreground {
+                    self.refresh_overlays(None);
+                }
+            }
+            Hide | Destroy | MinimizeStart | Cloaked => {
+                if ev.kind == Destroy {
+                    rescue::forget(ev.win);
+                    self.last_virtual.remove(&ev.win);
+                    self.meta.remove(&ev.win);
+                }
+                // A window cloaked because the user switched virtual desktops
+                // keeps its place in that desktop's strip.
+                if ev.kind == Cloaked && self.vdm.as_ref().is_some_and(|v| !v.is_on_current(ev.win))
+                {
+                    return;
+                }
+                // A frozen app's window is hidden while Windows shows its
+                // "Not Responding" ghost; keep its place for when it recovers.
+                if ev.kind == Hide && position::is_hung(ev.win) {
+                    self.log("window stopped responding; keeping its place");
+                    return;
+                }
+                if let Some(si) = managed {
+                    self.screens[si].strip.remove(ev.win);
+                    self.targets.remove(&ev.win);
+                    self.log(format!("removed window ({})", ev.kind.name()));
+                    self.scroll_and_apply(si);
+                }
+            }
+            MoveSizeStart if managed.is_some() => {
+                self.dragging = Some(ev.win);
+                self.drag_start = self.grid_snapshot(ev.win);
+                if self.drag_start.is_some() {
+                    self.host.set_timer(DRAG_TIMER, 15);
+                }
+            }
+            MoveSizeEnd if self.dragging == Some(ev.win) => {
+                self.host.kill_timer(DRAG_TIMER);
+                if self.drag_start.is_some() {
+                    // Final sizes, then the dragged tile snaps into its cell.
+                    self.drag_tick();
+                    let start = self.drag_start.take();
+                    self.dragging = None;
+                    if let Some(st) = start
+                        && let Some(si) = self.screen_of(ev.win)
+                    {
+                        let same_size = window::frame_bounds(ev.win).is_some_and(|f| {
+                            (f.w - st.target.w).abs() <= 2 && (f.h - st.target.h).abs() <= 2
+                        });
+                        if same_size {
+                            // A move, not a resize: reorder as usual.
+                            self.drag_end(ev.win);
+                        } else {
+                            self.log("grid resized");
+                            self.scroll_and_apply(si);
+                        }
+                    }
+                } else {
+                    self.dragging = None;
+                    self.drag_end(ev.win);
+                }
+            }
+            _ => {}
+        }
+    }
+
+    /// New (or restored) window: open it right of the focused column.
+    fn try_adopt(&mut self, win: WinId, kind: WinEventKind) -> Option<usize> {
+        if self.floated.contains(&win) && kind != WinEventKind::Foreground {
+            return None;
+        }
+        let info = WindowInfo::read(win);
+        if !self.eligible(&info) {
+            return None;
+        }
+        let (frame, wr) = (info.frame?, info.window_rect?);
+        let ours = rescue::is_known(win)
+            || kind == WinEventKind::MinimizeEnd
+            || self.monitor_index_for(&frame).is_some()
+            || is_off_all_monitors(&frame, &self.monitor_rects);
+        if !ours {
+            return None;
+        }
+        self.adopt(win, &info, frame, wr, true)
+    }
+
+    /// If the strip fits the screen side by side (a bento grid, or any
+    /// layout with no scrolling), remember every column width and the
+    /// heights in the dragged tile's column, so the drag can resize it live
+    /// and the neighbours give up exactly the space it takes.
+    fn grid_snapshot(&self, win: WinId) -> Option<DragStart> {
+        let si = self.screen_of(win)?;
+        let s = &self.screens[si];
+        let (c, _) = s.strip.tile_of(win)?;
+        let &(target, _) = self.targets.get(&win)?;
+        let geo = geometry(&s.strip, &s.cfg, &s.area.work);
+        let widths: Vec<i32> = geo
+            .spans
+            .iter()
+            .map(|sp| match sp {
+                Span::Scroll { w, .. } => *w,
+                Span::Pinned(r) => r.w,
+            })
+            .collect();
+        let scrolling: i32 = geo
+            .spans
+            .iter()
+            .filter_map(|sp| match sp {
+                Span::Scroll { w, .. } => Some(*w),
+                Span::Pinned(_) => None,
+            })
+            .sum();
+        let n_scroll = geo
+            .spans
+            .iter()
+            .filter(|sp| matches!(sp, Span::Scroll { .. }))
+            .count() as i32;
+        let used = scrolling + s.cfg.inner_gap * (n_scroll - 1).max(0);
+        let fits = used <= geo.scroll_area.w + 2;
+        let full = used >= geo.scroll_area.w - 2;
+        if !fits || s.strip.len() < 2 {
+            return None;
+        }
+        let col = &s.strip.columns[c];
+        let heights = col
+            .tiles
+            .iter()
+            .map(|t| self.targets.get(&t.win).map_or(0, |(r, _)| r.h))
+            .collect();
+        Some(DragStart {
+            win,
+            column: c,
+            widths,
+            heights,
+            target,
+            full,
+        })
+    }
+
+    /// One live step of a grid resize: the dragged tile takes the size the
+    /// user is giving it; the neighbour on the dragged side gives it up.
+    fn drag_tick(&mut self) {
+        let Some(st) = self.drag_start.clone() else {
+            self.host.kill_timer(DRAG_TIMER);
+            return;
+        };
+        let (Some(si), Some(f)) = (self.screen_of(st.win), window::frame_bounds(st.win)) else {
+            return;
+        };
+        let Some((c, t)) = self.screens[si].strip.tile_of(st.win) else {
+            return;
+        };
+        if c != st.column {
+            return;
+        }
+        let u = usable(&self.screens[si].area.work, &self.screens[si].cfg);
+        let plan = grid_resize(&st, f, t, u.w / 10, u.h / 8);
+        let s = &mut self.screens[si];
+        let mut changed = false;
+        for (j, w) in plan.widths.iter().enumerate() {
+            let moved = st.widths.get(j) != Some(w);
+            if let Some(col) = s.strip.columns.get_mut(j)
+                && col.pinned.is_none()
+                && (moved || matches!(col.width, WidthSpec::Pixels(_)))
+                && col.width != WidthSpec::Pixels(*w)
+            {
+                col.width = WidthSpec::Pixels(*w);
+                changed = true;
+            }
+        }
+        if let Some(weights) = plan.weights {
+            let col = &mut s.strip.columns[c];
+            for (tile, w) in col.tiles.iter_mut().zip(weights) {
+                if (tile.weight - w).abs() > 0.001 {
+                    tile.weight = w;
+                    changed = true;
+                }
+            }
+        }
+        if changed {
+            self.live_resizing = true;
+            self.scroll_and_apply(si);
+            self.live_resizing = false;
+        }
+    }
+
+    /// The user finished dragging a window: a resize keeps the new width (and
+    /// height, in a stack); a move reorders the strip, or sends the window to
+    /// another display if it was dropped there.
+    fn drag_end(&mut self, win: WinId) {
+        let (Some(si), Some(f), Some(&(target, _))) = (
+            self.screen_of(win),
+            window::frame_bounds(win),
+            self.targets.get(&win),
+        ) else {
+            return;
+        };
+        let Some((c, t)) = self.screens[si].strip.tile_of(win) else {
+            return;
+        };
+        // Dropped on another display?
+        if let Some(mi) = self.monitor_index_for(&f)
+            && self.monitors[mi].name != self.screens[si].monitor.name
+            && self.enabled(mi)
+        {
+            let desk = self.screens[si].desktop;
+            self.screens[si].strip.remove(win);
+            let to = self.screen_index(mi, desk);
+            let w = WidthSpec::Pixels(
+                f.w.min(usable(&self.screens[to].area.work, &self.screens[to].cfg).w),
+            );
+            self.screens[to].strip.insert_right_of_focused(win, w);
+            self.cur = Some(to);
+            self.log("moved window to another display");
+            self.scroll_and_apply_all();
+            return;
+        }
+        let u = usable(&self.screens[si].area.work, &self.screens[si].cfg);
+        let s = &mut self.screens[si];
+        let stacked =
+            s.strip.columns[c].tiles.len() > 1 && s.strip.columns[c].mode == ColumnMode::Stacked;
+        if (f.w - target.w).abs() > 2 || (stacked && (f.h - target.h).abs() > 2) {
+            if (f.w - target.w).abs() > 2 {
+                s.strip.columns[c].width = WidthSpec::Pixels(f.w.min(u.w));
+            }
+            if stacked && (f.h - target.h).abs() > 2 && target.h > 0 {
+                let tile = &mut s.strip.columns[c].tiles[t];
+                tile.weight =
+                    (tile.weight * f.h as f32 / target.h as f32).clamp(MIN_WEIGHT, MAX_WEIGHT);
+            }
+            self.log(format!("resized to {}x{}", f.w, f.h));
+        } else if (f.x - target.x).abs() > 20 || (f.y - target.y).abs() > 20 {
+            let geo = geometry(&s.strip, &s.cfg, &s.area.work);
+            if !matches!(geo.spans[c], Span::Pinned(_)) && s.strip.columns[c].tiles.len() == 1 {
+                let drop_x = f.x + f.w / 2 - geo.scroll_area.x + s.strip.scroll_x;
+                let last_before = geo
+                    .spans
+                    .iter()
+                    .enumerate()
+                    .filter_map(|(j, sp)| match sp {
+                        Span::Scroll { x, w } if j != c && x + w / 2 < drop_x => {
+                            Some(s.strip.columns[j].win())
+                        }
+                        _ => None,
+                    })
+                    .next_back();
+                let col = s.strip.columns.remove(c);
+                let at = match last_before {
+                    Some(w) => s.strip.index_of(w).map_or(0, |k| k + 1),
+                    None => s
+                        .strip
+                        .columns
+                        .iter()
+                        .position(|cc| cc.pinned.is_none())
+                        .unwrap_or(0),
+                };
+                s.strip.columns.insert(at, col);
+                s.strip.focused = Some(at);
+                self.log(format!("moved column {} -> {}", c + 1, at + 1));
+            }
+        }
+        self.scroll_and_apply(si);
+    }
+
+    fn on_action(&mut self, action: Action) {
+        if action == Action::Quit {
+            self.shutdown();
+            return;
+        }
+        if action == Action::ToggleBorder {
+            self.opts.focus_border = !self.opts.focus_border;
+            self.log(format!(
+                "focus border {}",
+                if self.opts.focus_border { "on" } else { "off" }
+            ));
+            self.refresh_overlays(None);
+            return;
+        }
+        if action == Action::ToggleDim {
+            self.opts.dim_inactive = !self.opts.dim_inactive;
+            self.log(format!(
+                "dim inactive {}",
+                if self.opts.dim_inactive { "on" } else { "off" }
+            ));
+            self.refresh_overlays(None);
+            return;
+        }
+        if action == Action::ToggleFloat {
+            self.toggle_float();
+            return;
+        }
+        let Some(si) = self.active_screen() else {
+            return;
+        };
+        let presets = self.opts.presets.clone();
+        let mut focus_after = false;
+        let changed = {
+            let s = &mut self.screens[si];
+            let strip = &mut s.strip;
+            match action {
+                Action::FocusLeft => {
+                    focus_after = true;
+                    strip.focus_step(-1).is_some()
+                }
+                Action::FocusRight => {
+                    focus_after = true;
+                    strip.focus_step(1).is_some()
+                }
+                Action::FocusUp => {
+                    focus_after = true;
+                    strip.focus_vertical(-1).is_some()
+                }
+                Action::FocusDown => {
+                    focus_after = true;
+                    strip.focus_vertical(1).is_some()
+                }
+                Action::MoveLeft => strip.move_focused(-1),
+                Action::MoveRight => strip.move_focused(1),
+                Action::MoveUp => strip.move_in_stack(-1),
+                Action::MoveDown => strip.move_in_stack(1),
+                Action::CycleWidth | Action::CycleWidthBack => {
+                    let Some(f) = strip.focused else { return };
+                    let base = if strip.columns[f].pinned.is_some() {
+                        usable(&s.area.work, &s.cfg).w
+                    } else {
+                        geometry(strip, &s.cfg, &s.area.work).scroll_area.w
+                    };
+                    let current = match strip.columns[f].width {
+                        WidthSpec::Fraction(x) => x,
+                        WidthSpec::Pixels(p) => fraction_of(p, base, s.cfg.inner_gap),
+                    };
+                    strip
+                        .cycle_focused_width(&presets, action == Action::CycleWidth, current)
+                        .is_some()
+                }
+                Action::ToggleFull => strip.toggle_focused_full().is_some(),
+                Action::Center => {
+                    if let Some(f) = strip.focused {
+                        strip.scroll_x = scroll_to_center(strip, &s.cfg, &s.area.work, f);
+                    }
+                    true
+                }
+                Action::StackLeft => strip.stack_into(-1),
+                Action::StackRight => strip.stack_into(1),
+                Action::PopOut => strip.pop_out(),
+                Action::ToggleTabs => strip.toggle_tabs().is_some(),
+                Action::Taller => strip.resize_tile(1.25).is_some(),
+                Action::Shorter => strip.resize_tile(0.8).is_some(),
+                Action::Bento => strip.bento(),
+                Action::PopOutAll => strip.pop_out_all(),
+                Action::PinLeft | Action::PinRight => {
+                    let side = if action == Action::PinLeft {
+                        PinSide::Left
+                    } else {
+                        PinSide::Right
+                    };
+                    let Some(f) = strip.focused else { return };
+                    let before = strip.columns[f].pinned;
+                    let now = strip.toggle_focused_pin(side);
+                    let room = geometry(strip, &s.cfg, &s.area.work).scroll_area.w;
+                    if now.flatten().is_some() && room < usable(&s.area.work, &s.cfg).w / 5 {
+                        strip.columns[f].pinned = before;
+                        false
+                    } else {
+                        true
+                    }
+                }
+                Action::FocusFirst => {
+                    focus_after = true;
+                    strip.focused = (!strip.is_empty()).then_some(0);
+                    true
+                }
+                Action::FocusLast => {
+                    focus_after = true;
+                    strip.focused = strip.len().checked_sub(1);
+                    true
+                }
+                Action::Jump(n) => {
+                    let i = n as usize - 1;
+                    if i < strip.len() {
+                        focus_after = true;
+                        strip.focused = Some(i);
+                        true
+                    } else {
+                        false
+                    }
+                }
+                Action::EqualizeHeights => match strip.focused {
+                    Some(f) if strip.columns[f].tiles.len() > 1 => {
+                        for t in &mut strip.columns[f].tiles {
+                            t.weight = 1.0;
+                        }
+                        true
+                    }
+                    _ => false,
+                },
+                Action::PopOutLeft => strip.pop_out() && strip.move_focused(-1),
+                Action::NextDisplay
+                | Action::ToggleBorder
+                | Action::ToggleDim
+                | Action::Quit
+                | Action::ToggleFloat => false,
+            }
+        };
+        if action == Action::NextDisplay {
+            self.send_to_next_display(si);
+            return;
+        }
+        if !changed {
+            self.show_indicator(si);
+            return;
+        }
+        self.log(action.label());
+        if focus_after && let Some(w) = self.screens[si].strip.focused_win() {
+            // Giving keyboard focus to a frozen app would swallow the next
+            // hotkeys until it recovers; scroll to it but keep focus here.
+            if position::is_hung(w) {
+                self.log("not focusing a window that isn't responding");
+            } else if !position::focus(w) {
+                self.log("Windows refused to change focus");
+            }
+        }
+        if action == Action::Center {
+            self.retries.clear();
+            self.pending_width.clear();
+            self.apply();
+        } else {
+            self.scroll_and_apply(si);
+        }
+        self.show_indicator(si);
+    }
+
+    /// Float the focused window (out of the strip, back where it was before
+    /// Strider) or, if the foreground window is floating, tile it again.
+    fn toggle_float(&mut self) {
+        let Some(fg) = window::foreground() else {
+            return;
+        };
+        if let Some(si) = self.screen_of(fg) {
+            self.screens[si].strip.remove(fg);
+            self.targets.remove(&fg);
+            self.floated.insert(fg);
+            rescue::restore_one(fg);
+            self.log("floating window (out of the strip)");
+            self.fg_managed = false;
+            self.scroll_and_apply(si);
+        } else if self.floated.remove(&fg)
+            && let Some(si) = self.try_adopt(fg, WinEventKind::Foreground)
+        {
+            self.log("tiled window again");
+            self.scroll_and_apply(si);
+        }
+    }
+
+    /// Ctrl+Alt + wheel / two-finger swipe: move the view 1:1, then snap to
+    /// the nearest window when the scrolling stops.
+    fn on_scroll(&mut self, units: i32) {
+        let Some(si) = self.active_screen() else {
+            return;
+        };
+        let k = self.screens[si].monitor.dpi as i32;
+        let s = &mut self.screens[si];
+        let step = units * 2 * k / 96; // one notch (120) = 240 px at 100 %
+        s.strip.scroll_x += step;
+        self.panning = true;
+        let now = Instant::now();
+        self.pan_samples.push_back((now, step));
+        while self
+            .pan_samples
+            .front()
+            .is_some_and(|(t, _)| now - *t > Duration::from_millis(150))
+        {
+            self.pan_samples.pop_front();
+        }
+        self.apply();
+        self.show_indicator(si);
+        self.host.set_timer(PAN_TIMER, 160);
+    }
+
+    fn pan_settle(&mut self) {
+        self.host.kill_timer(PAN_TIMER);
+        self.panning = false;
+        let Some(si) = self.cur.filter(|c| *c < self.screens.len()) else {
+            return;
+        };
+        let s = &self.screens[si];
+        let geo = geometry(&s.strip, &s.cfg, &s.area.work);
+        // Momentum: a quick flick carries on past where the wheel stopped,
+        // like a touch screen; a slow scroll lands where it is.
+        let now = Instant::now();
+        let recent: Vec<(Instant, i32)> = self
+            .pan_samples
+            .drain(..)
+            .filter(|(t, _)| now - *t <= Duration::from_millis(150))
+            .collect();
+        let carry = pan_carry(&recent, now, geo.scroll_area.w);
+        let mid = s.strip.scroll_x + carry + geo.scroll_area.w / 2;
+        let nearest = geo
+            .spans
+            .iter()
+            .enumerate()
+            .filter_map(|(i, sp)| match sp {
+                Span::Scroll { x, w } => Some((i, (x + w / 2 - mid).abs())),
+                Span::Pinned(_) => None,
+            })
+            .min_by_key(|(_, d)| *d)
+            .map(|(i, _)| i);
+        if let Some(i) = nearest {
+            self.screens[si].strip.focused = Some(i);
+            if let Some(w) = self.screens[si].strip.focused_win()
+                && !position::is_hung(w)
+            {
+                let _ = position::focus(w);
+            }
+            let s = &mut self.screens[si];
+            s.strip.scroll_x = scroll_to_center(&s.strip, &s.cfg, &s.area.work, i);
+            if self.opts.align == Align::Edge {
+                s.strip.scroll_x = scroll_for_focus(&s.strip, &s.cfg, &s.area.work);
+            }
+            self.log("scroll: snapped to nearest window");
+            self.apply();
+            self.show_indicator(si);
+        }
+    }
+
+    fn send_to_next_display(&mut self, si: usize) {
+        let Some(win) = self.screens[si].strip.focused_win() else {
+            return;
+        };
+        let here = self
+            .monitors
+            .iter()
+            .position(|m| m.name == self.screens[si].monitor.name)
+            .unwrap_or(0);
+        let n = self.monitors.len();
+        let Some(next) = (1..n).map(|k| (here + k) % n).find(|i| self.enabled(*i)) else {
+            self.log("send to next display: there is no other display");
+            return;
+        };
+        let desk = self.screens[si].desktop;
+        let width =
+            self.screens[si].strip.columns[self.screens[si].strip.focused.unwrap_or(0)].width;
+        self.screens[si].strip.remove(win);
+        let to = self.screen_index(next, desk);
+        self.screens[to].strip.insert_right_of_focused(win, width);
+        self.cur = Some(to);
+        self.log(format!("sent window to {}", self.monitors[next].name));
+        self.scroll_and_apply_all();
+        let _ = position::focus(win);
+    }
+
+    fn on_overlay(&mut self, e: OverlayEvent) {
+        if self.opts.verbose {
+            self.log(format!("overlay: {e:?}"));
+        }
+        match e {
+            OverlayEvent::IndicatorClick { column } => {
+                let si = self.indicator_screen;
+                if si < self.screens.len() && column < self.screens[si].strip.len() {
+                    self.screens[si].strip.focused = Some(column);
+                    if let Some(w) = self.screens[si].strip.focused_win() {
+                        let _ = position::focus(w);
+                    }
+                    self.cur = Some(si);
+                    self.scroll_and_apply(si);
+                    self.show_indicator(si);
+                }
+            }
+            OverlayEvent::IndicatorDrag { from, to } => {
+                let si = self.indicator_screen;
+                let strip = &mut self.screens[si].strip;
+                if from < strip.len() && to < strip.len() {
+                    let col = strip.columns.remove(from);
+                    strip.columns.insert(to, col);
+                    strip.focused = Some(to);
+                    self.log(format!(
+                        "moved column {} -> {} (strip indicator)",
+                        from + 1,
+                        to + 1
+                    ));
+                    self.scroll_and_apply(si);
+                    self.show_indicator(si);
+                }
+            }
+            OverlayEvent::TabClick { column, tab } => {
+                let (si, c) = (column / 1000, column % 1000);
+                if si < self.screens.len()
+                    && c < self.screens[si].strip.len()
+                    && tab < self.screens[si].strip.columns[c].tiles.len()
+                {
+                    self.screens[si].strip.focused = Some(c);
+                    self.screens[si].strip.columns[c].active = tab;
+                    if let Some(w) = self.screens[si].strip.focused_win() {
+                        let _ = position::focus(w);
+                    }
+                    self.scroll_and_apply(si);
+                }
+            }
+        }
+    }
+
+    fn on_system(&mut self, c: SystemChange) {
+        self.log(format!("system: {c:?}"));
+        match c {
+            SystemChange::Suspending | SystemChange::SessionLocked => self.save_session(),
+            _ => {
+                // Windows shuffles windows itself during these; let it finish.
+                self.host.set_timer(RECOVER_TIMER, 1500);
+            }
+        }
+    }
+
+    /// After a display/work-area change, resume or unlock: re-read the
+    /// monitors, move strips of vanished displays to the primary one, and
+    /// put every window back where it belongs.
+    fn recover(&mut self) {
+        self.host.kill_timer(RECOVER_TIMER);
+        self.monitors = monitor::monitors();
+        self.monitor_rects = self.monitors.iter().map(|m| m.rect).collect();
+        let mut orphans: Vec<(u128, Vec<Column>)> = Vec::new();
+        let mut i = 0;
+        while i < self.screens.len() {
+            if let Some(m) = self
+                .monitors
+                .iter()
+                .find(|m| m.name == self.screens[i].monitor.name)
+                .cloned()
+            {
+                let cfg = self.make_cfg(&m);
+                let s = &mut self.screens[i];
+                s.area = Area {
+                    work: m.work_area,
+                    hard: hard_edges(&m.rect, &self.monitor_rects),
+                };
+                s.cfg = cfg;
+                s.monitor = m;
+                i += 1;
+            } else {
+                let s = self.screens.remove(i);
+                orphans.push((s.desktop, s.strip.columns));
+            }
+        }
+        for (desk, cols) in orphans {
+            let to = self.screen_index(0, desk);
+            self.screens[to].strip.columns.extend(cols);
+            if self.screens[to].strip.focused.is_none() && !self.screens[to].strip.is_empty() {
+                self.screens[to].strip.focused = Some(0);
+            }
+        }
+        self.cur = self.cur.filter(|c| *c < self.screens.len());
+        self.adopt_missing();
+        // Force every window to be re-placed: Windows may have moved them.
+        self.targets.clear();
+        self.log(format!(
+            "recovered: {} display(s), {} windows",
+            self.monitors.len(),
+            self.total_windows()
+        ));
+        self.scroll_and_apply_all();
+    }
+
+    // ------------------------------------------------------------ commands
+
+    /// Handle everything the settings app sent (DESIGN.md 2.2 "live apply").
+    fn on_commands(&mut self) {
+        loop {
+            let next = match &self.commands {
+                Some(rx) => rx.try_recv().ok(),
+                None => None,
+            };
+            let Some(cmd) = next else { break };
+            match cmd {
+                Command::Apply(settings, reply) => {
+                    let t0 = Instant::now();
+                    let before_hotkeys = self.opts.hotkeys.clone();
+                    let before_disabled = self.opts.disabled_displays.clone();
+                    settings.apply_to(&mut self.opts);
+                    for i in 0..self.screens.len() {
+                        let m = self.screens[i].monitor.clone();
+                        self.screens[i].cfg = self.make_cfg(&m);
+                    }
+                    if self.opts.hotkeys != before_hotkeys || self.opts.hotkeys.is_none() {
+                        self.register_hotkeys();
+                    }
+                    if self.opts.disabled_displays != before_disabled {
+                        self.update_disabled_displays();
+                    }
+                    if self.opts.anim_ms == 0 && self.anim_start.is_some() {
+                        self.finish_animation();
+                    }
+                    if !self.paused {
+                        self.scroll_and_apply_all();
+                    }
+                    self.log(format!(
+                        "settings applied in {:.1} ms (gap {}px, align {:?}, anim {}ms, border {}, dim {})",
+                        t0.elapsed().as_secs_f32() * 1000.0,
+                        self.screens.first().map(|s| s.cfg.inner_gap).unwrap_or(0),
+                        self.opts.align,
+                        self.opts.anim_ms,
+                        self.opts.focus_border,
+                        self.opts.dim_inactive
+                    ));
+                    let _ = reply.send(self.report());
+                }
+                Command::Report(reply) => {
+                    let _ = reply.send(self.report());
+                }
+                Command::Pause => self.pause(),
+                Command::Resume => {
+                    if self.paused {
+                        self.paused = false;
+                        self.log("resumed");
+                        self.start();
+                    }
+                }
+                Command::Rescue(reply) => {
+                    let n = rescue::rescue_offscreen(false);
+                    self.log(format!("rescue: brought back {n} window(s)"));
+                    let _ = reply.send(n);
+                }
+                Command::Run(action) => {
+                    if !self.paused {
+                        self.log(format!("run: {}", action.id()));
+                        self.on_action(action);
+                    }
+                }
+                Command::Windows(reply) => {
+                    let list = window::top_level_windows()
+                        .into_iter()
+                        .map(WindowInfo::read)
+                        .filter(|w| {
+                            matches!(w.verdict(), Verdict::Tile | Verdict::Float(_))
+                                && !w.own_process
+                        })
+                        .map(|w| AppWindow {
+                            exe: w.exe_name().to_string(),
+                            title: w.title.clone(),
+                            tiled: self.screen_of(w.id).is_some(),
+                        })
+                        .collect();
+                    let _ = reply.send(list);
+                }
+                Command::Quit => self.shutdown(),
+            }
+        }
+    }
+
+    /// A display was turned off in settings: give its windows back. One
+    /// turned back on: pick up the windows on it.
+    fn update_disabled_displays(&mut self) {
+        let mut i = 0;
+        while i < self.screens.len() {
+            if self
+                .opts
+                .disabled_displays
+                .contains(&self.screens[i].monitor.name)
+            {
+                let s = self.screens.remove(i);
+                for w in s.strip.all_wins() {
+                    rescue::restore_one(w);
+                    self.targets.remove(&w);
+                }
+                self.log(format!("Strider off for {}", s.monitor.name));
+            } else {
+                i += 1;
+            }
+        }
+        self.cur = None;
+        self.adopt_missing();
+    }
+
+    /// Stop tiling: put every window back where it was before Strider.
+    fn pause(&mut self) {
+        if self.paused {
+            return;
+        }
+        self.save_session();
+        self.animator.set_active(false);
+        self.anims.clear();
+        self.anim_start = None;
+        self.host.kill_timer(SETTLE_TIMER);
+        let n = rescue::restore_all();
+        self.screens.clear();
+        self.cur = None;
+        self.targets.clear();
+        self.last_virtual.clear();
+        self.dragging = None;
+        self.paused = true;
+        self.clear_overlays();
+        self.log(format!("paused: restored {n} windows"));
+    }
+
+    // -------------------------------------------------------------- layout
+
+    /// Re-aim the screen's viewport at its focused column, then move windows.
+    fn scroll_and_apply(&mut self, si: usize) {
+        if si < self.screens.len() {
+            let s = &mut self.screens[si];
+            s.strip.scroll_x = scroll_for_focus(&s.strip, &s.cfg, &s.area.work);
+        }
+        for si in 0..if self.opts.verbose {
+            self.screens.len()
+        } else {
+            0
+        } {
+            let s = &self.screens[si];
+            let cols: Vec<String> = s
+                .strip
+                .columns
+                .iter()
+                .map(|c| {
+                    let names: Vec<String> = c
+                        .wins()
+                        .map(|w| window::title(w).replace("Strider test ", "#"))
+                        .collect();
+                    let w = match c.width {
+                        WidthSpec::Fraction(f) => format!("{:.0}%", f * 100.0),
+                        WidthSpec::Pixels(p) => format!("{p}px"),
+                    };
+                    let pin = match c.pinned {
+                        Some(PinSide::Left) => " pinned-left",
+                        Some(PinSide::Right) => " pinned-right",
+                        None => "",
+                    };
+                    let tabs = if c.mode == ColumnMode::Tabbed {
+                        " tabs"
+                    } else {
+                        ""
+                    };
+                    format!("[{} {w}{pin}{tabs}]", names.join("/"))
+                })
+                .collect();
+            self.log(format!(
+                "strip {si} ({} desk {:x}): {} focus {:?} scroll {}",
+                s.monitor.name,
+                s.desktop,
+                cols.join(" "),
+                s.strip.focused,
+                s.strip.scroll_x
+            ));
+        }
+        self.retries.clear();
+        self.pending_width.clear();
+        self.apply();
+    }
+
+    fn scroll_and_apply_all(&mut self) {
+        for s in &mut self.screens {
+            s.strip.scroll_x = scroll_for_focus(&s.strip, &s.cfg, &s.area.work);
+        }
+        self.retries.clear();
+        self.pending_width.clear();
+        self.apply();
+    }
+
+    fn place(&self, win: WinId, frame: Rect, why: &str) -> Placed {
+        if self.opts.verbose {
+            self.log(format!(
+                "move \"{}\" -> {},{} {}x{} ({why})",
+                window::title(win),
+                frame.x,
+                frame.y,
+                frame.w,
+                frame.h
+            ));
+        }
+        position::place_frame(win, frame)
+    }
+
+    /// Where each animating window is at this moment (its mid-flight rect).
+    fn in_flight(&self) -> HashMap<WinId, Rect> {
+        let Some(start) = self.anim_start else {
+            return HashMap::new();
+        };
+        let e =
+            ease_out_expo(start.elapsed().as_secs_f32() * 1000.0 / self.opts.anim_ms.max(1) as f32);
+        self.anims
+            .iter()
+            .map(|a| {
+                (
+                    a.win,
+                    Rect::new(
+                        lerp(a.from.x, a.to.x, e),
+                        lerp(a.from.y, a.to.y, e),
+                        a.size.0,
+                        a.size.1,
+                    ),
+                )
+            })
+            .collect()
+    }
+
+    /// Move each window whose target changed (DESIGN.md 3.2 step 4), sliding
+    /// those that are or will be on screen (DESIGN.md 5).
+    fn apply(&mut self) {
+        let in_flight = self.in_flight();
+        let mut anims = Vec::new();
+        let visible = self.visible_screens();
+        for si in visible {
+            let (plans, mon_rect, can_animate) = {
+                let s = &self.screens[si];
+                let p = plan(&s.strip, &s.cfg, &s.area);
+                (
+                    p,
+                    s.monitor.rect,
+                    self.opts.anim_ms > 0
+                        && !self.live_resizing
+                        && !s.area.hard.left
+                        && !s.area.hard.right,
+                )
+            };
+            for mut p in plans {
+                let win = p.win;
+                // Keep original height: single windows keep the height they
+                // opened with, aligned to the top of the column.
+                if self.opts.keep_height
+                    && let Some(&h0) = self.orig_h.get(&win)
+                    && self.screens[si]
+                        .strip
+                        .tile_of(win)
+                        .is_some_and(|(c, _)| self.screens[si].strip.columns[c].tiles.len() == 1)
+                {
+                    let cap = |r: Rect| Rect::new(r.x, r.y, r.w, r.h.min(h0));
+                    if let Placement::Visible(r) = p.placement {
+                        p.placement = Placement::Visible(cap(r));
+                    }
+                    p.virt = p.virt.map(cap);
+                    p.size.1 = p.size.1.min(h0);
+                }
+                if self.dragging == Some(win) {
+                    continue;
+                }
+                let (frame, visible) = match p.placement {
+                    Placement::Visible(r) => (r, true),
+                    Placement::Parked => (
+                        parking_spot(&mon_rect, &self.monitor_rects, p.size.0, p.size.1)
+                            .unwrap_or_else(|| sliver(&mon_rect, p.size.0, p.size.1, 5)),
+                        false,
+                    ),
+                };
+                self.targets.insert(win, (frame, visible));
+                let actual = window::frame_bounds(win);
+                if !in_flight.contains_key(&win) && actual.is_some_and(|f| close(&f, &frame)) {
+                    if let Some(v) = p.virt {
+                        self.last_virtual.insert(win, v);
+                    }
+                    continue;
+                }
+                if can_animate && let Some(v) = p.virt {
+                    let from = in_flight
+                        .get(&win)
+                        .copied()
+                        .or_else(|| actual.filter(|f| f.intersects(&mon_rect)))
+                        .or_else(|| self.last_virtual.get(&win).copied());
+                    if let Some(from) = from
+                        && from != v
+                        && (from.intersects(&mon_rect) || v.intersects(&mon_rect))
+                    {
+                        anims.push(WinAnim::new(win, from, v, frame, position::insets(win)));
+                        self.last_virtual.insert(win, v);
+                        continue;
+                    }
+                }
+                if let Some(v) = p.virt {
+                    self.last_virtual.insert(win, v);
+                }
+                match self.place(win, frame, if visible { "layout" } else { "park" }) {
+                    Placed::Requested => {}
+                    Placed::Hung => self.log("skipped a hung window"),
+                    Placed::Failed => self.log("Windows refused to move a window (elevated?)"),
+                }
+            }
+        }
+        self.host.set_timer(SESSION_TIMER, 1000);
+        self.anims = anims;
+        if self.anims.is_empty() {
+            self.anim_start = None;
+            self.animator.set_active(false);
+            self.host.set_timer(SETTLE_TIMER, SETTLE_MS);
+            self.refresh_overlays(None);
+            return;
+        }
+        for a in &self.anims {
+            if a.grows() {
+                let r = Rect::new(a.from.x, a.from.y, a.size.0, a.size.1).outset(a.insets);
+                position::set_window_rect(a.win, r);
+            }
+        }
+        self.anim_start = Some(Instant::now());
+        self.stats = Stats::start(self.anims.len());
+        self.animator.set_active(true);
+        let f = self.in_flight();
+        self.refresh_overlays(Some(&f));
+    }
+
+    /// One animation frame from the animator thread (DESIGN.md 5.2).
+    fn on_frame(&mut self) {
+        self.animator.frame_handled();
+        let Some(start) = self.anim_start else {
+            self.animator.set_active(false);
+            return;
+        };
+        let t = start.elapsed().as_secs_f32() * 1000.0 / self.opts.anim_ms.max(1) as f32;
+        let e = ease_out_expo(t);
+        let moves: Vec<(WinId, i32, i32)> = self
+            .anims
+            .iter()
+            .filter(|a| self.dragging != Some(a.win))
+            .map(|a| {
+                let (x, y) = a.raw_pos(e);
+                (a.win, x, y)
+            })
+            .collect();
+        let began = Instant::now();
+        match self.opts.anim_mode {
+            AnimMode::Async => {
+                for (win, x, y) in &moves {
+                    position::move_window(*win, *x, *y);
+                }
+            }
+            AnimMode::Defer => {
+                if position::move_windows_batched(&moves).is_none() {
+                    for (win, x, y) in &moves {
+                        position::move_window(*win, *x, *y);
+                    }
+                }
+            }
+        }
+        self.stats.frame(began, began.elapsed());
+        if t >= 1.0 {
+            self.finish_animation();
+        } else {
+            let f = self.in_flight();
+            self.refresh_overlays(Some(&f));
+        }
+    }
+
+    /// Final frame: exact sizes, parking spots, then the settle check.
+    fn finish_animation(&mut self) {
+        self.animator.set_active(false);
+        self.anim_start = None;
+        for a in std::mem::take(&mut self.anims) {
+            if self.dragging != Some(a.win) {
+                self.place(a.win, a.end, "animation end");
+            }
+        }
+        if self.opts.verbose {
+            self.log(format!(
+                "animation ({:?}): {}",
+                self.opts.anim_mode,
+                self.stats.summary()
+            ));
+        }
+        self.host.set_timer(SETTLE_TIMER, SETTLE_MS);
+        self.refresh_overlays(None);
+    }
+
+    /// Check where windows really landed (DESIGN.md 4.3, "Clamping").
+    fn settle(&mut self) {
+        self.host.kill_timer(SETTLE_TIMER);
+        if self.anim_start.is_some() {
+            return;
+        }
+        let mut again = false;
+        let mut adopted = None;
+        let targets: Vec<(WinId, (Rect, bool))> =
+            self.targets.iter().map(|(k, v)| (*k, *v)).collect();
+        for (win, (target, visible)) in targets {
+            if !visible || self.dragging == Some(win) {
+                continue;
+            }
+            let (Some(si), Some(actual)) = (self.screen_of(win), window::frame_bounds(win)) else {
+                continue;
+            };
+            if close(&actual, &target) {
+                self.pending_width.remove(&win);
+                continue;
+            }
+            if (actual.w - target.w).abs() > 2 {
+                match self.pending_width.get(&win) {
+                    Some(&seen) if (seen - actual.w).abs() <= 1 => {
+                        self.pending_width.remove(&win);
+                        if let Some(c) = self.screens[si].strip.index_of(win) {
+                            self.screens[si].strip.columns[c].width = WidthSpec::Pixels(actual.w);
+                        }
+                        self.log(format!(
+                            "\"{}\" keeps its own width ({}px, wanted {}px)",
+                            window::title(win),
+                            actual.w,
+                            target.w
+                        ));
+                        adopted = Some(si);
+                    }
+                    _ => {
+                        self.pending_width.insert(win, actual.w);
+                        again = true;
+                    }
+                }
+                continue;
+            }
+            let tries = *self.retries.get(&win).unwrap_or(&0);
+            if tries < 2 {
+                self.retries.insert(win, tries + 1);
+                self.place(win, target, "settle retry");
+                again = true;
+            } else if tries == 2 {
+                self.retries.insert(win, 3);
+                self.log(format!(
+                    "\"{}\" won't sit at its target (off by {:?})",
+                    window::title(win),
+                    Insets::between(&actual, &target)
+                ));
+            }
+        }
+        if let Some(si) = adopted {
+            self.scroll_and_apply(si);
+        } else if again {
+            self.host.set_timer(SETTLE_TIMER, SETTLE_MS);
+        } else {
+            self.refresh_overlays(None);
+        }
+    }
+
+    // ------------------------------------------------------------ overlays
+
+    fn clear_overlays(&mut self) {
+        self.border.hide();
+        self.dims.clear();
+        self.tabbars.sync(&[]);
+        self.indicator.hide();
+    }
+
+    /// Focus border, dimming and tab bars follow the windows (mid-flight
+    /// rects while animating).
+    fn refresh_overlays(&mut self, flight: Option<&HashMap<WinId, Rect>>) {
+        if self.paused || self.quitting {
+            self.clear_overlays();
+            return;
+        }
+        let rect_of = |w: WinId| -> Option<Rect> {
+            flight
+                .and_then(|f| f.get(&w).copied())
+                .or_else(|| self.targets.get(&w).filter(|t| t.1).map(|t| t.0))
+        };
+        let visible = self.visible_screens();
+        let focused = self
+            .cur
+            .filter(|c| visible.contains(c))
+            .and_then(|c| self.screens[c].strip.focused_win());
+        let dpi = self
+            .cur
+            .map(|c| self.screens[c].monitor.dpi as i32)
+            .unwrap_or(96);
+        let radius = 8 * dpi / 96;
+        // Border around the focused tiled window.
+        match focused
+            .filter(|_| self.opts.focus_border && self.fg_managed)
+            .and_then(rect_of)
+        {
+            Some(r) => self.border.show(
+                r,
+                self.opts.border_color,
+                (self.opts.border_width * dpi / 96).max(1),
+                radius,
+            ),
+            None => self.border.hide(),
+        }
+        // Dim every other visible tiled window.
+        if self.opts.dim_inactive && self.opts.dim_alpha > 0 {
+            let mut list = Vec::new();
+            for si in &visible {
+                for w in self.screens[*si].strip.all_wins() {
+                    if Some(w) != focused
+                        && let Some(r) = rect_of(w)
+                    {
+                        list.push((w, r));
+                    }
+                }
+            }
+            self.dims.sync(&list, self.opts.dim_alpha, radius);
+        } else {
+            self.dims.clear();
+        }
+        // Tab bars above tabbed columns.
+        let mut bars = Vec::new();
+        for si in &visible {
+            let s = &self.screens[*si];
+            for (c, bar) in tab_bars(&s.strip, &s.cfg, &s.area) {
+                let col = &s.strip.columns[c];
+                bars.push((
+                    bar,
+                    TabModel {
+                        column: si * 1000 + c,
+                        titles: col.tiles.iter().map(|t| window::title(t.win)).collect(),
+                        active: col.active,
+                        accent: self.opts.border_color,
+                    },
+                ));
+            }
+        }
+        self.tabbars.sync(&bars);
+    }
+
+    /// Show the strip indicator for screen `si` (hides itself after a second
+    /// unless Ctrl+Alt is held).
+    fn show_indicator(&mut self, si: usize) {
+        if !self.opts.indicator || si >= self.screens.len() || self.screens[si].strip.is_empty() {
+            return;
+        }
+        let s = &self.screens[si];
+        let geo = geometry(&s.strip, &s.cfg, &s.area.work);
+        let sa = geo.scroll_area;
+        let spans: Vec<(i32, i32)> = geo
+            .spans
+            .iter()
+            .map(|sp| match sp {
+                Span::Scroll { x, w } => (*x, *w),
+                Span::Pinned(r) => (r.x - sa.x + s.strip.scroll_x, r.w),
+            })
+            .collect();
+        // ChainYourMac's scroller: one fixed-size square per column (same
+        // size whatever the window or screen width), the focused one in the
+        // accent colour, and a white outline round the columns on screen.
+        let view = (s.strip.scroll_x, sa.w);
+        let on_screen: Vec<usize> = spans
+            .iter()
+            .enumerate()
+            // "On screen" = at least half visible, so windows peeking in
+            // at an edge stay outside the outline (as in ChainYourMac).
+            .filter(|(i, (x, w))| {
+                let seen = (*x + *w).min(view.0 + view.1) - (*x).max(view.0);
+                matches!(geo.spans[*i], Span::Pinned(_)) || seen * 2 >= *w
+            })
+            .map(|(i, _)| i)
+            .collect();
+        if self.opts.verbose {
+            self.log(format!(
+                "indicator: spans {spans:?} view {view:?} on screen {on_screen:?}"
+            ));
+        }
+        let k = s.monitor.dpi as i32;
+        let px = |v: i32| v * k / 96;
+        let st = &self.opts.indicator_style;
+        let focused = s.strip.focused;
+        let dots = (0..s.strip.len())
+            .map(|i| IslandDot {
+                focused: Some(i) == focused,
+                on_screen: on_screen.contains(&i),
+                title: window::title(s.strip.columns[i].win()),
+            })
+            .collect();
+        let model = IslandModel {
+            dots,
+            dot_w: px(st.min_width),
+            dot_h: px(st.height),
+            focus_w: px(st.full_width),
+            gap: px(st.spacing),
+            dot_radius: px(st.block_radius),
+            bg_radius: px(st.background_radius),
+            pad_x: px(10),
+            pad_y: px(7),
+            font_px: px(12),
+            accent: self.opts.border_color,
+            bg_color: parse_color_or(&st.background_color, 0x1C1C1E),
+            dot_color: parse_color_or(&st.block_color, 0x5C5C60),
+        };
+        let work = s.area.work;
+        self.indicator
+            .show(work.x + work.w / 2, work.bottom() - px(10), model);
+        self.indicator_screen = si;
+        self.indicator_until = Some(Instant::now() + Duration::from_millis(1000));
+        self.host.set_timer(INDICATOR_TIMER, 100);
+    }
+
+    fn indicator_tick(&mut self) {
+        if overlay::modifiers_held() || self.indicator.hovered() {
+            self.indicator_until = Some(Instant::now() + Duration::from_millis(400));
+        }
+        if self.indicator_until.is_none_or(|t| Instant::now() >= t) {
+            self.indicator.hide();
+            self.indicator_until = None;
+            self.host.kill_timer(INDICATOR_TIMER);
+        }
+    }
+
+    /// Quit cleanly: stop listening, save the layout, put every window back,
+    /// end the loop.
+    pub fn shutdown(&mut self) {
+        if self.quitting {
+            return;
+        }
+        self.save_session();
+        self.quitting = true;
+        self.hooks = None; // unhook first so our own moves don't come back as events
+        self.animator.set_active(false);
+        self.anims.clear();
+        self.anim_start = None;
+        self.clear_overlays();
+        let n = rescue::restore_all();
+        self.log(format!("quit: restored {n} windows"));
+        console::mark_shutdown_done();
+        host::post_quit();
+    }
+}
+
+/// Extra distance a pan carries on for after the last wheel step: recent
+/// speed (px/s over the last 150 ms) times a short glide, capped at one
+/// screen. One lone notch carries nothing.
+fn pan_carry(samples: &[(Instant, i32)], now: Instant, screen_w: i32) -> i32 {
+    if samples.len() < 2 {
+        return 0;
+    }
+    let Some(first) = samples.first().map(|(t, _)| *t) else {
+        return 0;
+    };
+    let span = (now - first).as_secs_f32().max(0.05);
+    let dist: i32 = samples.iter().map(|(_, d)| *d).sum();
+    let v = dist as f32 / span;
+    ((v * 0.18) as i32).clamp(-screen_w, screen_w)
+}
+
+/// Sizes at the start of a drag in a grid that fits the screen.
+#[derive(Clone, Debug)]
+struct DragStart {
+    win: WinId,
+    column: usize,
+    /// Pixel width of every column.
+    widths: Vec<i32>,
+    /// Pixel height of every tile in the dragged column.
+    heights: Vec<i32>,
+    /// Where the dragged tile was.
+    target: Rect,
+    /// The columns fill the screen exactly (a bento grid): its outer edges
+    /// stay put. Otherwise an outer edge resizes freely.
+    full: bool,
+}
+
+#[derive(Debug, PartialEq)]
+struct GridPlan {
+    widths: Vec<i32>,
+    /// New tile weights for the dragged column, if its height changed.
+    weights: Option<Vec<f32>>,
+}
+
+/// Bento-style resize: the dragged edge moves, the tile next to that edge
+/// absorbs the difference, everything else stays. Nothing gets smaller than
+/// `min_w` / `min_h`, and the total never changes, so the grid always fills
+/// exactly one screen.
+fn grid_resize(st: &DragStart, f: Rect, tile: usize, min_w: i32, min_h: i32) -> GridPlan {
+    let c = st.column;
+    let mut widths = st.widths.clone();
+    let dw = f.w - st.target.w;
+    if dw.abs() > 2 && c < widths.len() {
+        // Left edge dragged if the left side moved; otherwise the right.
+        let left = (f.x - st.target.x).abs() > 2;
+        let nb = if left {
+            c.checked_sub(1)
+        } else {
+            Some(c + 1).filter(|j| *j < widths.len())
+        };
+        if let Some(nb) = nb {
+            let pair = st.widths[c] + st.widths[nb];
+            let mine = (st.widths[c] + dw).clamp(min_w, (pair - min_w).max(min_w));
+            widths[c] = mine;
+            widths[nb] = pair - mine;
+        } else if !st.full {
+            widths[c] = (st.widths[c] + dw).max(min_w);
+        }
+    }
+    let mut weights = None;
+    let dh = f.h - st.target.h;
+    if st.heights.len() > 1 && dh.abs() > 2 && tile < st.heights.len() {
+        let top = (f.y - st.target.y).abs() > 2;
+        let nb = if top {
+            tile.checked_sub(1)
+        } else {
+            Some(tile + 1).filter(|j| *j < st.heights.len())
+        };
+        let mut h = st.heights.clone();
+        let total: i32 = h.iter().sum();
+        let ok = if let Some(nb) = nb {
+            let pair = h[tile] + h[nb];
+            let mine = (h[tile] + dh).clamp(min_h, (pair - min_h).max(min_h));
+            h[tile] = mine;
+            h[nb] = pair - mine;
+            true
+        } else {
+            // Outer edge of the column: the others share what's left.
+            let others = total - h[tile];
+            let mine =
+                (h[tile] + dh).clamp(min_h, (total - min_h * (h.len() as i32 - 1)).max(min_h));
+            let rest = total - mine;
+            if others > 0 {
+                for (j, x) in h.iter_mut().enumerate() {
+                    if j != tile {
+                        *x = (*x as f32 * rest as f32 / others as f32).round() as i32;
+                    }
+                }
+            }
+            h[tile] = mine;
+            others > 0
+        };
+        if ok {
+            let mean = h.iter().sum::<i32>() as f32 / h.len() as f32;
+            if mean > 0.0 {
+                weights = Some(
+                    h.iter()
+                        .map(|x| (*x as f32 / mean).clamp(MIN_WEIGHT, MAX_WEIGHT))
+                        .collect(),
+                );
+            }
+        }
+    }
+    GridPlan { widths, weights }
+}
+
+#[cfg(test)]
+mod grid_tests {
+    use super::*;
+
+    fn start() -> DragStart {
+        DragStart {
+            win: WinId(1),
+            column: 1,
+            widths: vec![600, 600, 600],
+            heights: vec![500, 500],
+            target: Rect::new(620, 10, 600, 500),
+            full: true,
+        }
+    }
+
+    #[test]
+    fn dragging_the_right_edge_takes_space_from_the_right_neighbour() {
+        let p = grid_resize(&start(), Rect::new(620, 10, 700, 500), 0, 190, 120);
+        assert_eq!(p.widths, vec![600, 700, 500]);
+        assert_eq!(
+            p.widths.iter().sum::<i32>(),
+            1800,
+            "grid still fills the screen"
+        );
+    }
+
+    #[test]
+    fn dragging_the_left_edge_takes_space_from_the_left_neighbour() {
+        let p = grid_resize(&start(), Rect::new(520, 10, 700, 500), 0, 190, 120);
+        assert_eq!(p.widths, vec![500, 700, 600]);
+    }
+
+    #[test]
+    fn neighbours_never_shrink_below_the_minimum() {
+        let p = grid_resize(&start(), Rect::new(620, 10, 1150, 500), 0, 190, 120);
+        assert_eq!(p.widths, vec![600, 1010, 190]);
+    }
+
+    #[test]
+    fn dragging_the_bottom_edge_trades_height_with_the_tile_below() {
+        let p = grid_resize(&start(), Rect::new(620, 10, 600, 600), 0, 190, 120);
+        let w = p.weights.unwrap_or_default();
+        assert!(
+            (w[0] - 1.2).abs() < 0.01 && (w[1] - 0.8).abs() < 0.01,
+            "{w:?}"
+        );
+        assert_eq!(p.widths, start().widths, "width untouched");
+    }
+
+    #[test]
+    fn dragging_the_top_edge_of_the_lower_tile_trades_with_the_one_above() {
+        let p = grid_resize(&start(), Rect::new(620, 410, 600, 600), 1, 190, 120);
+        let w = p.weights.unwrap_or_default();
+        assert!(
+            (w[0] - 0.8).abs() < 0.01 && (w[1] - 1.2).abs() < 0.01,
+            "{w:?}"
+        );
+    }
+
+    #[test]
+    fn outer_edges_are_fixed_in_a_full_grid_but_free_otherwise() {
+        let mut st = start();
+        st.column = 2;
+        st.target = Rect::new(1230, 10, 600, 500);
+        let p = grid_resize(&st, Rect::new(1230, 10, 500, 500), 0, 190, 120);
+        assert_eq!(p.widths, vec![600, 600, 600], "bento: outer edge stays");
+        st.full = false;
+        let p = grid_resize(&st, Rect::new(1230, 10, 500, 500), 0, 190, 120);
+        assert_eq!(p.widths, vec![600, 600, 500], "not full: resizes freely");
+    }
+
+    #[test]
+    fn a_plain_move_changes_nothing() {
+        let p = grid_resize(&start(), Rect::new(900, 300, 600, 500), 0, 190, 120);
+        assert_eq!(
+            p,
+            GridPlan {
+                widths: start().widths,
+                weights: None
+            }
+        );
+    }
+}

@@ -1,0 +1,24 @@
+[workspace]
+resolver = "3"
+members = [
+    "crates/layout",
+    "crates/platform",
+    "crates/core",
+    "crates/strider",
+    "crates/probe",
+    "crates/testwin",
+    "app/src-tauri",
+]
+
+[workspace.package]
+version = "1.0.0"
+edition = "2024"
+license = "MIT"
+
+[workspace.dependencies]
+strider-layout = { path = "crates/layout" }
+strider-platform = { path = "crates/platform" }
+strider-core = { path = "crates/core" }
+# Latest published release (crates.io, 2026-11-29). Feature names are the
+# namespace style (Win32_UI_WindowsAndMessaging). See docs/DESIGN.md 2.1.
+windows = "0.62"

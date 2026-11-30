@@ -1,0 +1,28 @@
+[package]
+name = "strider-platform"
+description = "Thin, safe wrappers over the Win32 calls Strider needs. The only crate allowed to use `unsafe`."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+strider-layout.workspace = true
+
+[dependencies.windows]
+workspace = true
+features = [
+    "Win32_Foundation",
+    "Win32_Graphics_Dwm",            # DwmGetWindowAttribute: frame bounds, cloaked
+    "Win32_Graphics_Gdi",            # EnumDisplayMonitors, GetMonitorInfoW
+    "Win32_Security",                # GetTokenInformation (elevation)
+    "Win32_System_Com",              # COM init for IVirtualDesktopManager
+    "Win32_System_RemoteDesktop",    # lock/unlock notifications
+    "Win32_UI_Shell",                # IVirtualDesktopManager
+    "Win32_System_Console",          # Ctrl+C / console close handler
+    "Win32_System_LibraryLoader",    # GetModuleHandleW for our hidden window
+    "Win32_System_Threading",        # OpenProcess, QueryFullProcessImageNameW
+    "Win32_UI_Accessibility",        # SetWinEventHook
+    "Win32_UI_HiDpi",                # per-monitor DPI awareness and queries
+    "Win32_UI_Input_KeyboardAndMouse", # RegisterHotKey, SendInput
+    "Win32_UI_WindowsAndMessaging",  # windows, styles, message loop, events
+]

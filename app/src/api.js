@@ -1,0 +1,134 @@
+// Talks to the Rust side (src-tauri/src/main.rs) with Tauri's invoke().
+//
+// Outside Tauri (plain browser, `npm run dev`) there is no Rust side, so a
+// small mock answers instead. That lets you work on the UI in any browser.
+
+import { invoke } from '@tauri-apps/api/core'
+import { listen } from '@tauri-apps/api/event'
+import { getCurrentWindow } from '@tauri-apps/api/window'
+
+export const isTauri = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window
+
+const real = {
+  getState: () => invoke('get_state'),
+  applySettings: (settings) => invoke('apply_settings', { settings }),
+  setPaused: (paused) => invoke('set_paused', { paused }),
+  rescue: () => invoke('rescue'),
+  setAutostart: (enabled) => invoke('set_autostart', { enabled }),
+  listWindows: () => invoke('list_windows'),
+  openAuthorSite: () => invoke('open_author_site'),
+  onPausedChanged: (cb) => {
+    const unlisten = listen('paused-changed', (e) => cb(e.payload))
+    return () => { unlisten.then((f) => f()) }
+  },
+}
+
+// ---- mock (browser only) ---------------------------------------------
+const ACTIONS = [
+  ['focus-left', 'focus left', 'Ctrl+Alt+Left'],
+  ['focus-right', 'focus right', 'Ctrl+Alt+Right'],
+  ['focus-up', 'focus up in stack / previous tab', 'Ctrl+Alt+Up'],
+  ['focus-down', 'focus down in stack / next tab', 'Ctrl+Alt+Down'],
+  ['move-left', 'move left', 'Ctrl+Alt+Shift+Left'],
+  ['move-right', 'move right', 'Ctrl+Alt+Shift+Right'],
+  ['move-up', 'move up in stack', 'Ctrl+Alt+Shift+Up'],
+  ['move-down', 'move down in stack', 'Ctrl+Alt+Shift+Down'],
+  ['width-up', 'cycle width', 'Ctrl+Alt+R'],
+  ['width-down', 'cycle width backwards', 'Ctrl+Alt+Shift+R'],
+  ['toggle-full', 'full width', 'Ctrl+Alt+F'],
+  ['center', 'center', 'Ctrl+Alt+C'],
+  ['stack-left', 'stack into left column', 'Ctrl+Alt+['],
+  ['stack-right', 'stack into right column', 'Ctrl+Alt+]'],
+  ['pop-out', 'pop out of stack', 'Ctrl+Alt+Shift+]'],
+  ['toggle-tabs', 'tabs on/off for this stack', 'Ctrl+Alt+Shift+T'],
+  ['taller', 'taller in stack', 'Ctrl+Alt+='],
+  ['shorter', 'shorter in stack', 'Ctrl+Alt+-'],
+  ['bento', 'bento: stack windows into a grid', 'Ctrl+Alt+B'],
+  ['pop-out-all', 'pop out all: every window side by side', 'Ctrl+Alt+Shift+B'],
+  ['pin-left', 'pin to left edge / unpin', 'Ctrl+Alt+P'],
+  ['pin-right', 'pin to right edge / unpin', 'Ctrl+Alt+Shift+P'],
+  ['next-display', 'send to next display', 'Ctrl+Alt+N'],
+  ['toggle-border', 'focus border on/off', 'Ctrl+Alt+Shift+O'],
+  ['toggle-dim', 'dim inactive on/off', 'Ctrl+Alt+Shift+D'],
+  ['quit', 'quit (puts windows back)', 'Ctrl+Alt+Shift+Q'],
+]
+// Sample conflict for the preview: pretend Windows owns this one.
+const TAKEN = new Set(['Ctrl+Alt+Down', 'Win+Alt+Left'])
+const KEYS = ['Left', 'Right', 'Up', 'Down', 'Home', 'End', 'PageUp', 'PageDown', '[', ']', '=', '-',
+  ...'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'.split(''), ...Array.from({ length: 12 }, (_, i) => `F${i + 1}`)]
+
+let mockSettings = {
+  innerGap: 8, outerGap: 8, align: 'edge', animMs: 180, animMode: 'async', widePresets: false, hotkeys: {},
+  widthPresets: [25, 33, 50, 66, 75], focusBorder: true, borderColor: '#F59E0B', borderWidth: 3,
+  dimInactive: false, dimAmount: 30, indicator: true, rules: [], disabledDisplays: [], restoreSession: true,
+  keepOriginalHeight: false, scrollPan: true,
+  indicatorStyle: { minWidth: 8, fullWidth: 26, height: 8, spacing: 6, blockRadius: 4, backgroundRadius: 14, backgroundColor: '#1C1C1E', blockColor: '#5C5C60' },
+}
+let mockPaused = false
+let mockAutostart = false
+const withWin = (d) => d.replace('Ctrl+Alt', 'Ctrl+Win+Alt')
+let mockActive = Object.fromEntries(ACTIONS.map(([id, , d]) => [id, TAKEN.has(d) ? withWin(d) : d]))
+
+function mockReport(requested = {}) {
+  return {
+    paused: mockPaused,
+    windows: 5,
+    monitor: '1920×1080 at 125%',
+    focusBorder: mockSettings.focusBorder,
+    dimInactive: mockSettings.dimInactive,
+    displays: [
+      { name: '\\\\.\\DISPLAY1', size: '1920×1080 at 125%', primary: true, enabled: !mockSettings.disabledDisplays.includes('\\\\.\\DISPLAY1'), windows: 5 },
+      { name: '\\\\.\\DISPLAY2', size: '2560×1440 at 100%', primary: false, enabled: !mockSettings.disabledDisplays.includes('\\\\.\\DISPLAY2'), windows: 2 },
+    ],
+    hotkeys: ACTIONS.map(([id, label, d]) => {
+      const want = requested[id] ?? mockActive[id]
+      const taken = TAKEN.has(want) || (want !== mockActive[id] && Object.values(mockActive).includes(want))
+      if (taken) {
+        return { action: id, label, combo: mockActive[id], requested: want, ok: false, note: `taken by Windows or another app; kept ${mockActive[id]}` }
+      }
+      mockActive[id] = want
+      const winAdded = want === withWin(d) && TAKEN.has(d)
+      return { action: id, label, combo: want, requested: want, ok: true, note: winAdded ? 'default was taken, so Win was added' : null }
+    }),
+  }
+}
+
+const delay = (v) => new Promise((r) => setTimeout(() => r(v), 60))
+const mock = {
+  getState: () => delay({
+    settings: mockSettings,
+    report: mockReport(),
+    keys: KEYS,
+    defaults: Object.fromEntries(ACTIONS.map(([id, , d]) => [id, d])),
+    autostart: mockAutostart,
+    settingsPath: 'C:\\Users\\you\\AppData\\Roaming\\Strider\\settings.json',
+    version: '1.0.0 (browser preview)',
+  }),
+  applySettings: (s) => {
+    if (Object.keys(s.hotkeys).length === 0) {
+      mockActive = Object.fromEntries(ACTIONS.map(([id, , d]) => [id, TAKEN.has(d) ? withWin(d) : d]))
+    }
+    const report = mockReport(s.hotkeys)
+    mockSettings = { ...s, hotkeys: Object.fromEntries(report.hotkeys.map((h) => [h.action, h.combo])) }
+    return delay({ settings: mockSettings, report })
+  },
+  setPaused: (p) => { mockPaused = p; return delay(p) },
+  rescue: () => delay(0),
+  setAutostart: (on) => { mockAutostart = on; return delay(on) },
+  openAuthorSite: () => { window.open('https://manikantasriram.vercel.app/', '_blank', 'noopener'); return delay(null) },
+  listWindows: () => delay([
+    { exe: 'Code.exe', title: 'strider — Visual Studio Code', tiled: true },
+    { exe: 'chrome.exe', title: 'New Tab - Google Chrome', tiled: true },
+    { exe: 'Spotify.exe', title: 'Spotify', tiled: true },
+  ]),
+  onPausedChanged: () => () => {},
+}
+
+export const api = isTauri ? real : mock
+
+/** Reveal the settings window (it opens hidden to avoid a white flash). */
+export function showWindow() {
+  if (!isTauri) return
+  const w = getCurrentWindow()
+  w.show().then(() => w.setFocus()).catch(() => {})
+}
