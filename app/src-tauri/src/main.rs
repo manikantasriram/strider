@@ -192,13 +192,22 @@ fn only_from_args() -> Vec<String> {
 fn actions_from_args(args: &[String]) -> Vec<Action> {
     let mut out = Vec::new();
     for (i, a) in args.iter().enumerate() {
-        let id = if a == "--cmd" {
-            args.get(i + 1).map(|s| s.as_str())
+        let (id, from_link) = if a == "--cmd" {
+            (args.get(i + 1).map(|s| s.as_str()), false)
         } else {
-            a.strip_prefix("strider://")
-                .map(|s| s.trim_end_matches('/'))
+            (
+                a.strip_prefix("strider://")
+                    .map(|s| s.trim_end_matches('/')),
+                true,
+            )
         };
         if let Some(action) = id.and_then(|s| Action::from_id(s.trim_start_matches("action/"))) {
+            // Any web page can open a strider:// link, so links may only
+            // rearrange windows: quitting Strider needs the CLI or a hotkey.
+            if from_link && action == Action::Quit {
+                eprintln!("ignored strider://quit: quitting isn't allowed from a link");
+                continue;
+            }
             out.push(action);
         }
     }
@@ -371,4 +380,48 @@ fn main() {
             api.prevent_exit();
         }
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn args(v: &[&str]) -> Vec<String> {
+        v.iter().map(|s| s.to_string()).collect()
+    }
+
+    #[test]
+    fn links_and_cli_both_run_layout_actions() {
+        assert_eq!(
+            actions_from_args(&args(&["app", "strider://bento/"])),
+            vec![Action::Bento]
+        );
+        assert_eq!(
+            actions_from_args(&args(&["app", "--cmd", "pop-out-all"])),
+            vec![Action::PopOutAll]
+        );
+    }
+
+    #[test]
+    fn a_link_cannot_quit_strider_but_the_cli_can() {
+        assert!(actions_from_args(&args(&["app", "strider://quit"])).is_empty());
+        assert!(actions_from_args(&args(&["app", "strider://action/quit"])).is_empty());
+        assert_eq!(
+            actions_from_args(&args(&["app", "--cmd", "quit"])),
+            vec![Action::Quit]
+        );
+    }
+
+    #[test]
+    fn junk_and_unknown_actions_are_ignored() {
+        for bad in [
+            "strider://",
+            "strider://rm -rf",
+            "strider://../../etc",
+            "--cmd",
+            "strider://FOCUS-LEFT%00",
+        ] {
+            assert!(actions_from_args(&args(&["app", bad])).is_empty(), "{bad}");
+        }
+    }
 }
