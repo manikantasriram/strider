@@ -260,3 +260,19 @@ button:active { transform: scale(0.98); }
 .about-credit a { color: var(--accent); text-decoration: none; font-weight: 500; }
 .about-credit a:hover { text-decoration: underline; }
 .about-credit a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 3px; }
+
+/* ---- Responsive layout ----------------------------------------------------
+   Like Windows 11 Settings: the page is one fluid column that grows with the
+   window up to a comfortable reading width, then stays centred, so a
+   maximized window has no empty band on one side. */
+@media (min-width: 701px) { .shell { grid-template-columns: clamp(200px, 17vw, 272px) minmax(0, 1fr); } }
+.content { padding: clamp(20px, 3vw, 40px) clamp(16px, 4vw, 56px) 48px; }
+.page { width: 100%; max-width: 1240px; margin-inline: auto; }
+.page-head, .section, .about-card { max-width: none; }
+.row { gap: clamp(12px, 2vw, 32px); }
+.row-text { min-width: 0; flex: 1 1 auto; }
+.row-sub { max-width: 70ch; }
+@media (min-width: 1500px) {
+  body { font-size: 14.5px; }
+  .page-head h1 { font-size: 28px; }
+}
