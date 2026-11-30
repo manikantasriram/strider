@@ -1,17 +1,18 @@
 import { useEffect, useRef, useState } from 'react'
 import { AnimatePresence, MotionConfig, motion } from 'motion/react'
+import { Info, Keyboard, ListChecks, Monitor, Palette, SlidersHorizontal } from 'lucide-react'
 import { api, isTauri, showWindow } from './api'
 
 // One spring for the whole app: quick, settles without a wobble.
 const SPRING = { type: 'spring', stiffness: 520, damping: 40, mass: 0.8 }
 
 const PAGES = [
-  { id: 'general', label: 'General', icon: '▤' },
-  { id: 'look', label: 'Look', icon: '◐' },
-  { id: 'hotkeys', label: 'Hotkeys', icon: '⌨' },
-  { id: 'rules', label: 'Rules', icon: '☰' },
-  { id: 'displays', label: 'Displays', icon: '▭' },
-  { id: 'about', label: 'About', icon: 'ⓘ' },
+  { id: 'general', label: 'General', icon: SlidersHorizontal },
+  { id: 'look', label: 'Look', icon: Palette },
+  { id: 'hotkeys', label: 'Hotkeys', icon: Keyboard },
+  { id: 'rules', label: 'Rules', icon: ListChecks },
+  { id: 'displays', label: 'Displays', icon: Monitor },
+  { id: 'about', label: 'About', icon: Info },
 ]
 
 const MODS = ['Ctrl', 'Win', 'Alt', 'Shift']
@@ -91,7 +92,7 @@ export default function App() {
         {PAGES.map((p) => (
           <button key={p.id} className={`nav ${page === p.id ? 'on' : ''}`} onClick={() => setPage(p.id)} aria-current={page === p.id ? 'page' : undefined}>
             {page === p.id && <motion.span layoutId="nav-pill" className="nav-pill" aria-hidden />}
-            <span className="nav-icon" aria-hidden>{p.icon}</span><span className="nav-label">{p.label}</span>
+            <p.icon className="nav-icon" size={18} strokeWidth={1.75} aria-hidden /><span className="nav-label">{p.label}</span>
           </button>
         ))}
         <div className="side-foot">

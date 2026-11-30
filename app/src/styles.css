@@ -276,3 +276,9 @@ button:active { transform: scale(0.98); }
   body { font-size: 14.5px; }
   .page-head h1 { font-size: 28px; }
 }
+
+/* ---- Sidebar icons (Lucide) ------------------------------------------------ */
+.nav-icon { flex: none; width: 18px; height: 18px; color: var(--sub); transition: color 140ms ease, transform 140ms ease; }
+.nav:hover .nav-icon { color: var(--text); }
+.nav.on .nav-icon { color: var(--accent); }
+.nav:active .nav-icon { transform: scale(0.92); }
