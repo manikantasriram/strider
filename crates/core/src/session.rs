@@ -55,6 +55,9 @@ pub struct LiveWin {
 
 impl Session {
     pub fn path() -> PathBuf {
+        if let Some(home) = std::env::var_os("STRIDER_HOME") {
+            return PathBuf::from(home).join("session.json");
+        }
         let base = std::env::var_os("LOCALAPPDATA")
             .map(PathBuf::from)
             .unwrap_or_else(|| PathBuf::from("."));

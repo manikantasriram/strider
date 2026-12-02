@@ -9,21 +9,33 @@
 //! a minimum width, like a real app that refuses to get narrower. Used to
 //! test that Strider accepts an app's own size instead of fighting it.
 //!
+//! `--min-height PX` gives the last window a minimum height (an app that
+//! won't get shorter, so it can't fit in a stack).
+//!
+//! `--fullscreen-after S` makes the first window go borderless fullscreen
+//! after S seconds (like a game or F11); `--fullscreen-for S` makes it come
+//! back after another S seconds.
+//!
 //! Pair it with `strider --only strider-testwin.exe` to watch Strider tile
 //! windows without it touching any of your real apps.
 
 use std::sync::atomic::{AtomicI32, AtomicIsize, AtomicUsize, Ordering};
 
 use windows::Win32::Foundation::{COLORREF, HINSTANCE, HWND, LPARAM, LRESULT, WPARAM};
-use windows::Win32::Graphics::Gdi::{CreateSolidBrush, HBRUSH};
+use windows::Win32::Graphics::Gdi::{
+    CreateSolidBrush, GetMonitorInfoW, HBRUSH, MONITOR_DEFAULTTONEAREST, MONITORINFO,
+    MonitorFromWindow,
+};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::UI::HiDpi::{
     DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, SetProcessDpiAwarenessContext,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
-    CW_USEDEFAULT, CreateWindowExW, DefWindowProcW, DispatchMessageW, GetMessageW, MINMAXINFO, MSG,
-    PostQuitMessage, RegisterClassW, SW_SHOW, SetTimer, ShowWindow, TranslateMessage,
-    WINDOW_EX_STYLE, WM_DESTROY, WM_GETMINMAXINFO, WM_TIMER, WNDCLASSW, WS_OVERLAPPEDWINDOW,
+    CW_USEDEFAULT, CreateWindowExW, DefWindowProcW, DispatchMessageW, GWL_STYLE, GetMessageW,
+    HWND_TOP, KillTimer, MINMAXINFO, MSG, PostQuitMessage, RegisterClassW, SW_SHOW,
+    SWP_FRAMECHANGED, SWP_NOZORDER, SWP_SHOWWINDOW, SetTimer, SetWindowLongPtrW, SetWindowPos,
+    ShowWindow, TranslateMessage, WINDOW_EX_STYLE, WM_DESTROY, WM_GETMINMAXINFO, WM_TIMER,
+    WNDCLASSW, WS_OVERLAPPEDWINDOW, WS_POPUP, WS_VISIBLE,
 };
 use windows::core::{HSTRING, PCWSTR};
 
@@ -32,6 +44,11 @@ const HANG_TIMER: usize = 7;
 /// The window with a minimum width (0 = none) and that width in pixels.
 static MIN_HWND: AtomicIsize = AtomicIsize::new(0);
 static MIN_WIDTH: AtomicI32 = AtomicI32::new(0);
+static MIN_H_HWND: AtomicIsize = AtomicIsize::new(0);
+static MIN_HEIGHT: AtomicI32 = AtomicI32::new(0);
+const FULLSCREEN_TIMER: usize = 8;
+const WINDOWED_TIMER: usize = 9;
+static FULLSCREEN_FOR_S: AtomicI32 = AtomicI32::new(0);
 
 /// Pleasant, easy-to-tell-apart colours (0x00BBGGRR).
 const COLOURS: [u32; 6] = [
@@ -45,10 +62,63 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) 
             std::thread::sleep(std::time::Duration::from_secs(3600));
         }
     }
-    if msg == WM_GETMINMAXINFO && hwnd.0 as isize == MIN_HWND.load(Ordering::SeqCst) {
-        // SAFETY: for WM_GETMINMAXINFO, lParam points to a MINMAXINFO.
-        let info = unsafe { &mut *(lp.0 as *mut MINMAXINFO) };
-        info.ptMinTrackSize.x = MIN_WIDTH.load(Ordering::SeqCst);
+    if msg == WM_GETMINMAXINFO {
+        let h = hwnd.0 as isize;
+        if h == MIN_HWND.load(Ordering::SeqCst) || h == MIN_H_HWND.load(Ordering::SeqCst) {
+            // SAFETY: for WM_GETMINMAXINFO, lParam points to a MINMAXINFO.
+            let info = unsafe { &mut *(lp.0 as *mut MINMAXINFO) };
+            if h == MIN_HWND.load(Ordering::SeqCst) {
+                info.ptMinTrackSize.x = MIN_WIDTH.load(Ordering::SeqCst);
+            }
+            if h == MIN_H_HWND.load(Ordering::SeqCst) {
+                info.ptMinTrackSize.y = MIN_HEIGHT.load(Ordering::SeqCst);
+            }
+            return LRESULT(0);
+        }
+    }
+    if msg == WM_TIMER && (wp.0 == FULLSCREEN_TIMER || wp.0 == WINDOWED_TIMER) {
+        // SAFETY: our own window: change its style and size.
+        unsafe {
+            let _ = KillTimer(Some(hwnd), wp.0);
+            if wp.0 == FULLSCREEN_TIMER {
+                let mon = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
+                let mut mi = MONITORINFO {
+                    cbSize: size_of::<MONITORINFO>() as u32,
+                    ..Default::default()
+                };
+                let _ = GetMonitorInfoW(mon, &mut mi);
+                let r = mi.rcMonitor;
+                SetWindowLongPtrW(hwnd, GWL_STYLE, (WS_POPUP.0 | WS_VISIBLE.0) as isize);
+                let _ = SetWindowPos(
+                    hwnd,
+                    Some(HWND_TOP),
+                    r.left,
+                    r.top,
+                    r.right - r.left,
+                    r.bottom - r.top,
+                    SWP_FRAMECHANGED | SWP_SHOWWINDOW,
+                );
+                let back = FULLSCREEN_FOR_S.load(Ordering::SeqCst);
+                if back > 0 {
+                    SetTimer(Some(hwnd), WINDOWED_TIMER, back as u32 * 1000, None);
+                }
+            } else {
+                SetWindowLongPtrW(
+                    hwnd,
+                    GWL_STYLE,
+                    (WS_OVERLAPPEDWINDOW.0 | WS_VISIBLE.0) as isize,
+                );
+                let _ = SetWindowPos(
+                    hwnd,
+                    None,
+                    200,
+                    150,
+                    800,
+                    600,
+                    SWP_FRAMECHANGED | SWP_SHOWWINDOW | SWP_NOZORDER,
+                );
+            }
+        }
         return LRESULT(0);
     }
     if msg == WM_DESTROY && OPEN.fetch_sub(1, Ordering::SeqCst) == 1 {
@@ -78,6 +148,16 @@ fn main() -> windows::core::Result<()> {
         .and_then(|i| args.get(i + 1))
         .and_then(|v| v.parse().ok())
         .unwrap_or(800);
+    let arg = |name: &str| -> i32 {
+        args.iter()
+            .position(|a| a == name)
+            .and_then(|i| args.get(i + 1))
+            .and_then(|v| v.parse().ok())
+            .unwrap_or(0)
+    };
+    let min_height = arg("--min-height");
+    let fullscreen_after = arg("--fullscreen-after");
+    FULLSCREEN_FOR_S.store(arg("--fullscreen-for"), Ordering::SeqCst);
     let hang_after_s: u32 = args
         .iter()
         .position(|a| a == "--hang-after")
@@ -127,6 +207,18 @@ fn main() -> windows::core::Result<()> {
             }
             OPEN.fetch_add(1, Ordering::SeqCst);
             let _ = ShowWindow(hwnd, SW_SHOW);
+            if min_height > 0 && i == n - 1 {
+                MIN_HEIGHT.store(min_height, Ordering::SeqCst);
+                MIN_H_HWND.store(hwnd.0 as isize, Ordering::SeqCst);
+            }
+            if fullscreen_after > 0 && i == 0 {
+                SetTimer(
+                    Some(hwnd),
+                    FULLSCREEN_TIMER,
+                    fullscreen_after as u32 * 1000,
+                    None,
+                );
+            }
             if hang_after_s > 0 && i == 0 {
                 // All windows share one thread, so the whole process freezes.
                 SetTimer(Some(hwnd), HANG_TIMER, hang_after_s * 1000, None);

@@ -31,6 +31,7 @@ use strider_platform::island::{Island, IslandDot, IslandModel};
 use strider_platform::monitor::{self, MonitorInfo};
 use strider_platform::overlay::{self, Border, Dims, OverlayEvent, TabBars, TabModel};
 use strider_platform::position::{self, Placed};
+use strider_platform::toast::Toast;
 use strider_platform::vdesk::VirtualDesktops;
 use strider_platform::window::{self, WindowInfo};
 
@@ -537,6 +538,11 @@ const SESSION_TIMER: usize = 4;
 const PAN_TIMER: usize = 5;
 /// While a tile is being dragged in a grid that fits the screen: follow it live.
 const DRAG_TIMER: usize = 6;
+/// Windows that appeared while the mouse button was held (a tab being torn
+/// off, say) are adopted once it is released.
+const ADOPT_TIMER: usize = 7;
+/// While a window is fullscreen: notice when it leaves fullscreen.
+const FULLSCREEN_TIMER: usize = 8;
 const SETTLE_MS: u32 = 250;
 
 pub enum Input {
@@ -593,6 +599,14 @@ pub struct Wm {
     border: Border,
     dims: Dims,
     indicator: Island,
+    /// Short notices ("this stack is now tabs").
+    toast: Toast,
+    /// Windows waiting for the mouse button to be released before adoption.
+    pending_adopt: Vec<WinId>,
+    /// Managed windows that are fullscreen right now: left completely alone.
+    fullscreen: std::collections::HashSet<WinId>,
+    /// A stacked window's refused height, seen once; seen twice = stubborn.
+    pending_height: HashMap<WinId, i32>,
     tabbars: TabBars,
     indicator_until: Option<Instant>,
     indicator_screen: usize,
@@ -668,6 +682,10 @@ impl Wm {
             border: Border::default(),
             dims: Dims::default(),
             indicator: Island::default(),
+            toast: Toast::default(),
+            pending_adopt: Vec::new(),
+            fullscreen: Default::default(),
+            pending_height: HashMap::new(),
             tabbars: TabBars::default(),
             indicator_until: None,
             indicator_screen: 0,
@@ -1141,6 +1159,11 @@ impl Wm {
         wr: Rect,
         interactive: bool,
     ) -> Option<usize> {
+        // Fullscreen games, videos and F11 browsers are left alone.
+        if self.covers_a_monitor(&frame) {
+            self.log(format!("left alone (fullscreen): \"{}\"", info.title));
+            return None;
+        }
         let mi = self
             .monitor_index_for(&frame)
             .or_else(|| {
@@ -1194,6 +1217,10 @@ impl Wm {
             Some("pin-left") => strip.columns[col].pinned = Some(PinSide::Left),
             Some("pin-right") => strip.columns[col].pinned = Some(PinSide::Right),
             _ => {}
+        }
+        // In bento mode the grid re-flows so it still fits one screen.
+        if strip.bento.is_some() {
+            strip.reflow_bento();
         }
         if interactive {
             self.cur = Some(si);
@@ -1261,6 +1288,8 @@ impl Wm {
             }
             Input::Host(HostMsg::Timer(PAN_TIMER)) => self.pan_settle(),
             Input::Host(HostMsg::Timer(DRAG_TIMER)) => self.drag_tick(),
+            Input::Host(HostMsg::Timer(ADOPT_TIMER)) => self.adopt_tick(),
+            Input::Host(HostMsg::Timer(FULLSCREEN_TIMER)) => self.fullscreen_tick(),
             Input::Host(HostMsg::Timer(_)) => {}
             Input::Host(HostMsg::Overlay(e)) => self.on_overlay(e),
             Input::Host(HostMsg::Scroll(u)) => self.on_scroll(u),
@@ -1301,7 +1330,10 @@ impl Wm {
                 }
             }
             Hide | Destroy | MinimizeStart | Cloaked => {
+                self.pending_adopt.retain(|w| *w != ev.win);
                 if ev.kind == Destroy {
+                    self.fullscreen.remove(&ev.win);
+                    self.pending_height.remove(&ev.win);
                     rescue::forget(ev.win);
                     self.last_virtual.remove(&ev.win);
                     self.meta.remove(&ev.win);
@@ -1320,6 +1352,7 @@ impl Wm {
                 }
                 if let Some(si) = managed {
                     self.screens[si].strip.remove(ev.win);
+                    self.screens[si].strip.reflow_bento();
                     self.targets.remove(&ev.win);
                     self.log(format!("removed window ({})", ev.kind.name()));
                     self.scroll_and_apply(si);
@@ -1371,6 +1404,16 @@ impl Wm {
         if !self.eligible(&info) {
             return None;
         }
+        // A window that appears while the mouse button is held is usually a
+        // browser tab being dragged out; it may be dropped straight back
+        // into another window. Adopt it once the button is released.
+        if overlay::left_button_down() && kind != WinEventKind::MinimizeEnd {
+            if !self.pending_adopt.contains(&win) {
+                self.pending_adopt.push(win);
+            }
+            self.host.set_timer(ADOPT_TIMER, 100);
+            return None;
+        }
         let (frame, wr) = (info.frame?, info.window_rect?);
         let ours = rescue::is_known(win)
             || kind == WinEventKind::MinimizeEnd
@@ -1380,6 +1423,88 @@ impl Wm {
             return None;
         }
         self.adopt(win, &info, frame, wr, true)
+    }
+
+    /// Does `r` cover a whole monitor (taskbar included)? That's a
+    /// fullscreen window: a game, a video, a browser after F11.
+    fn covers_a_monitor(&self, r: &Rect) -> bool {
+        self.monitor_rects.iter().any(|m| {
+            (r.x - m.x).abs() <= 1
+                && (r.y - m.y).abs() <= 1
+                && (r.w - m.w).abs() <= 2
+                && (r.h - m.h).abs() <= 2
+        })
+    }
+
+    /// The mouse button was released (or still isn't): adopt the windows
+    /// that appeared meanwhile and are still around.
+    fn adopt_tick(&mut self) {
+        if overlay::left_button_down() {
+            self.host.set_timer(ADOPT_TIMER, 100);
+            return;
+        }
+        self.host.kill_timer(ADOPT_TIMER);
+        let wins = std::mem::take(&mut self.pending_adopt);
+        let mut touched: Vec<usize> = Vec::new();
+        for w in wins {
+            if self.screen_of(w).is_some() {
+                continue;
+            }
+            if let Some(si) = self.try_adopt(w, WinEventKind::Show) {
+                if !touched.contains(&si) {
+                    touched.push(si);
+                }
+                self.log("adopted a window once the mouse button was released");
+            }
+        }
+        for si in touched {
+            self.scroll_and_apply(si);
+        }
+    }
+
+    /// Re-tile windows that have left fullscreen.
+    fn fullscreen_tick(&mut self) {
+        let back: Vec<WinId> = self
+            .fullscreen
+            .iter()
+            .copied()
+            .filter(|w| !window::frame_bounds(*w).is_some_and(|f| self.covers_a_monitor(&f)))
+            .collect();
+        for w in &back {
+            self.fullscreen.remove(w);
+            self.log(format!(
+                "\"{}\" left fullscreen; tiling it again",
+                window::title(*w)
+            ));
+        }
+        if self.fullscreen.is_empty() {
+            self.host.kill_timer(FULLSCREEN_TIMER);
+        } else {
+            self.host.set_timer(FULLSCREEN_TIMER, 700);
+        }
+        if !back.is_empty() {
+            self.scroll_and_apply_all();
+        }
+    }
+
+    /// Show a short notice at the bottom of the current display.
+    fn notify(&mut self, text: String) {
+        let si = self.cur.filter(|c| *c < self.screens.len()).unwrap_or(0);
+        let Some(s) = self.screens.get(si) else {
+            return;
+        };
+        let k = s.monitor.dpi as i32;
+        let work = s.area.work;
+        let bg = parse_color_or(&self.opts.indicator_style.background_color, 0x1C1C1E);
+        self.toast.show(
+            work.x + work.w / 2,
+            work.bottom() - 64 * k / 96,
+            &text,
+            13 * k / 96,
+            bg,
+            self.opts.border_color,
+            3500,
+        );
     }
 
     /// If the strip fits the screen side by side (a bento grid, or any
@@ -1503,11 +1628,13 @@ impl Wm {
         {
             let desk = self.screens[si].desktop;
             self.screens[si].strip.remove(win);
+            self.screens[si].strip.reflow_bento();
             let to = self.screen_index(mi, desk);
             let w = WidthSpec::Pixels(
                 f.w.min(usable(&self.screens[to].area.work, &self.screens[to].cfg).w),
             );
             self.screens[to].strip.insert_right_of_focused(win, w);
+            self.screens[to].strip.reflow_bento();
             self.cur = Some(to);
             self.log("moved window to another display");
             self.scroll_and_apply_all();
@@ -1633,7 +1760,9 @@ impl Wm {
                 }
                 Action::ToggleFull => strip.toggle_focused_full().is_some(),
                 Action::Center => {
-                    if let Some(f) = strip.focused {
+                    if strip.bento.is_some() {
+                        strip.scroll_x = 0;
+                    } else if let Some(f) = strip.focused {
                         strip.scroll_x = scroll_to_center(strip, &s.cfg, &s.area.work, f);
                     }
                     true
@@ -1700,6 +1829,22 @@ impl Wm {
                 | Action::ToggleFloat => false,
             }
         };
+        if changed
+            && matches!(
+                action,
+                Action::CycleWidth
+                    | Action::CycleWidthBack
+                    | Action::ToggleFull
+                    | Action::StackLeft
+                    | Action::StackRight
+                    | Action::PopOut
+                    | Action::PopOutLeft
+                    | Action::PinLeft
+                    | Action::PinRight
+            )
+        {
+            self.screens[si].strip.bento = None;
+        }
         if action == Action::NextDisplay {
             self.send_to_next_display(si);
             return;
@@ -1709,6 +1854,11 @@ impl Wm {
             return;
         }
         self.log(action.label());
+        if action == Action::Bento
+            && let Some(layout) = self.screens[si].strip.bento
+        {
+            self.log(format!("bento layout: {}", layout.name()));
+        }
         if focus_after && let Some(w) = self.screens[si].strip.focused_win() {
             // Giving keyboard focus to a frozen app would swallow the next
             // hotkeys until it recovers; scroll to it but keep focus here.
@@ -1736,6 +1886,7 @@ impl Wm {
         };
         if let Some(si) = self.screen_of(fg) {
             self.screens[si].strip.remove(fg);
+            self.screens[si].strip.reflow_bento();
             self.targets.remove(&fg);
             self.floated.insert(fg);
             rescue::restore_one(fg);
@@ -1756,6 +1907,10 @@ impl Wm {
         let Some(si) = self.active_screen() else {
             return;
         };
+        // A bento grid fits one screen: there is nothing to pan.
+        if self.screens[si].strip.bento.is_some() {
+            return;
+        }
         let k = self.screens[si].monitor.dpi as i32;
         let s = &mut self.screens[si];
         let step = units * 2 * k / 96; // one notch (120) = 240 px at 100 %
@@ -1839,8 +1994,10 @@ impl Wm {
         let width =
             self.screens[si].strip.columns[self.screens[si].strip.focused.unwrap_or(0)].width;
         self.screens[si].strip.remove(win);
+        self.screens[si].strip.reflow_bento();
         let to = self.screen_index(next, desk);
         self.screens[to].strip.insert_right_of_focused(win, width);
+        self.screens[to].strip.reflow_bento();
         self.cur = Some(to);
         self.log(format!("sent window to {}", self.monitors[next].name));
         self.scroll_and_apply_all();
@@ -2094,7 +2251,13 @@ impl Wm {
     fn scroll_and_apply(&mut self, si: usize) {
         if si < self.screens.len() {
             let s = &mut self.screens[si];
-            s.strip.scroll_x = scroll_for_focus(&s.strip, &s.cfg, &s.area.work);
+            // A bento grid is exactly one screen: it never scrolls, whatever
+            // the alignment setting (Center would slide the whole grid).
+            s.strip.scroll_x = if s.strip.bento.is_some() {
+                0
+            } else {
+                scroll_for_focus(&s.strip, &s.cfg, &s.area.work)
+            };
         }
         for si in 0..if self.opts.verbose {
             self.screens.len()
@@ -2209,6 +2372,18 @@ impl Wm {
             };
             for mut p in plans {
                 let win = p.win;
+                if self.fullscreen.contains(&win) {
+                    continue;
+                }
+                if window::frame_bounds(win).is_some_and(|f| self.covers_a_monitor(&f)) {
+                    self.fullscreen.insert(win);
+                    self.log(format!(
+                        "\"{}\" went fullscreen; leaving it alone",
+                        window::title(win)
+                    ));
+                    self.host.set_timer(FULLSCREEN_TIMER, 700);
+                    continue;
+                }
                 // Keep original height: single windows keep the height they
                 // opened with, aligned to the top of the column.
                 if self.opts.keep_height
@@ -2372,6 +2547,44 @@ impl Wm {
             };
             if close(&actual, &target) {
                 self.pending_width.remove(&win);
+                self.pending_height.remove(&win);
+                continue;
+            }
+            let stacked = self.screens[si].strip.tile_of(win).is_some_and(|(c, _)| {
+                let col = &self.screens[si].strip.columns[c];
+                col.tiles.len() > 1 && col.mode == ColumnMode::Stacked
+            });
+            if stacked && actual.h > target.h + 2 {
+                match self.pending_height.get(&win) {
+                    Some(&seen) if (seen - actual.h).abs() <= 1 => {
+                        self.pending_height.remove(&win);
+                        if let Some((c, _)) = self.screens[si].strip.tile_of(win) {
+                            let col = &mut self.screens[si].strip.columns[c];
+                            col.mode = ColumnMode::Tabbed;
+                            if let Some(t) = col.tiles.iter().position(|t| t.win == win) {
+                                col.active = t;
+                            }
+                        }
+                        let title = window::title(win);
+                        let app = self
+                            .meta
+                            .get(&win)
+                            .map(|m| m.0.trim_end_matches(".exe").to_string())
+                            .unwrap_or_else(|| title.clone());
+                        self.log(format!(
+                            "\"{title}\" won't shrink to fit the stack ({}px tall, wanted {}px); the stack is now tabs",
+                            actual.h, target.h
+                        ));
+                        self.notify(format!(
+                            "{app} can't get any shorter, so this stack is now tabs"
+                        ));
+                        adopted = Some(si);
+                    }
+                    _ => {
+                        self.pending_height.insert(win, actual.h);
+                        again = true;
+                    }
+                }
                 continue;
             }
             if (actual.w - target.w).abs() > 2 {
@@ -2452,7 +2665,7 @@ impl Wm {
         let radius = 8 * dpi / 96;
         // Border around the focused tiled window.
         match focused
-            .filter(|_| self.opts.focus_border && self.fg_managed)
+            .filter(|w| self.opts.focus_border && self.fg_managed && !self.fullscreen.contains(w))
             .and_then(rect_of)
         {
             Some(r) => self.border.show(

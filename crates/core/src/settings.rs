@@ -195,6 +195,9 @@ pub fn parse_color(s: &str) -> u32 {
 impl Settings {
     /// `%APPDATA%\Strider\settings.json`.
     pub fn path() -> PathBuf {
+        if let Some(home) = std::env::var_os("STRIDER_HOME") {
+            return PathBuf::from(home).join("settings.json");
+        }
         let base = std::env::var_os("APPDATA")
             .map(PathBuf::from)
             .unwrap_or_else(|| PathBuf::from("."));

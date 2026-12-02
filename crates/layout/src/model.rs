@@ -111,6 +111,36 @@ impl Column {
     }
 }
 
+/// How a bento grid is arranged. Pressing Bento again moves to the next one.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum BentoLayout {
+    /// About sqrt(n) equal columns, windows filled top to bottom.
+    Grid,
+    /// The focused window gets a big tile (60 % of the width, full height);
+    /// the others share the rest.
+    Focus,
+    /// Every window side by side, equal widths.
+    Columns,
+}
+
+impl BentoLayout {
+    pub fn next(self) -> BentoLayout {
+        match self {
+            BentoLayout::Grid => BentoLayout::Focus,
+            BentoLayout::Focus => BentoLayout::Columns,
+            BentoLayout::Columns => BentoLayout::Grid,
+        }
+    }
+
+    pub fn name(self) -> &'static str {
+        match self {
+            BentoLayout::Grid => "grid",
+            BentoLayout::Focus => "focus",
+            BentoLayout::Columns => "columns",
+        }
+    }
+}
+
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Strip {
     pub columns: Vec<Column>,
@@ -121,6 +151,9 @@ pub struct Strip {
     /// Each window's column width before the last bento, so "pop out all"
     /// gives every window its own width back.
     pub before_bento: Vec<(WinId, WidthSpec)>,
+    /// Set while the strip is a bento grid: windows that open or close
+    /// re-flow the grid so it always fits exactly one screen.
+    pub bento: Option<BentoLayout>,
 }
 
 impl Strip {
@@ -377,19 +410,54 @@ impl Strip {
         }
         self.columns = out;
         self.before_bento.clear();
+        self.bento = None;
         if let Some(w) = focused {
             self.focus_win(w);
         }
         true
     }
 
-    /// Bento: every window on the strip goes into one grid that fits the
-    /// screen exactly: about sqrt(n) equal columns, windows filled top to
-    /// bottom in strip order, earlier columns taking any extra. Pins and
-    /// tabs are dropped (the grid is the whole screen). Returns false when
-    /// there is nothing to arrange.
+    /// Bento: every window on the strip goes into one arrangement that fits
+    /// the screen exactly. The first press makes a [`BentoLayout::Grid`];
+    /// pressing again cycles Grid -> Focus -> Columns. Pins and tabs are
+    /// dropped (the grid is the whole screen). Returns false when there is
+    /// nothing to arrange.
     pub fn bento(&mut self) -> bool {
-        let wins: Vec<WinId> = self
+        let layout = self.bento.map_or(BentoLayout::Grid, BentoLayout::next);
+        self.bento_with(layout)
+    }
+
+    /// Re-arrange in the current bento layout (after a window opened or
+    /// closed). Does nothing outside bento mode; leaves bento mode when
+    /// fewer than two windows are left.
+    pub fn reflow_bento(&mut self) -> bool {
+        match self.bento {
+            Some(layout) if self.columns.iter().map(|c| c.tiles.len()).sum::<usize>() >= 2 => {
+                let saved = std::mem::take(&mut self.before_bento);
+                let done = self.bento_with(layout);
+                // Keep the widths from before the first bento, adding any
+                // window that is new since then.
+                let mut merged = saved;
+                for (w, spec) in std::mem::take(&mut self.before_bento) {
+                    if !merged.iter().any(|(m, _)| *m == w) {
+                        merged.push((w, spec));
+                    }
+                }
+                self.before_bento = merged;
+                done
+            }
+            Some(_) => {
+                self.bento = None;
+                false
+            }
+            None => false,
+        }
+    }
+
+    /// Arrange every window in `layout`, fitting one screen.
+    pub fn bento_with(&mut self, layout: BentoLayout) -> bool {
+        let focused = self.focused_win();
+        let mut wins: Vec<WinId> = self
             .columns
             .iter()
             .flat_map(|c| c.tiles.iter().map(|t| t.win))
@@ -398,8 +466,10 @@ impl Strip {
         if n < 2 {
             return false;
         }
-        let focused = self.focused_win();
-        self.before_bento = self
+        // Remember each window's own width (only on entering bento; a
+        // reflow merges these into the saved list itself).
+        let entering = self.bento.is_none();
+        let own: Vec<(WinId, WidthSpec)> = self
             .columns
             .iter()
             .flat_map(|c| {
@@ -408,28 +478,30 @@ impl Strip {
                     .map(move |t| (t.win, c.restore_width.unwrap_or(c.width)))
             })
             .collect();
-        let cols = bento_columns(n);
-        let width = WidthSpec::Fraction(1.0 / cols as f32);
-        let mut it = wins.into_iter();
-        let mut out = Vec::with_capacity(cols);
-        for j in 0..cols {
-            let rows = n / cols + usize::from(j < n % cols);
-            let mut col: Option<Column> = None;
-            for _ in 0..rows {
-                let Some(w) = it.next() else { break };
-                match col.as_mut() {
-                    Some(c) => c.tiles.push(Tile {
-                        win: w,
-                        weight: 1.0,
-                    }),
-                    None => col = Some(Column::new(w, width)),
-                }
-            }
-            out.extend(col);
+        if entering || self.before_bento.is_empty() {
+            self.before_bento = own;
         }
+        let out = match layout {
+            BentoLayout::Grid => grid_columns(&wins, bento_columns(n), 1.0),
+            BentoLayout::Columns => wins
+                .iter()
+                .map(|w| Column::new(*w, WidthSpec::Fraction(1.0 / n as f32)))
+                .collect(),
+            BentoLayout::Focus => {
+                // The focused window leads; the rest keep their order.
+                let main = focused.filter(|w| wins.contains(w)).unwrap_or(wins[0]);
+                wins.retain(|w| *w != main);
+                let mut cols = vec![Column::new(main, WidthSpec::Fraction(0.6))];
+                let k = wins.len();
+                let side = k.div_ceil(3).clamp(1, 3);
+                cols.extend(grid_columns(&wins, side, 0.4));
+                cols
+            }
+        };
         self.columns = out;
         self.scroll_x = 0;
         self.focused = Some(0);
+        self.bento = Some(layout);
         if let Some(w) = focused {
             self.focus_win(w);
         }
@@ -537,6 +609,32 @@ impl Strip {
         col.width = WidthSpec::Fraction(1.0);
         Some(true)
     }
+}
+
+/// `wins` in `cols` columns sharing `share` of the screen width, filled top
+/// to bottom in order, earlier columns taking any extra window.
+fn grid_columns(wins: &[WinId], cols: usize, share: f32) -> Vec<Column> {
+    let n = wins.len();
+    let cols = cols.clamp(1, n.max(1));
+    let width = WidthSpec::Fraction(share / cols as f32);
+    let mut it = wins.iter().copied();
+    let mut out = Vec::with_capacity(cols);
+    for j in 0..cols {
+        let rows = n / cols + usize::from(j < n % cols);
+        let mut col: Option<Column> = None;
+        for _ in 0..rows {
+            let Some(w) = it.next() else { break };
+            match col.as_mut() {
+                Some(c) => c.tiles.push(Tile {
+                    win: w,
+                    weight: 1.0,
+                }),
+                None => col = Some(Column::new(w, width)),
+            }
+        }
+        out.extend(col);
+    }
+    out
 }
 
 /// Number of bento columns for `n` windows: the smallest c with c*c >= n
@@ -934,6 +1032,100 @@ mod tests {
         }
         let mut one = strip_of(1);
         assert!(!one.bento());
+    }
+
+    fn fractions(s: &Strip) -> f32 {
+        s.columns
+            .iter()
+            .map(|c| match c.width {
+                WidthSpec::Fraction(f) => f,
+                WidthSpec::Pixels(_) => 0.0,
+            })
+            .sum()
+    }
+
+    #[test]
+    fn bento_cycles_grid_focus_columns_and_always_fills_one_screen() {
+        let mut s = strip_of(5);
+        s.focused = Some(3);
+        assert!(s.bento());
+        assert_eq!(s.bento, Some(BentoLayout::Grid));
+        assert_eq!(shape(&s), vec![vec![1, 2], vec![3, 4], vec![5]]);
+        assert!((fractions(&s) - 1.0).abs() < 1e-4);
+
+        assert!(s.bento());
+        assert_eq!(s.bento, Some(BentoLayout::Focus));
+        assert_eq!(
+            shape(&s)[0],
+            vec![4],
+            "the focused window gets the big tile"
+        );
+        assert_eq!(s.columns[0].width, WidthSpec::Fraction(0.6));
+        assert_eq!(s.focused_win(), Some(WinId(4)));
+        assert_eq!(
+            shape(&s)[1..].concat(),
+            vec![1, 2, 3, 5],
+            "others keep their order"
+        );
+        assert!((fractions(&s) - 1.0).abs() < 1e-4);
+
+        assert!(s.bento());
+        assert_eq!(s.bento, Some(BentoLayout::Columns));
+        assert_eq!(s.columns.len(), 5);
+        assert!((fractions(&s) - 1.0).abs() < 1e-4);
+
+        assert!(s.bento());
+        assert_eq!(s.bento, Some(BentoLayout::Grid), "and round again");
+    }
+
+    #[test]
+    fn focus_layout_fits_for_any_number_of_windows() {
+        for n in 2..=12isize {
+            let mut s = strip_of(n);
+            assert!(s.bento_with(BentoLayout::Focus));
+            assert!((fractions(&s) - 1.0).abs() < 1e-4, "n={n}");
+            assert_eq!(
+                s.columns.iter().map(|c| c.tiles.len()).sum::<usize>(),
+                n as usize
+            );
+            assert!(s.columns.len() <= 4, "n={n}: at most 3 side columns");
+        }
+    }
+
+    #[test]
+    fn opening_or_closing_a_window_reflows_the_bento_grid() {
+        let mut s = strip_of(4);
+        s.columns[1].width = WidthSpec::Pixels(700);
+        assert!(s.bento());
+        // A window opens beside the grid at its own width...
+        s.insert_right_of_focused(WinId(9), HALF);
+        assert!(s.reflow_bento());
+        assert_eq!(s.columns.iter().map(|c| c.tiles.len()).sum::<usize>(), 5);
+        assert!((fractions(&s) - 1.0).abs() < 1e-4, "still one screen");
+        // ...and one closes.
+        s.remove(WinId(1));
+        assert!(s.reflow_bento());
+        assert!((fractions(&s) - 1.0).abs() < 1e-4);
+        // Widths from before the first bento survive the reflows.
+        assert!(s.pop_out_all());
+        let w2 = s
+            .columns
+            .iter()
+            .find(|c| c.win() == WinId(2))
+            .map(|c| c.width);
+        assert_eq!(w2, Some(WidthSpec::Pixels(700)));
+        assert_eq!(s.bento, None);
+    }
+
+    #[test]
+    fn bento_mode_ends_when_one_window_is_left() {
+        let mut s = strip_of(2);
+        assert!(s.bento());
+        s.remove(WinId(2));
+        assert!(!s.reflow_bento());
+        assert_eq!(s.bento, None);
+        let mut plain = strip_of(3);
+        assert!(!plain.reflow_bento(), "outside bento mode nothing changes");
     }
 
     #[test]

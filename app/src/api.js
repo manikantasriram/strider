@@ -130,5 +130,8 @@ export const api = isTauri ? real : mock
 export function showWindow() {
   if (!isTauri) return
   const w = getCurrentWindow()
-  w.show().then(() => w.setFocus()).catch(() => {})
+  w.show()
+    .then(() => w.maximize())
+    .then(() => w.setFocus())
+    .catch(() => {})
 }

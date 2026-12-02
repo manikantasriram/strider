@@ -160,6 +160,8 @@ fn open_settings(app: &AppHandle) {
         .inner_size(780.0, 640.0)
         .min_inner_size(640.0, 520.0)
         .center()
+        // Opens maximized; the 780x640 size above is what "Restore down" uses.
+        .maximized(true)
         .visible(false)
         .build();
     match built {
@@ -168,6 +170,7 @@ fn open_settings(app: &AppHandle) {
                 std::thread::sleep(std::time::Duration::from_millis(1500));
                 if !w.is_visible().unwrap_or(true) {
                     let _ = w.show();
+                    let _ = w.maximize();
                     let _ = w.set_focus();
                 }
             });

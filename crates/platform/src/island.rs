@@ -471,16 +471,16 @@ fn tick(h: HWND) -> bool {
 // ------------------------------------------------------------------ drawing
 
 /// Premultiplied BGRA pixel buffer.
-struct Canvas<'a> {
-    px: &'a mut [u32],
-    w: i32,
-    h: i32,
+pub(crate) struct Canvas<'a> {
+    pub(crate) px: &'a mut [u32],
+    pub(crate) w: i32,
+    pub(crate) h: i32,
 }
 
 impl Canvas<'_> {
     /// Fill a rounded rectangle with anti-aliased edges.
     #[allow(clippy::too_many_arguments)]
-    fn rrect(&mut self, x: f32, y: f32, w: f32, h: f32, r: f32, rgb: u32, alpha: f32) {
+    pub(crate) fn rrect(&mut self, x: f32, y: f32, w: f32, h: f32, r: f32, rgb: u32, alpha: f32) {
         if w <= 0.0 || h <= 0.0 || alpha <= 0.0 {
             return;
         }
@@ -538,19 +538,19 @@ fn mix(a: u32, b: u32, t: f32) -> u32 {
 }
 
 /// Lighter version of a colour, for the island's hairline edge.
-fn lighten(rgb: u32, by: f32) -> u32 {
+pub(crate) fn lighten(rgb: u32, by: f32) -> u32 {
     mix(rgb, 0xFFFFFF, by)
 }
 
-struct Dib {
-    dc: HDC,
+pub(crate) struct Dib {
+    pub(crate) dc: HDC,
     bmp: HBITMAP,
     old: HGDIOBJ,
-    bits: *mut u32,
+    pub(crate) bits: *mut u32,
 }
 
 impl Dib {
-    fn new(w: i32, h: i32) -> Option<Dib> {
+    pub(crate) fn new(w: i32, h: i32) -> Option<Dib> {
         // SAFETY: a top-down 32-bit DIB section selected into a memory DC;
         // both are released in Drop.
         unsafe {
@@ -603,7 +603,7 @@ impl Drop for Dib {
     }
 }
 
-fn label_font(px: i32) -> HFONT {
+pub(crate) fn label_font(px: i32) -> HFONT {
     // SAFETY: plain font creation; the caller deletes it.
     unsafe {
         CreateFontW(

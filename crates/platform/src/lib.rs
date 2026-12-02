@@ -14,6 +14,7 @@ pub mod island;
 pub mod monitor;
 pub mod overlay;
 pub mod position;
+pub mod toast;
 pub mod vdesk;
 pub mod window;
 

@@ -23,7 +23,7 @@ use windows::Win32::Graphics::Gdi::{
 };
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::UI::Input::KeyboardAndMouse::{
-    GetAsyncKeyState, ReleaseCapture, SetCapture, VK_CONTROL, VK_MENU,
+    GetAsyncKeyState, ReleaseCapture, SetCapture, VK_CONTROL, VK_LBUTTON, VK_MENU,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     CreateWindowExW, DI_NORMAL, DefWindowProcW, DestroyWindow, DrawIconEx, GCLP_HICONSM,
@@ -678,4 +678,11 @@ impl TabBars {
 pub fn modifiers_held() -> bool {
     // SAFETY: plain key-state queries.
     unsafe { GetAsyncKeyState(VK_CONTROL.0 as i32) < 0 && GetAsyncKeyState(VK_MENU.0 as i32) < 0 }
+}
+
+/// True while the left mouse button is held down (for example while a
+/// browser tab is being dragged out into a window of its own).
+pub fn left_button_down() -> bool {
+    // SAFETY: plain key-state query.
+    unsafe { GetAsyncKeyState(VK_LBUTTON.0 as i32) < 0 }
 }
