@@ -184,6 +184,8 @@ fn main() -> windows::core::Result<()> {
             let is_min = min_width > 0 && i == n - 1;
             let title = if is_min {
                 HSTRING::from(format!("Strider test {} (min {min_width}px)", i + 1))
+            } else if min_height > 0 && i == n - 1 {
+                HSTRING::from(format!("Strider test {} (min h {min_height}px)", i + 1))
             } else {
                 HSTRING::from(format!("Strider test {}", i + 1))
             };

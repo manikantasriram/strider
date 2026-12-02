@@ -154,6 +154,8 @@ pub struct Strip {
     /// Set while the strip is a bento grid: windows that open or close
     /// re-flow the grid so it always fits exactly one screen.
     pub bento: Option<BentoLayout>,
+    /// Set while this display uses zones instead of the scrolling strip.
+    pub zones: Option<crate::zones::ZoneState>,
 }
 
 impl Strip {
@@ -243,6 +245,9 @@ impl Strip {
     /// Remove a window. An emptied column disappears; focus then moves to
     /// the left neighbour, like closing a tab.
     pub fn remove(&mut self, win: WinId) -> bool {
+        if let Some(z) = self.zones.as_mut() {
+            z.forget(win);
+        }
         let Some((c, t)) = self.tile_of(win) else {
             return false;
         };
@@ -456,6 +461,7 @@ impl Strip {
 
     /// Arrange every window in `layout`, fitting one screen.
     pub fn bento_with(&mut self, layout: BentoLayout) -> bool {
+        self.zones = None;
         let focused = self.focused_win();
         let mut wins: Vec<WinId> = self
             .columns

@@ -58,6 +58,12 @@ pub struct Settings {
     pub keep_original_height: bool,
     /// Ctrl+Alt + mouse wheel / two-finger swipe pans the strip.
     pub scroll_pan: bool,
+    /// Zone layout used when zones are turned on (Ctrl+Alt+Z), e.g.
+    /// "priority", "columns-3", "grid-2x2", "main-side", "rows-2".
+    pub zone_layout: String,
+    /// Hold Shift while dragging to see and pick zones (FancyZones'
+    /// default). Off: the picker shows on every drag in zone mode.
+    pub zone_snap_shift: bool,
     /// Format version of this file. Missing (0) or 1 = before the dot
     /// island: the old block sizes don't suit dots, so they're reset once.
     #[serde(default)]
@@ -169,6 +175,8 @@ impl Default for Settings {
             indicator_style: IndicatorStyle::default(),
             keep_original_height: false,
             scroll_pan: true,
+            zone_layout: "priority".into(),
+            zone_snap_shift: true,
             settings_version: SETTINGS_VERSION,
             autostart_initialized: false,
         }
@@ -261,6 +269,9 @@ impl Settings {
         self.border_color = format!("#{:06X}", parse_color(&self.border_color));
         self.rules.retain(|r| !r.app.trim().is_empty());
         self.indicator_style = self.indicator_style.clamped();
+        if strider_layout::zones::ZoneTemplate::from_id(&self.zone_layout).is_none() {
+            self.zone_layout = "priority".into();
+        }
         self
     }
 
@@ -305,6 +316,9 @@ impl Settings {
         opts.indicator_style = self.indicator_style.clone().clamped();
         opts.keep_height = self.keep_original_height;
         opts.scroll_pan = self.scroll_pan;
+        opts.zone_template = strider_layout::zones::ZoneTemplate::from_id(&self.zone_layout)
+            .unwrap_or(strider_layout::zones::ZoneTemplate::Priority);
+        opts.zone_snap_shift = self.zone_snap_shift;
         strider_platform::input::set_scroll_enabled(self.scroll_pan);
         opts.hotkeys = if self.hotkeys.is_empty() {
             None

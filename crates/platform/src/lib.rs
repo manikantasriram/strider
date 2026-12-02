@@ -17,6 +17,7 @@ pub mod position;
 pub mod toast;
 pub mod vdesk;
 pub mod window;
+pub mod zone_overlay;
 
 pub use strider_layout::geom::{Insets, Rect};
 pub use strider_layout::model::WinId;

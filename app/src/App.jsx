@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { AnimatePresence, MotionConfig, motion } from 'motion/react'
-import { Info, Keyboard, ListChecks, Monitor, Palette, SlidersHorizontal } from 'lucide-react'
+import { Info, Keyboard, LayoutDashboard, ListChecks, Monitor, Palette, SlidersHorizontal } from 'lucide-react'
 import { api, isTauri, showWindow } from './api'
 
 // One spring for the whole app: quick, settles without a wobble.
@@ -10,6 +10,7 @@ const PAGES = [
   { id: 'general', label: 'General', icon: SlidersHorizontal },
   { id: 'look', label: 'Look', icon: Palette },
   { id: 'hotkeys', label: 'Hotkeys', icon: Keyboard },
+  { id: 'zones', label: 'Zones', icon: LayoutDashboard },
   { id: 'rules', label: 'Rules', icon: ListChecks },
   { id: 'displays', label: 'Displays', icon: Monitor },
   { id: 'about', label: 'About', icon: Info },
@@ -125,6 +126,7 @@ export default function App() {
         )}
         {page === 'look' && <Look settings={settings} update={update} />}
         {page === 'hotkeys' && <Hotkeys report={report} keys={boot.keys} update={update} />}
+        {page === 'zones' && <Zones settings={settings} update={update} />}
         {page === 'rules' && <Rules settings={settings} update={update} />}
         {page === 'displays' && <Displays settings={settings} report={report} update={update} />}
         {page === 'about' && <About boot={boot} report={report} setStatus={setStatus} />}
@@ -424,6 +426,104 @@ const RULE_ACTIONS = [
   ['pin-left', 'Pin to left edge'],
   ['pin-right', 'Pin to right edge'],
 ]
+
+// ---- Zones (FancyZones-style) -------------------------------------------
+
+/** Zones of a layout id, in fractions, mirroring crates/layout/src/zones.rs. */
+function zonesOf(id) {
+  const even = (n, horizontal) => Array.from({ length: n }, (_, i) =>
+    horizontal ? [i / n, 0, 1 / n, 1] : [0, i / n, 1, 1 / n])
+  if (id === 'priority') return [[0, 0, 0.25, 1], [0.25, 0, 0.5, 1], [0.75, 0, 0.25, 1]]
+  if (id === 'main-side') return [[0, 0, 0.6, 1], [0.6, 0, 0.4, 0.5], [0.6, 0.5, 0.4, 0.5]]
+  let m = /^columns-(\d)$/.exec(id)
+  if (m) return even(Number(m[1]), true)
+  m = /^rows-(\d)$/.exec(id)
+  if (m) return even(Number(m[1]), false)
+  m = /^grid-(\d)x(\d)$/.exec(id)
+  if (m) {
+    const [r, c] = [Number(m[1]), Number(m[2])]
+    const out = []
+    for (let y = 0; y < r; y++) for (let x = 0; x < c; x++) out.push([x / c, y / r, 1 / c, 1 / r])
+    return out
+  }
+  return []
+}
+
+const ZONE_LAYOUTS = [
+  ['priority', 'Priority', 'Wide centre, a narrow zone each side'],
+  ['main-side', 'Main + side', 'One big zone, two stacked beside it'],
+  ['columns-3', '3 columns', 'Three equal columns'],
+  ['columns-2', '2 columns', 'Two equal halves'],
+  ['grid-2x2', '2 x 2 grid', 'Four equal quarters'],
+  ['rows-2', '2 rows', 'Top and bottom halves'],
+]
+
+function ZonePreview({ id, big = false }) {
+  return (
+    <div className={`zprev ${big ? 'big' : ''}`} aria-hidden>
+      {zonesOf(id).map(([x, y, w, h], i) => (
+        <span key={i} className="zcell" style={{ left: `${x * 100}%`, top: `${y * 100}%`, width: `${w * 100}%`, height: `${h * 100}%` }}>
+          <b>{i + 1}</b>
+        </span>
+      ))}
+    </div>
+  )
+}
+
+function Zones({ settings, update }) {
+  const current = settings.zoneLayout || 'priority'
+  const grid = /^grid-(\d)x(\d)$/.exec(current)
+  const [rows, cols] = grid ? [Number(grid[1]), Number(grid[2])] : [2, 3]
+  const isCustom = !ZONE_LAYOUTS.some(([id]) => id === current)
+  const pick = (id) => update({ zoneLayout: id }, { now: true })
+  return (
+    <>
+      <header className="page-head">
+        <h1>Zones</h1>
+        <p>Split a display into fixed zones, like FancyZones. Every window lives in a zone; hold Shift while dragging a window to drop it into another.</p>
+      </header>
+
+      <Section title="Layout" hint="Used when you turn zones on. Ctrl+Alt+Shift+Z cycles through these while zones are on.">
+        <div className="zgrid" role="radiogroup" aria-label="Zone layout">
+          {ZONE_LAYOUTS.map(([id, name, sub]) => (
+            <button key={id} type="button" role="radio" aria-checked={current === id}
+              className={`zcard ${current === id ? 'on' : ''}`} onClick={() => pick(id)}>
+              <ZonePreview id={id} />
+              <span className="zname">{name}</span>
+              <span className="zsub">{sub}</span>
+            </button>
+          ))}
+        </div>
+      </Section>
+
+      <Section title="Custom grid" hint="Any grid up to 6 x 6. Picking it here makes it the layout above.">
+        <Row label="Rows">
+          <Slider label="Grid rows" value={rows} min={1} max={6} unit="" onChange={(r) => pick(`grid-${r}x${cols}`)} />
+        </Row>
+        <Row label="Columns">
+          <Slider label="Grid columns" value={cols} min={1} max={6} unit="" onChange={(c) => pick(`grid-${rows}x${c}`)} />
+        </Row>
+        <Row label={isCustom ? 'In use' : 'Preview'} sub={isCustom ? `Zones use a ${rows} x ${cols} grid.` : 'Move a slider to use this grid.'}>
+          <ZonePreview id={`grid-${rows}x${cols}`} />
+        </Row>
+      </Section>
+
+      <Section title="Snapping">
+        <Row label="Hold Shift while dragging to pick a zone" sub="On: drag normally and hold Shift to see the zones and drop into one. Off: the zones show on every drag.">
+          <Toggle checked={settings.zoneSnapShift !== false} onChange={(v) => update({ zoneSnapShift: v }, { now: true })} label="Hold Shift to pick a zone" />
+        </Row>
+      </Section>
+
+      <Section title="Keys in zone mode">
+        <Row label="Ctrl+Alt+Z" sub="Zones on or off for the display you're on" />
+        <Row label="Ctrl+Alt+Shift+Z" sub="Next zone layout" />
+        <Row label="Ctrl+Alt+Left / Right" sub="Focus the window in the zone to the left / right" />
+        <Row label="Ctrl+Alt+Shift+Left / Right" sub="Move the window to the previous / next zone" />
+        <Row label="Ctrl+Alt+Up / Down" sub="Switch between windows sharing a zone" />
+      </Section>
+    </>
+  )
+}
 
 function Rules({ settings, update }) {
   const [apps, setApps] = useState([])

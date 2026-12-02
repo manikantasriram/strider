@@ -50,6 +50,8 @@ const ACTIONS = [
   ['next-display', 'send to next display', 'Ctrl+Alt+N'],
   ['toggle-border', 'focus border on/off', 'Ctrl+Alt+Shift+O'],
   ['toggle-dim', 'dim inactive on/off', 'Ctrl+Alt+Shift+D'],
+  ['toggle-zones', 'zones on/off', 'Ctrl+Alt+Z'],
+  ['next-zone-layout', 'next zone layout', 'Ctrl+Alt+Shift+Z'],
   ['quit', 'quit (puts windows back)', 'Ctrl+Alt+Shift+Q'],
 ]
 // Sample conflict for the preview: pretend Windows owns this one.
@@ -61,7 +63,7 @@ let mockSettings = {
   innerGap: 8, outerGap: 8, align: 'edge', animMs: 180, animMode: 'async', widePresets: false, hotkeys: {},
   widthPresets: [25, 33, 50, 66, 75], focusBorder: true, borderColor: '#F59E0B', borderWidth: 3,
   dimInactive: false, dimAmount: 30, indicator: true, rules: [], disabledDisplays: [], restoreSession: true,
-  keepOriginalHeight: false, scrollPan: true,
+  keepOriginalHeight: false, scrollPan: true, zoneLayout: 'priority', zoneSnapShift: true,
   indicatorStyle: { minWidth: 8, fullWidth: 26, height: 8, spacing: 6, blockRadius: 4, backgroundRadius: 14, backgroundColor: '#1C1C1E', blockColor: '#5C5C60' },
 }
 let mockPaused = false

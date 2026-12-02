@@ -23,6 +23,7 @@ use strider_layout::model::{
     Column, ColumnMode, MAX_WEIGHT, MIN_WEIGHT, PinSide, Strip, Tile, WidthSpec, WinId,
 };
 use strider_layout::parking::{is_off_all_monitors, parking_spot, sliver};
+use strider_layout::zones::{ZoneTemplate, zone_at, zone_plan, zone_rects};
 use strider_platform::animator::Animator;
 use strider_platform::console;
 use strider_platform::events::{Hooks, WinEvent, WinEventKind};
@@ -34,6 +35,7 @@ use strider_platform::position::{self, Placed};
 use strider_platform::toast::Toast;
 use strider_platform::vdesk::VirtualDesktops;
 use strider_platform::window::{self, WindowInfo};
+use strider_platform::zone_overlay::ZoneOverlay;
 
 use crate::anim::{AnimMode, Stats, WinAnim, ease_out_expo, lerp};
 use crate::rescue;
@@ -81,6 +83,10 @@ pub struct Options {
     pub keep_height: bool,
     /// Ctrl+Alt + mouse wheel / two-finger swipe pans the strip.
     pub scroll_pan: bool,
+    /// Zone layout for Ctrl+Alt+Z.
+    pub zone_template: ZoneTemplate,
+    /// Shift+drag shows the zone picker (otherwise every drag does).
+    pub zone_snap_shift: bool,
 }
 
 impl Default for Options {
@@ -108,6 +114,8 @@ impl Default for Options {
             indicator_style: IndicatorStyle::default(),
             keep_height: false,
             scroll_pan: true,
+            zone_template: ZoneTemplate::Priority,
+            zone_snap_shift: true,
         };
         Settings::default().apply_to(&mut o);
         o.hotkeys = None;
@@ -219,6 +227,10 @@ pub enum Action {
     EqualizeHeights,
     /// Take the window out of the strip (floating) or put it back.
     ToggleFloat,
+    /// Zones on/off for the current display.
+    ToggleZones,
+    /// Next zone layout (turns zones on if they are off).
+    NextZoneLayout,
     PopOutLeft,
 }
 
@@ -396,6 +408,14 @@ pub const BINDINGS: &[(Action, Mods, u32, &str, &str)] = &[
         "T",
         "float / unfloat window",
     ),
+    (Action::ToggleZones, CA, b'Z' as u32, "Z", "zones on/off"),
+    (
+        Action::NextZoneLayout,
+        CAS,
+        b'Z' as u32,
+        "Z",
+        "next zone layout",
+    ),
     (
         Action::PopOutLeft,
         CAS,
@@ -407,7 +427,7 @@ pub const BINDINGS: &[(Action, Mods, u32, &str, &str)] = &[
 
 impl Action {
     /// Every action, in the order the settings app lists them.
-    pub const ALL: [Action; 40] = [
+    pub const ALL: [Action; 42] = [
         Action::FocusFirst,
         Action::FocusLast,
         Action::Jump(1),
@@ -421,6 +441,8 @@ impl Action {
         Action::Jump(9),
         Action::EqualizeHeights,
         Action::ToggleFloat,
+        Action::ToggleZones,
+        Action::NextZoneLayout,
         Action::PopOutLeft,
         Action::FocusLeft,
         Action::FocusRight,
@@ -491,6 +513,8 @@ impl Action {
             Action::Jump(n) => JUMP_IDS[(*n).clamp(1, 9) as usize - 1],
             Action::EqualizeHeights => "equalize-heights",
             Action::ToggleFloat => "toggle-float",
+            Action::ToggleZones => "toggle-zones",
+            Action::NextZoneLayout => "next-zone-layout",
             Action::PopOutLeft => "pop-out-left",
         }
     }
@@ -543,6 +567,8 @@ const DRAG_TIMER: usize = 6;
 const ADOPT_TIMER: usize = 7;
 /// While a window is fullscreen: notice when it leaves fullscreen.
 const FULLSCREEN_TIMER: usize = 8;
+/// While a window is dragged in zone mode: update the zone picker.
+const ZONE_DRAG_TIMER: usize = 9;
 const SETTLE_MS: u32 = 250;
 
 pub enum Input {
@@ -601,6 +627,8 @@ pub struct Wm {
     indicator: Island,
     /// Short notices ("this stack is now tabs").
     toast: Toast,
+    /// The zone picker shown while dragging in zone mode.
+    zone_overlay: ZoneOverlay,
     /// Windows waiting for the mouse button to be released before adoption.
     pending_adopt: Vec<WinId>,
     /// Managed windows that are fullscreen right now: left completely alone.
@@ -683,6 +711,7 @@ impl Wm {
             dims: Dims::default(),
             indicator: Island::default(),
             toast: Toast::default(),
+            zone_overlay: ZoneOverlay::default(),
             pending_adopt: Vec::new(),
             fullscreen: Default::default(),
             pending_height: HashMap::new(),
@@ -1218,9 +1247,13 @@ impl Wm {
             Some("pin-right") => strip.columns[col].pinned = Some(PinSide::Right),
             _ => {}
         }
-        // In bento mode the grid re-flows so it still fits one screen.
+        // In bento mode the grid re-flows so it still fits one screen; in
+        // zone mode the window joins the emptiest zone.
         if strip.bento.is_some() {
             strip.reflow_bento();
+        }
+        if strip.zones.is_some() {
+            strip.zone_adopt(win);
         }
         if interactive {
             self.cur = Some(si);
@@ -1290,6 +1323,7 @@ impl Wm {
             Input::Host(HostMsg::Timer(DRAG_TIMER)) => self.drag_tick(),
             Input::Host(HostMsg::Timer(ADOPT_TIMER)) => self.adopt_tick(),
             Input::Host(HostMsg::Timer(FULLSCREEN_TIMER)) => self.fullscreen_tick(),
+            Input::Host(HostMsg::Timer(ZONE_DRAG_TIMER)) => self.zone_drag_tick(),
             Input::Host(HostMsg::Timer(_)) => {}
             Input::Host(HostMsg::Overlay(e)) => self.on_overlay(e),
             Input::Host(HostMsg::Scroll(u)) => self.on_scroll(u),
@@ -1315,7 +1349,13 @@ impl Wm {
                 if let Some(si) = managed {
                     if ev.kind == Foreground {
                         self.cur = Some(si);
-                        if self.screens[si].strip.focused_win() != Some(ev.win) {
+                        if let Some(z) = self.screens[si].strip.zones.as_mut()
+                            && z.top_of(z.zone_of(ev.win).unwrap_or(usize::MAX)) != Some(ev.win)
+                        {
+                            z.raise(ev.win);
+                            self.screens[si].strip.focus_win(ev.win);
+                            self.scroll_and_apply(si);
+                        } else if self.screens[si].strip.focused_win() != Some(ev.win) {
                             // Clicked or Alt-Tabbed to: scroll it into view.
                             self.screens[si].strip.focus_win(ev.win);
                             self.scroll_and_apply(si);
@@ -1357,6 +1397,19 @@ impl Wm {
                     self.log(format!("removed window ({})", ev.kind.name()));
                     self.scroll_and_apply(si);
                 }
+            }
+            MoveSizeStart if managed.is_some_and(|si| self.screens[si].strip.zones.is_some()) => {
+                self.dragging = Some(ev.win);
+                self.drag_start = None;
+                self.host.set_timer(ZONE_DRAG_TIMER, 16);
+            }
+            MoveSizeEnd
+                if self.dragging == Some(ev.win)
+                    && managed.is_some_and(|si| self.screens[si].strip.zones.is_some()) =>
+            {
+                self.host.kill_timer(ZONE_DRAG_TIMER);
+                self.dragging = None;
+                self.zone_drop(ev.win);
             }
             MoveSizeStart if managed.is_some() => {
                 self.dragging = Some(ev.win);
@@ -1485,6 +1538,68 @@ impl Wm {
         if !back.is_empty() {
             self.scroll_and_apply_all();
         }
+    }
+
+    /// Zones of screen `si` in screen coordinates.
+    fn zone_rects_of(&self, si: usize) -> Vec<Rect> {
+        let s = &self.screens[si];
+        match s.strip.zones.as_ref() {
+            Some(z) => zone_rects(
+                &z.template.zones(),
+                usable(&s.area.work, &s.cfg),
+                s.cfg.inner_gap,
+            ),
+            None => Vec::new(),
+        }
+    }
+
+    /// While a window is dragged in zone mode: show the picker (with Shift,
+    /// or always if the setting says so) and light the zone under the pointer.
+    fn zone_drag_tick(&mut self) {
+        let Some(win) = self.dragging else {
+            self.host.kill_timer(ZONE_DRAG_TIMER);
+            self.zone_overlay.hide();
+            return;
+        };
+        let Some(si) = self.screen_of(win) else {
+            return;
+        };
+        let picking = overlay::shift_held() || !self.opts.zone_snap_shift;
+        if !picking {
+            self.zone_overlay.hide();
+            return;
+        }
+        let rects = self.zone_rects_of(si);
+        let lit = overlay::cursor_pos().and_then(|(x, y)| zone_at(&rects, x, y));
+        let s = &self.screens[si];
+        let k = s.monitor.dpi as i32;
+        let bg = parse_color_or(&self.opts.indicator_style.background_color, 0x1C1C1E);
+        let work = s.area.work;
+        self.zone_overlay
+            .show(work, &rects, lit, self.opts.border_color, bg, 10 * k / 96);
+    }
+
+    /// A drag in zone mode ended: drop into the zone under the pointer if
+    /// the picker was up; otherwise the window goes back to its zone.
+    fn zone_drop(&mut self, win: WinId) {
+        let picked = self.zone_overlay.is_shown();
+        self.zone_overlay.hide();
+        let Some(si) = self.screen_of(win) else {
+            return;
+        };
+        if picked {
+            let rects = self.zone_rects_of(si);
+            if let Some(z) = overlay::cursor_pos().and_then(|(x, y)| zone_at(&rects, x, y))
+                && self.screens[si].strip.zone_assign(win, z)
+            {
+                self.log(format!(
+                    "snapped \"{}\" to zone {}",
+                    window::title(win),
+                    z + 1
+                ));
+            }
+        }
+        self.scroll_and_apply(si);
     }
 
     /// Show a short notice at the bottom of the current display.
@@ -1717,6 +1832,57 @@ impl Wm {
         let Some(si) = self.active_screen() else {
             return;
         };
+        if matches!(action, Action::ToggleZones | Action::NextZoneLayout) {
+            let default = self.opts.zone_template;
+            let strip = &mut self.screens[si].strip;
+            let current = strip.zones.as_ref().map(|z| z.template);
+            let msg = match (action, current) {
+                (Action::ToggleZones, Some(_)) => {
+                    strip.zones_off();
+                    "Zones off".to_string()
+                }
+                (_, None) => {
+                    strip.zones_on(default);
+                    format!("Zones on: {}", zone_name(default))
+                }
+                (_, Some(cur)) => {
+                    let next = next_zone_template(cur);
+                    strip.zones_on(next);
+                    format!("Zone layout: {}", zone_name(next))
+                }
+            };
+            self.log(msg.to_lowercase());
+            self.notify(msg);
+            self.scroll_and_apply(si);
+            return;
+        }
+        if self.screens[si].strip.zones.is_some() {
+            let strip = &mut self.screens[si].strip;
+            let zoned = match action {
+                Action::FocusLeft => Some((strip.zone_focus(-1), true)),
+                Action::FocusRight => Some((strip.zone_focus(1), true)),
+                Action::FocusUp => Some((strip.zone_cycle(-1), true)),
+                Action::FocusDown => Some((strip.zone_cycle(1), true)),
+                Action::MoveLeft | Action::MoveUp => Some((strip.zone_move(-1), false)),
+                Action::MoveRight | Action::MoveDown => Some((strip.zone_move(1), false)),
+                _ => None,
+            };
+            if let Some((changed, focus)) = zoned {
+                if changed {
+                    self.log(action.label());
+                    if focus
+                        && let Some(w) = self.screens[si].strip.focused_win()
+                        && !position::is_hung(w)
+                    {
+                        let _ = position::focus(w);
+                    }
+                    self.scroll_and_apply(si);
+                } else {
+                    self.show_indicator(si);
+                }
+                return;
+            }
+        }
         let presets = self.opts.presets.clone();
         let mut focus_after = false;
         let changed = {
@@ -1826,7 +1992,9 @@ impl Wm {
                 | Action::ToggleBorder
                 | Action::ToggleDim
                 | Action::Quit
-                | Action::ToggleFloat => false,
+                | Action::ToggleFloat
+                | Action::ToggleZones
+                | Action::NextZoneLayout => false,
             }
         };
         if changed
@@ -1907,8 +2075,8 @@ impl Wm {
         let Some(si) = self.active_screen() else {
             return;
         };
-        // A bento grid fits one screen: there is nothing to pan.
-        if self.screens[si].strip.bento.is_some() {
+        // A bento grid or zones fit one screen: there is nothing to pan.
+        if self.screens[si].strip.bento.is_some() || self.screens[si].strip.zones.is_some() {
             return;
         }
         let k = self.screens[si].monitor.dpi as i32;
@@ -2253,7 +2421,7 @@ impl Wm {
             let s = &mut self.screens[si];
             // A bento grid is exactly one screen: it never scrolls, whatever
             // the alignment setting (Center would slide the whole grid).
-            s.strip.scroll_x = if s.strip.bento.is_some() {
+            s.strip.scroll_x = if s.strip.bento.is_some() || s.strip.zones.is_some() {
                 0
             } else {
                 scroll_for_focus(&s.strip, &s.cfg, &s.area.work)
@@ -2360,7 +2528,11 @@ impl Wm {
         for si in visible {
             let (plans, mon_rect, can_animate) = {
                 let s = &self.screens[si];
-                let p = plan(&s.strip, &s.cfg, &s.area);
+                let p = if s.strip.zones.is_some() {
+                    zone_plan(&s.strip, &s.cfg, &s.area)
+                } else {
+                    plan(&s.strip, &s.cfg, &s.area)
+                };
                 (
                     p,
                     s.monitor.rect,
@@ -2539,12 +2711,23 @@ impl Wm {
         let targets: Vec<(WinId, (Rect, bool))> =
             self.targets.iter().map(|(k, v)| (*k, *v)).collect();
         for (win, (target, visible)) in targets {
-            if !visible || self.dragging == Some(win) {
+            if !visible || self.dragging == Some(win) || self.fullscreen.contains(&win) {
                 continue;
             }
             let (Some(si), Some(actual)) = (self.screen_of(win), window::frame_bounds(win)) else {
                 continue;
             };
+            // A window that went fullscreen since it was placed: leave it
+            // alone (don't adopt its fullscreen size as its column width).
+            if self.covers_a_monitor(&actual) {
+                self.fullscreen.insert(win);
+                self.log(format!(
+                    "\"{}\" went fullscreen; leaving it alone",
+                    window::title(win)
+                ));
+                self.host.set_timer(FULLSCREEN_TIMER, 700);
+                continue;
+            }
             if close(&actual, &target) {
                 self.pending_width.remove(&win);
                 self.pending_height.remove(&win);
@@ -3006,5 +3189,64 @@ mod grid_tests {
                 weights: None
             }
         );
+    }
+}
+
+/// Friendly name of a zone layout, for notices.
+fn zone_name(t: ZoneTemplate) -> String {
+    match t {
+        ZoneTemplate::Columns(n) => format!("{n} columns"),
+        ZoneTemplate::Rows(n) => format!("{n} rows"),
+        ZoneTemplate::Grid { rows, cols } => format!("{rows} x {cols} grid"),
+        ZoneTemplate::Priority => "priority (wide centre)".into(),
+        ZoneTemplate::MainAndSide => "main + side".into(),
+    }
+}
+
+/// The layout after `t` when cycling with Ctrl+Alt+Shift+Z.
+fn next_zone_template(t: ZoneTemplate) -> ZoneTemplate {
+    const ORDER: [ZoneTemplate; 6] = [
+        ZoneTemplate::Priority,
+        ZoneTemplate::MainAndSide,
+        ZoneTemplate::Columns(3),
+        ZoneTemplate::Columns(2),
+        ZoneTemplate::Grid { rows: 2, cols: 2 },
+        ZoneTemplate::Rows(2),
+    ];
+    let i = ORDER
+        .iter()
+        .position(|o| *o == t)
+        .map_or(0, |i| (i + 1) % ORDER.len());
+    ORDER[i]
+}
+
+#[cfg(test)]
+mod zone_wm_tests {
+    use super::*;
+
+    #[test]
+    fn zone_layouts_cycle_through_every_template_and_back() {
+        let mut t = ZoneTemplate::Priority;
+        let mut seen = vec![t];
+        for _ in 0..5 {
+            t = next_zone_template(t);
+            assert!(!seen.contains(&t));
+            seen.push(t);
+        }
+        assert_eq!(next_zone_template(t), ZoneTemplate::Priority);
+        assert_eq!(
+            next_zone_template(ZoneTemplate::Rows(5)),
+            ZoneTemplate::Priority,
+            "custom counts restart the cycle"
+        );
+    }
+
+    #[test]
+    fn zone_names_read_well() {
+        assert_eq!(
+            zone_name(ZoneTemplate::Grid { rows: 2, cols: 2 }),
+            "2 x 2 grid"
+        );
+        assert_eq!(zone_name(ZoneTemplate::Columns(3)), "3 columns");
     }
 }

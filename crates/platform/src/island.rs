@@ -501,7 +501,13 @@ impl Canvas<'_> {
             let row = (py * self.w) as usize;
             for px in x0..x1 {
                 let dx = ((px as f32 + 0.5 - cx).abs() - hx).max(0.0);
-                let d = (dx * dx + dy * dy).sqrt() - r;
+                // Inside the straight part of the shape: fully covered, no
+                // square root needed (the vast majority of pixels).
+                let d = if dx == 0.0 && dy == 0.0 {
+                    -r
+                } else {
+                    (dx * dx + dy * dy).sqrt() - r
+                };
                 let cov = (0.5 - d).clamp(0.0, 1.0);
                 if cov <= 0.0 {
                     continue;

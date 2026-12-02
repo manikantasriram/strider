@@ -7,7 +7,7 @@ size. You move along the strip with the keyboard, mouse wheel or touchpad
 instead of digging through overlapping windows. It's inspired by PaperWM,
 niri and ChainYourMac, built natively for Windows.
 
-Version **1.0.0** · Built by [Manikanta Sriram](https://manikantasriram.vercel.app/)
+Version **1.2.0** · Built by [Manikanta Sriram](https://manikantasriram.vercel.app/)
 
 ---
 
@@ -36,11 +36,14 @@ Version **1.0.0** · Built by [Manikanta Sriram](https://manikantasriram.vercel.
 | **The strip** | Every normal window joins a horizontal strip. New windows open right of the one you're using, and closing a window closes the gap. Each display and each virtual desktop gets its own strip. |
 | **Widths** | Cycle each window through width presets (25 / 33 / 50 / 66 / 75 % by default, all editable), go full width, or centre it. An app that refuses a size keeps its own width and the rest re-flow around it. |
 | **Stacks and tabs** | Stack windows on top of each other in one column, make one taller or shorter, equalise heights, or turn a stack into **tabs** with a clickable tab bar. |
-| **Bento grid** | One key arranges **every window into a single grid that fits the screen**, with no scrolling. Drag any tile's edge and the neighbouring tile gives up the space **live**, so the grid always fills exactly one screen. **Pop out all** puts every window back side by side at its own width. |
+| **Bento grid** | One key arranges **every window into a single grid that fits the screen**, with no scrolling. Press again to cycle **Grid → Focus (big tile) → Columns**. Windows that open or close re-flow the grid so it always fits one screen. Drag any tile's edge and the neighbouring tile gives up the space **live**, so the grid always fills exactly one screen. **Pop out all** puts every window back side by side at its own width. |
+| **Zones** (FancyZones-style) | Turn a display into fixed zones: Priority (wide centre), Main + side, columns, rows or any grid up to 6 x 6. Every window lives in a zone; windows sharing a zone switch with `Ctrl+Alt+Up/Down`. **Hold Shift while dragging** a window to see the zones and drop it into one. New windows join the emptiest zone. |
 | **Pinning** | Pin a window to the **left or right edge**; it stays put while the rest of the strip scrolls past. |
 | **Dot island** | A small indicator at the bottom of the screen with one dot per window. The focused window's dot stretches into a pill, off-screen dots are dimmer, and hovering a dot shows that window's title. Click a dot to jump to it, or drag one to reorder. It fades in, glides with spring motion and hides itself. Size, spacing, corner radii and colours are all adjustable. |
 | **Focus border and dimming** | An optional coloured ring round the focused window, and an optional dimming of every other window. |
 | **Smooth motion** | Windows glide into place, and a retarget mid-slide carries on at speed. **Ctrl+Alt + mouse wheel** or a two-finger touchpad swipe pans the strip with momentum, then snaps to the nearest window. |
+| **Fullscreen left alone** | Games, videos and browsers in F11 are never moved; Strider re-tiles them when they leave fullscreen. |
+| **Stubborn apps** | An app that refuses to get short enough for a stack turns that stack into tabs, with a short notice explaining why. |
 | **Floating** | Dialogs, tool windows and pop-ups float on top automatically. Any window can be floated out of the strip and back. |
 | **Per-app rules** | Make an app always float, always open at a set width, take a fixed slot, or open pinned left or right. |
 | **Keep original height** | Optionally let windows keep the height they opened with instead of filling the screen top to bottom. |
@@ -87,7 +90,9 @@ All shortcuts can be changed in **Settings → Hotkeys**. If Windows or another 
 | `Ctrl+Alt+=` / `-` | Taller / shorter in the stack |
 | `Ctrl+Alt+0` | Equalise heights in the stack |
 | `Ctrl+Alt+Shift+T` | Tabs on/off for this stack |
-| `Ctrl+Alt+B` | **Bento**: every window in one screen-filling grid |
+| `Ctrl+Alt+B` | **Bento**: every window in one screen-filling grid (again: Focus, then Columns) |
+| `Ctrl+Alt+Z` | **Zones** on/off for this display |
+| `Ctrl+Alt+Shift+Z` | Next zone layout |
 | `Ctrl+Alt+Shift+B` | **Pop out all**: every window side by side again |
 | `Ctrl+Alt+P` / `Shift+P` | Pin to the left / right edge (again to unpin) |
 | `Ctrl+Alt+T` | Float / unfloat the window |
@@ -105,6 +110,7 @@ With the mouse, you can:
 | Page | What's there |
 |---|---|
 | **General** | Start with Windows, pause, restore layout, gaps, alignment (nearest edge or centre), keep original height, wheel panning, width presets, animation speed |
+| **Zones** | Pick the zone layout (with live previews) or a custom grid, and whether Shift is needed to pick a zone while dragging |
 | **Look** | Focus border (colour, thickness), dim inactive (amount), dot island on/off and its full style: dot size, focused-dot width, spacing, corner radii, colours |
 | **Hotkeys** | Every action and its shortcut, with conflict detection |
 | **Rules** | Per-app rules (float, width, slot, pin left/right) and the list of windows that float automatically |
@@ -242,7 +248,7 @@ cd app; npm run dev
   - display-change and resume recovery, frozen apps, stubborn apps, drag resize and move, crash rescue;
   - every settings page, per-app rules, automation, single instance and WebView2 clean-up.
 
-  All 57 pass for version 1.0.0.
+  Version 1.2.0 adds bento layouts, reflow, fullscreen, stubborn-stack and tab tear-off checks, plus 9 zone checks (zones on/off, Priority sizes, focus/move between zones, shared zones, new windows, layout cycling, Shift+drag snapping, drag without Shift, bento from zones): 73 end-to-end checks in all.
 
 ## Known limits and roadmap
 
