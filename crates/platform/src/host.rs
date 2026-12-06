@@ -52,6 +52,8 @@ pub enum HostMsg {
     Gesture(strider_layout::gesture::Gesture),
     /// CapsLock + this virtual key (the two-key Strider layer).
     Layer(u32),
+    /// This window flashed for attention (its taskbar button lit up).
+    Attention(crate::WinId),
     QuitRequested,
     /// The user clicked or dragged on one of our overlays.
     Overlay(crate::overlay::OverlayEvent),
@@ -75,6 +77,9 @@ pub enum SystemChange {
 }
 
 static TASKBAR_CREATED: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+/// The "SHELLHOOK" message: Windows tells us when a window flashes for
+/// attention (HSHELL_FLASH), as it tells the taskbar.
+static SHELLHOOK: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
 
 /// Map system broadcasts to [`SystemChange`] (DESIGN.md 8.8). Numbers are
 /// the documented values from winuser.h / pbt.h / wtsapi32.h.
@@ -144,6 +149,13 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) 
         WM_APP_SCROLL => Some(HostMsg::Scroll(wp.0 as isize as i32)),
         WM_APP_MODS => Some(HostMsg::Mods(wp.0 != 0)),
         WM_APP_LAYER => Some(HostMsg::Layer(wp.0 as u32)),
+        // HSHELL_FLASH (HSHELL_REDRAW | HSHELL_HIGHBIT): lParam is the window.
+        m if m != 0
+            && m == SHELLHOOK.load(std::sync::atomic::Ordering::Relaxed)
+            && wp.0 == 0x8006 =>
+        {
+            Some(HostMsg::Attention(crate::WinId(lp.0)))
+        }
         _ => None,
     };
     let m = m.or_else(|| system_change(msg, wp));
@@ -227,6 +239,11 @@ impl Host {
                 None,
             )?;
             // Explorer broadcasts this when the taskbar is (re)created.
+            // Attention flashes, like the taskbar gets them.
+            if windows::Win32::UI::WindowsAndMessaging::RegisterShellHookWindow(hwnd).as_bool() {
+                let sh = RegisterWindowMessageW(w!("SHELLHOOK"));
+                SHELLHOOK.store(sh, std::sync::atomic::Ordering::Relaxed);
+            }
             let msg = RegisterWindowMessageW(w!("TaskbarCreated"));
             TASKBAR_CREATED.store(msg, std::sync::atomic::Ordering::Relaxed);
             // Lock/unlock notifications (WM_WTSSESSION_CHANGE).

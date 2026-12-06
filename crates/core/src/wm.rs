@@ -238,6 +238,8 @@ pub struct WinView {
     pub exe: String,
     /// The visible tab / focused tile of its column.
     pub active: bool,
+    /// It flashed for attention and hasn't been looked at yet.
+    pub attention: bool,
 }
 
 /// One column of a strip.
@@ -323,6 +325,8 @@ pub enum Action {
     PopOutLeft,
     /// Undo the last layout change.
     Undo,
+    /// Go to the window asking for attention (it flashed its taskbar button).
+    FocusAttention,
 }
 
 const JUMP_IDS: [&str; 9] = [
@@ -537,11 +541,18 @@ pub const BINDINGS: &[(Action, Mods, u32, &str, &str)] = &[
         "U",
         "undo the last layout change",
     ),
+    (
+        Action::FocusAttention,
+        CA,
+        b'G' as u32,
+        "G",
+        "go to the window asking for attention",
+    ),
 ];
 
 impl Action {
     /// Every action, in the order the settings app lists them.
-    pub const ALL: [Action; 45] = [
+    pub const ALL: [Action; 46] = [
         Action::FocusFirst,
         Action::FocusLast,
         Action::Jump(1),
@@ -560,6 +571,7 @@ impl Action {
         Action::Overview,
         Action::JumpSearch,
         Action::Undo,
+        Action::FocusAttention,
         Action::PopOutLeft,
         Action::FocusLeft,
         Action::FocusRight,
@@ -636,6 +648,7 @@ impl Action {
             Action::JumpSearch => "jump-search",
             Action::PopOutLeft => "pop-out-left",
             Action::Undo => "undo",
+            Action::FocusAttention => "focus-attention",
         }
     }
 
@@ -760,6 +773,8 @@ pub struct Wm {
     cheatsheet: CheatSheet,
     /// Windows in the order they were last focused (most recent first).
     recent: Vec<WinId>,
+    /// Windows that flashed for attention, newest last (cleared on focus).
+    attention: Vec<WinId>,
     /// When each window joined a strip (to tell a user's maximize from an
     /// app that opens maximized).
     managed_since: HashMap<WinId, Instant>,
@@ -856,6 +871,7 @@ impl Wm {
             search: Search::default(),
             cheatsheet: CheatSheet::default(),
             recent: Vec::new(),
+            attention: Vec::new(),
             managed_since: HashMap::new(),
             undo: Vec::new(),
             gesture: None,
@@ -1531,6 +1547,7 @@ impl Wm {
             Input::Host(HostMsg::Scroll(u)) => self.on_scroll(u),
             Input::Host(HostMsg::Gesture(g)) => self.on_gesture(g),
             Input::Host(HostMsg::Layer(vk)) => self.on_layer(vk),
+            Input::Host(HostMsg::Attention(w)) => self.on_attention(w),
             Input::Host(HostMsg::System(c)) => self.on_system(c),
             Input::Host(HostMsg::QuitRequested) => self.shutdown(),
         }
@@ -1542,6 +1559,10 @@ impl Wm {
         match ev.kind {
             Show | Uncloaked | MinimizeEnd | Foreground => {
                 if ev.kind == Foreground {
+                    // Looking at it answers the attention request.
+                    if self.attention.contains(&ev.win) {
+                        self.attention.retain(|w| *w != ev.win);
+                    }
                     self.fg_managed = managed.is_some();
                     if let Some(si) = managed {
                         let d = self.screens[si].desktop;
@@ -1585,6 +1606,7 @@ impl Wm {
                     self.last_virtual.remove(&ev.win);
                     self.meta.remove(&ev.win);
                     self.managed_since.remove(&ev.win);
+                    self.attention.retain(|w| *w != ev.win);
                 }
                 // A window cloaked because the user switched virtual desktops
                 // keeps its place in that desktop's strip.
@@ -2325,6 +2347,10 @@ impl Wm {
             self.undo();
             return;
         }
+        if action == Action::FocusAttention {
+            self.focus_attention();
+            return;
+        }
         let Some(si) = self.active_screen() else {
             return;
         };
@@ -2494,7 +2520,8 @@ impl Wm {
                 | Action::NextZoneLayout
                 | Action::Overview
                 | Action::JumpSearch
-                | Action::Undo => false,
+                | Action::Undo
+                | Action::FocusAttention => false,
             }
         };
         if changed
@@ -2612,6 +2639,53 @@ impl Wm {
         self.apply();
         self.show_indicator(si);
         self.host.set_timer(PAN_TIMER, 160);
+    }
+
+    /// A window flashed its taskbar button: mark its dot, show the island and
+    /// say who it is. Ignored for the window you're already looking at.
+    fn on_attention(&mut self, win: WinId) {
+        let Some(si) = self.screen_of(win) else {
+            return;
+        };
+        if window::foreground() == Some(win) || self.attention.contains(&win) {
+            return;
+        }
+        self.attention.push(win);
+        let app = self
+            .meta
+            .get(&win)
+            .map(|m| m.0.trim_end_matches(".exe").to_string())
+            .unwrap_or_else(|| window::title(win));
+        self.log(format!("attention: \"{}\" flashed", window::title(win)));
+        let key = if self.opts.caps_layer {
+            "CapsLock+G"
+        } else {
+            "Ctrl+Alt+G"
+        };
+        self.notify(format!("{app} wants your attention · {key} to go there"));
+        self.show_indicator(si);
+    }
+
+    /// Go to the window that asked for attention most recently.
+    fn focus_attention(&mut self) {
+        while let Some(win) = self.attention.pop() {
+            let Some(si) = self.screen_of(win) else {
+                continue; // closed or no longer tiled
+            };
+            let strip = &mut self.screens[si].strip;
+            if let Some(z) = strip.zones.as_mut() {
+                z.raise(win);
+            }
+            strip.focus_win(win);
+            self.cur = Some(si);
+            if !position::is_hung(win) {
+                let _ = position::focus(win);
+            }
+            self.log(format!("attention: went to \"{}\"", window::title(win)));
+            self.scroll_and_apply(si);
+            return;
+        }
+        self.notify("No window is asking for attention".to_string());
     }
 
     /// CapsLock + a key (the two-key layer). B toggles bento / pop out all.
@@ -3123,6 +3197,7 @@ impl Wm {
                                     .map(|m| m.0.clone())
                                     .unwrap_or_default(),
                                 active: i == c.active,
+                                attention: self.attention.contains(&t.win),
                             })
                             .collect(),
                     })
@@ -3939,6 +4014,9 @@ impl Wm {
                 focused: Some(i) == focused,
                 on_screen: on_screen.contains(&i),
                 title: window::title(s.strip.columns[i].win()),
+                attention: s.strip.columns[i]
+                    .wins()
+                    .any(|w| self.attention.contains(&w)),
             })
             .collect();
         let model = IslandModel {
@@ -4306,6 +4384,7 @@ pub const CAPS_LAYER: &[(u32, &str, Action)] = &[
     (0x4F, "O", Action::Overview),
     (0x20, "Space", Action::JumpSearch),
     (0x55, "U", Action::Undo),
+    (0x47, "G", Action::FocusAttention),
     (0x0D, "Enter", Action::ToggleFloat),
     (0xBB, "=", Action::Taller),
     (0xBD, "-", Action::Shorter),

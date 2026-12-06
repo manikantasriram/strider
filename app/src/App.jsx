@@ -403,6 +403,7 @@ function Windows({ paused, settings, update, setStatus }) {
                           whileTap={{ scale: 0.97 }}
                         >
                           <AppIcon exe={w.exe} src={iconOf(w.exe)} />
+                          {w.attention && <span className="attn-badge" title="Wants your attention" aria-label="Wants your attention" />}
                           <span className="tile-title">{w.title || '(untitled)'}</span>
                           <span className="tile-exe">{w.exe}</span>
                         </motion.button>

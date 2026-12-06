@@ -58,7 +58,13 @@ pub struct IslandDot {
     pub on_screen: bool,
     /// Shown above the island while the dot is hovered.
     pub title: String,
+    /// The window flashed for attention (a message, a finished download):
+    /// drawn in the attention colour with a halo.
+    pub attention: bool,
 }
+
+/// The colour of a dot asking for attention (macOS system red).
+const ATTENTION: u32 = 0xFF453A;
 
 /// What to draw. Sizes are physical pixels (the caller applies DPI).
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -692,11 +698,25 @@ fn render(h: HWND) {
     let shift = bx + (body_w - m.body_w() as f32) / 2.0;
     let dim = mix(m.dot_color, m.bg_color, 0.55);
     let dy = by + m.pad_y as f32;
-    for a in &dots {
+    for (i, a) in dots.iter().enumerate() {
         let base = mix(dim, m.dot_color, a.seen.x);
-        let col = mix(base, m.accent, a.focus.x);
+        let mut col = mix(base, m.accent, a.focus.x);
         let dw = a.w.x.max(0.0);
         let r = (m.dot_radius as f32).min(m.dot_h as f32 / 2.0);
+        if m.dots.get(i).is_some_and(|d| d.attention) {
+            // A soft halo round it, then the dot itself in the attention colour.
+            let halo = (m.dot_h as f32 * 0.45).max(2.0);
+            c.rrect(
+                shift + a.x.x - halo,
+                dy - halo,
+                dw + 2.0 * halo,
+                m.dot_h as f32 + 2.0 * halo,
+                r + halo,
+                ATTENTION,
+                0.32,
+            );
+            col = ATTENTION;
+        }
         c.rrect(shift + a.x.x, dy, dw, m.dot_h as f32, r, col, 1.0);
     }
     // Hover label: the window title in a small pill above the island.
@@ -946,6 +966,7 @@ mod tests {
                     focused: i == focused,
                     on_screen: true,
                     title: format!("w{i}"),
+                    attention: false,
                 })
                 .collect(),
             dot_w: 8,

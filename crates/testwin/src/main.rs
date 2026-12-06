@@ -41,6 +41,7 @@ use windows::core::{HSTRING, PCWSTR};
 
 static OPEN: AtomicUsize = AtomicUsize::new(0);
 const HANG_TIMER: usize = 7;
+const FLASH_TIMER: usize = 8;
 /// The window with a minimum width (0 = none) and that width in pixels.
 static MIN_HWND: AtomicIsize = AtomicIsize::new(0);
 static MIN_WIDTH: AtomicI32 = AtomicI32::new(0);
@@ -56,6 +57,21 @@ const COLOURS: [u32; 6] = [
 ];
 
 unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
+    if msg == WM_TIMER && wp.0 == FLASH_TIMER {
+        // `--flash-after`: flash the taskbar button, like an app with news.
+        let _ =
+            unsafe { windows::Win32::UI::WindowsAndMessaging::KillTimer(Some(hwnd), FLASH_TIMER) };
+        let info = windows::Win32::UI::WindowsAndMessaging::FLASHWINFO {
+            cbSize: std::mem::size_of::<windows::Win32::UI::WindowsAndMessaging::FLASHWINFO>()
+                as u32,
+            hwnd,
+            dwFlags: windows::Win32::UI::WindowsAndMessaging::FLASHW_TRAY,
+            uCount: 3,
+            dwTimeout: 0,
+        };
+        let _ = unsafe { windows::Win32::UI::WindowsAndMessaging::FlashWindowEx(&info) };
+        return LRESULT(0);
+    }
     if msg == WM_TIMER && wp.0 == HANG_TIMER {
         // `--hang-after`: stop answering messages forever, like a frozen app.
         loop {
@@ -158,6 +174,12 @@ fn main() -> windows::core::Result<()> {
     let min_height = arg("--min-height");
     let fullscreen_after = arg("--fullscreen-after");
     FULLSCREEN_FOR_S.store(arg("--fullscreen-for"), Ordering::SeqCst);
+    let flash_after_s: u32 = args
+        .iter()
+        .position(|a| a == "--flash-after")
+        .and_then(|i| args.get(i + 1))
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(0);
     let hang_after_s: u32 = args
         .iter()
         .position(|a| a == "--hang-after")
@@ -226,6 +248,9 @@ fn main() -> windows::core::Result<()> {
                     fullscreen_after as u32 * 1000,
                     None,
                 );
+            }
+            if flash_after_s > 0 && i == 0 {
+                SetTimer(Some(hwnd), FLASH_TIMER, flash_after_s * 1000, None);
             }
             if hang_after_s > 0 && i == 0 {
                 // All windows share one thread, so the whole process freezes.
