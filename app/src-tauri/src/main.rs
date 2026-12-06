@@ -469,6 +469,23 @@ fn page_from_args(args: &[String]) -> Option<String> {
 
 /// A second launch: run its actions, or else open settings.
 fn second_launch(app: &AppHandle, argv: Vec<String>) {
+    // `--layout <name>` / `--layout-save <name>`: saved layouts from a
+    // script, a launcher or a shortcut.
+    let value = |flag: &str| argv.windows(2).find(|w| w[0] == flag).map(|w| w[1].clone());
+    if let Some(name) = value("--layout-save") {
+        let core = app.state::<StriderApp>().core.clone();
+        std::thread::spawn(move || {
+            core.ask(move |tx| Command::SaveLayout(name, tx));
+        });
+        return;
+    }
+    if let Some(name) = value("--layout") {
+        let core = app.state::<StriderApp>().core.clone();
+        std::thread::spawn(move || {
+            core.ask(move |tx| Command::ApplyLayout(name, tx));
+        });
+        return;
+    }
     let actions = actions_from_args(&argv);
     if actions.is_empty() {
         open_settings_at(app, page_from_args(&argv).as_deref());
@@ -478,6 +495,32 @@ fn second_launch(app: &AppHandle, argv: Vec<String>) {
     for a in actions {
         state.core.send(Command::Run(a));
     }
+}
+
+#[tauri::command]
+fn layouts_list() -> Vec<strider_core::layouts::LayoutInfo> {
+    strider_core::layouts::list()
+}
+
+#[tauri::command]
+fn layout_save(state: State<StriderApp>, name: String) -> Result<usize, String> {
+    state
+        .core
+        .ask(move |tx| Command::SaveLayout(name, tx))
+        .ok_or_else(no_answer)?
+}
+
+#[tauri::command]
+fn layout_apply(state: State<StriderApp>, name: String) -> Result<usize, String> {
+    state
+        .core
+        .ask(move |tx| Command::ApplyLayout(name, tx))
+        .ok_or_else(no_answer)?
+}
+
+#[tauri::command]
+fn layout_delete(name: String) -> Result<(), String> {
+    strider_core::layouts::delete(&name)
 }
 
 #[tauri::command]
@@ -622,6 +665,10 @@ fn main() {
             set_autostart,
             list_windows,
             get_strips,
+            layouts_list,
+            layout_save,
+            layout_apply,
+            layout_delete,
             get_icons,
             touchpad_status,
             open_touchpad_settings,

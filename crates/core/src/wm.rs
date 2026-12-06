@@ -161,6 +161,12 @@ pub enum Command {
     /// Do something to one window from settings: focus it, then run an
     /// action on it or set its width. Replies false if it isn't tiled.
     WindowOp(isize, WinOp, Sender<bool>),
+    /// Save the windows on screen now as a named layout; replies with how
+    /// many windows it holds.
+    SaveLayout(String, Sender<Result<usize, String>>),
+    /// Arrange the open windows like a saved layout; replies with how many
+    /// windows were placed.
+    ApplyLayout(String, Sender<Result<usize, String>>),
     /// Icons for these windows' apps (one per app), for settings.
     Icons(Vec<isize>, Sender<Vec<AppIcon>>),
     /// Put windows back and stop the core thread.
@@ -1303,11 +1309,21 @@ impl Wm {
         if !self.opts.restore_session {
             return;
         }
+        if let Err(e) = self.session_snapshot(false).save() {
+            self.log(format!("couldn't save session: {e}"));
+        }
+    }
+
+    /// The arrangement now, in the session format. `visible_only`: just the
+    /// screens on the desktop being looked at (for saved layouts).
+    fn session_snapshot(&self, visible_only: bool) -> Session {
+        let visible = self.visible_screens();
         let screens = self
             .screens
             .iter()
-            .filter(|s| !s.strip.is_empty())
-            .map(|s| SavedScreen {
+            .enumerate()
+            .filter(|(i, s)| !s.strip.is_empty() && (!visible_only || visible.contains(i)))
+            .map(|(_, s)| SavedScreen {
                 monitor: s.monitor.name.clone(),
                 desktop: format!("{:x}", s.desktop),
                 focused: s.strip.focused,
@@ -1348,9 +1364,7 @@ impl Wm {
                     .collect(),
             })
             .collect();
-        if let Err(e) = (Session { screens }).save() {
-            self.log(format!("couldn't save session: {e}"));
-        }
+        Session { screens }
     }
 
     /// Add a window to the strip of the display it's on.
@@ -3005,6 +3019,31 @@ impl Wm {
                         .collect();
                     let _ = reply.send(list);
                 }
+                Command::SaveLayout(name, reply) => {
+                    let session = self.session_snapshot(true);
+                    let n: usize = session
+                        .screens
+                        .iter()
+                        .map(|s| s.columns.iter().map(|c| c.tiles.len()).sum::<usize>())
+                        .sum();
+                    let result = if n == 0 {
+                        Err("There are no windows on screen to save.".to_string())
+                    } else {
+                        crate::layouts::save(&name, &session).map(|_| n)
+                    };
+                    if result.is_ok() {
+                        self.log(format!("saved layout \"{}\" ({n} windows)", name.trim()));
+                    }
+                    let _ = reply.send(result);
+                }
+                Command::ApplyLayout(name, reply) => {
+                    let result = match crate::layouts::load(&name) {
+                        Some(l) if !self.paused => Ok(self.apply_layout(&l.session, &l.name)),
+                        Some(_) => Err("Tiling is paused. Resume it first.".to_string()),
+                        None => Err("That layout doesn't exist any more.".to_string()),
+                    };
+                    let _ = reply.send(result);
+                }
                 Command::Icons(ids, reply) => {
                     let _ = reply.send(self.app_icons(&ids));
                 }
@@ -3103,6 +3142,101 @@ impl Wm {
                 }
             })
             .collect()
+    }
+
+    /// Arrange the open windows like `session` (a saved layout): windows are
+    /// matched like a restart (same app + class + title, then app + class),
+    /// moved to the display they were saved on if it's here, and put back in
+    /// their columns, widths, stacks, tabs and pins. Windows the layout
+    /// doesn't know keep their own columns after the rest. Undo reverses it.
+    fn apply_layout(&mut self, session: &Session, name: &str) -> usize {
+        let visible = self.visible_screens();
+        let mut used: Vec<WinId> = Vec::new();
+        let mut placed = 0;
+        for ss in &session.screens {
+            let Some(si) = visible
+                .iter()
+                .copied()
+                .find(|i| self.screens[*i].monitor.name == ss.monitor)
+            else {
+                continue;
+            };
+            let pool: Vec<(usize, WinId)> = visible
+                .iter()
+                .flat_map(|i| {
+                    self.screens[*i]
+                        .strip
+                        .all_wins()
+                        .into_iter()
+                        .map(|w| (*i, w))
+                        .collect::<Vec<_>>()
+                })
+                .filter(|(_, w)| !used.contains(w))
+                .collect();
+            let lives: Vec<LiveWin> = pool
+                .iter()
+                .map(|(_, w)| {
+                    let (exe, class) = self.meta.get(w).cloned().unwrap_or_default();
+                    LiveWin {
+                        hwnd: w.0,
+                        exe,
+                        class,
+                        title: window::title(*w),
+                    }
+                })
+                .collect();
+            let all: Vec<SavedTile> = ss.columns.iter().flat_map(|c| c.tiles.clone()).collect();
+            let matched = match_windows(&all, &lives);
+            let mut k = 0;
+            let mut columns = Vec::new();
+            for sc in &ss.columns {
+                let mut tiles = Vec::new();
+                for st in &sc.tiles {
+                    if let Some(j) = matched[k] {
+                        tiles.push(Tile {
+                            win: pool[j].1,
+                            weight: st.weight.clamp(MIN_WEIGHT, MAX_WEIGHT),
+                        });
+                    }
+                    k += 1;
+                }
+                if let Some(col) = column_from_saved(sc, tiles) {
+                    columns.push(col);
+                }
+            }
+            if columns.is_empty() {
+                continue;
+            }
+            let wins: Vec<WinId> = columns.iter().flat_map(|c| c.wins()).collect();
+            // Windows saved on this display but open on another come over.
+            for (i, w) in &pool {
+                if *i != si && wins.contains(w) {
+                    self.screens[*i].strip.remove(*w);
+                    self.screens[si].strip.push(*w, WidthSpec::Fraction(0.5));
+                }
+            }
+            let before = self.screens[si].strip.clone();
+            let target = Strip {
+                columns,
+                focused: ss.focused,
+                ..Strip::default()
+            };
+            self.screens[si].strip = restore_like(&self.screens[si].strip, &target);
+            self.push_undo(si, before, "apply layout");
+            placed += wins.len();
+            used.extend(wins);
+        }
+        if placed > 0 {
+            self.log(format!(
+                "applied layout \"{name}\": {placed} window(s) arranged"
+            ));
+            self.notify(format!("Layout \"{name}\": {placed} window(s) arranged"));
+            self.scroll_and_apply_all();
+            self.save_session();
+        } else {
+            self.notify(format!("None of the windows in \"{name}\" are open"));
+        }
+        placed
     }
 
     /// Remember `before` as the layout to go back to on undo.
@@ -4236,4 +4370,31 @@ mod caps_layer_tests {
             );
         }
     }
+}
+
+/// A column from a saved layout, with the windows that matched (`None` if
+/// none did).
+fn column_from_saved(sc: &SavedColumn, tiles: Vec<Tile>) -> Option<Column> {
+    if tiles.is_empty() {
+        return None;
+    }
+    let width = if sc.width > 0.0 {
+        WidthSpec::Fraction(sc.width)
+    } else {
+        WidthSpec::Pixels(-sc.width as i32)
+    };
+    let mut col = Column::new(tiles[0].win, width);
+    col.active = sc.active.min(tiles.len() - 1);
+    col.tiles = tiles;
+    col.mode = if sc.tabbed {
+        ColumnMode::Tabbed
+    } else {
+        ColumnMode::Stacked
+    };
+    col.pinned = match sc.pinned.as_deref() {
+        Some("left") => Some(PinSide::Left),
+        Some("right") => Some(PinSide::Right),
+        _ => None,
+    };
+    Some(col)
 }

@@ -407,3 +407,8 @@ button { transition: background-color 140ms var(--ease), color 140ms var(--ease)
 .caps-what { color: var(--sub); font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .caps-what::first-letter { text-transform: uppercase; }
 .sub-head { font-size: 13px; font-weight: 600; margin: 4px 0 7px 4px; }
+/* ---- saved layouts ---- */
+.layout-form { gap: 10px; justify-content: flex-start; }
+.layout-name { flex: 1; max-width: 360px; border: .5px solid var(--chip-line); background: var(--chip); border-radius: 7px; padding: 6px 10px; outline: none; }
+.layout-name:focus { box-shadow: 0 0 0 3px var(--accent-soft), 0 0 0 1px var(--accent); }
+.form-error-row { color: var(--bad); min-height: 0; }

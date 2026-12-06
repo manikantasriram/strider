@@ -6,6 +6,7 @@
 //!   by the settings app (T1).
 
 mod anim;
+pub mod layouts;
 mod license;
 mod rescue;
 mod session;

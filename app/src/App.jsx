@@ -467,7 +467,60 @@ function Windows({ paused, settings, update, setStatus }) {
         )}
       </AnimatePresence>
       {!picked && !paused && all.length > 0 && <p className="hint"><RefreshCw size={12} aria-hidden /> Updates live. Pick a window above to see its controls.</p>}
+      <SavedLayouts paused={paused} setStatus={setStatus} onApplied={() => setTimeout(refresh, 400)} />
     </>
+  )
+}
+
+/** Save the arrangement on screen under a name, and bring it back later. */
+function SavedLayouts({ paused, setStatus, onApplied }) {
+  const [list, setList] = useState([])
+  const [name, setName] = useState('')
+  const [err, setErr] = useState('')
+  const [busy, setBusy] = useState('')
+  const load = () => api.layoutsList().then(setList).catch(() => setList([]))
+  useEffect(() => { load() }, [])
+
+  async function save(e) {
+    e.preventDefault()
+    setErr('')
+    try {
+      const n = await api.layoutSave(name)
+      setStatus(`Saved "${name.trim()}" (${n} window${n === 1 ? '' : 's'})`)
+      setName('')
+      load()
+    } catch (x) { setErr(String(x)) }
+  }
+  async function apply(l) {
+    setBusy(l.name); setErr('')
+    try {
+      const n = await api.layoutApply(l.name)
+      setStatus(n ? `"${l.name}": ${n} window${n === 1 ? '' : 's'} arranged (Ctrl+Alt+U undoes it)` : `None of the windows in "${l.name}" are open`)
+      onApplied()
+    } catch (x) { setErr(String(x)) } finally { setBusy('') }
+  }
+  async function remove(l) {
+    try { await api.layoutDelete(l.name); load() } catch (x) { setErr(String(x)) }
+  }
+  const when = (t) => new Date(t * 1000).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
+
+  return (
+    <Section title="Saved layouts" hint="Save how your windows are arranged now (order, widths, stacks, tabs, pins) and bring it back in one click. Windows are matched by app and title, like after a restart.">
+      <form className="row layout-form" onSubmit={save}>
+        <input className="layout-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="Name, e.g. Coding" aria-label="Layout name" maxLength={40} />
+        <button className="btn primary" type="submit" disabled={!name.trim() || paused}>Save current layout</button>
+      </form>
+      {err && <div className="row form-error-row" role="alert">{err}</div>}
+      {list.length === 0 && <div className="row empty">No saved layouts yet.</div>}
+      {list.map((l) => (
+        <Row key={l.name} label={l.name} sub={`${l.windows} window${l.windows === 1 ? '' : 's'}${l.displays > 1 ? ` on ${l.displays} displays` : ''} · ${l.apps || 'no apps'} · saved ${when(l.savedAt)}`}>
+          <div className="btn-row">
+            <button className="btn primary" disabled={paused || busy !== ''} onClick={() => apply(l)}>{busy === l.name ? 'Arranging…' : 'Apply'}</button>
+            <button className="btn" onClick={() => remove(l)}>Delete</button>
+          </div>
+        </Row>
+      ))}
+    </Section>
   )
 }
 

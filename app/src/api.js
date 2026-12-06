@@ -17,6 +17,10 @@ const real = {
   setAutostart: (enabled) => invoke('set_autostart', { enabled }),
   listWindows: () => invoke('list_windows'),
   getStrips: () => invoke('get_strips'),
+  layoutsList: () => invoke('layouts_list'),
+  layoutSave: (name) => invoke('layout_save', { name }),
+  layoutApply: (name) => invoke('layout_apply', { name }),
+  layoutDelete: (name) => invoke('layout_delete', { name }),
   getIcons: (ids) => invoke('get_icons', { ids }),
   touchpadStatus: () => invoke('touchpad_status'),
   openTouchpadSettings: () => invoke('open_touchpad_settings'),
@@ -139,6 +143,14 @@ const mock = {
   ]),
   onPausedChanged: () => () => {},
   getStrips: () => delay(mockStrips),
+  layoutsList: () => delay([...mockLayouts]),
+  layoutSave: (name) => {
+    if (!name.trim()) return Promise.reject('Give the layout a name.')
+    mockLayouts = [{ name: name.trim(), savedAt: Date.now() / 1000, windows: 6, displays: 1, apps: 'Code, chrome, olk, Spotify' }, ...mockLayouts.filter((l) => l.name !== name.trim())]
+    return delay(6)
+  },
+  layoutApply: () => delay(6),
+  layoutDelete: (name) => { mockLayouts = mockLayouts.filter((l) => l.name !== name); return delay(null) },
   // The browser preview has no real icons: the letter tiles show instead.
   getIcons: () => delay([]),
   touchpadStatus: () => delay({ present: true }),
@@ -172,6 +184,7 @@ const mock = {
   onOpenPage: () => () => {},
 }
 
+let mockLayouts = [{ name: 'Coding', savedAt: 1796500000, windows: 4, displays: 1, apps: 'Code, chrome, WindowsTerminal' }]
 let mockStrips = [{
   display: '\\\\.\\DISPLAY1', primary: true, mode: 'strip', focused: 1,
   columns: [
