@@ -16,11 +16,20 @@ const real = {
   rescue: () => invoke('rescue'),
   setAutostart: (enabled) => invoke('set_autostart', { enabled }),
   listWindows: () => invoke('list_windows'),
-  openAuthorSite: () => invoke('open_author_site'),
-  onPausedChanged: (cb) => {
-    const unlisten = listen('paused-changed', (e) => cb(e.payload))
-    return () => { unlisten.then((f) => f()) }
-  },
+  licenseStatus: () => invoke('license_status'),
+  licenseActivate: (key) => invoke('license_activate', { key }),
+  licenseRefresh: () => invoke('license_refresh'),
+  licenseDeactivate: () => invoke('license_deactivate'),
+  openCheckout: () => invoke('open_checkout'),
+  openSupport: (topic) => invoke('open_support', { topic }),
+  onPausedChanged: (cb) => on('paused-changed', cb),
+  onLicenseChanged: (cb) => on('license-changed', cb),
+  onOpenPage: (cb) => on('open-page', cb),
+}
+
+function on(event, cb) {
+  const unlisten = listen(event, (e) => cb(e.payload))
+  return () => { unlisten.then((f) => f()) }
 }
 
 // ---- mock (browser only) ---------------------------------------------
@@ -117,13 +126,34 @@ const mock = {
   setPaused: (p) => { mockPaused = p; return delay(p) },
   rescue: () => delay(0),
   setAutostart: (on) => { mockAutostart = on; return delay(on) },
-  openAuthorSite: () => { window.open('https://manikantasriram.vercel.app/', '_blank', 'noopener'); return delay(null) },
   listWindows: () => delay([
     { exe: 'Code.exe', title: 'strider — Visual Studio Code', tiled: true },
     { exe: 'chrome.exe', title: 'New Tab - Google Chrome', tiled: true },
     { exe: 'Spotify.exe', title: 'Spotify', tiled: true },
   ]),
   onPausedChanged: () => () => {},
+  // Licence preview: keys starting STRIDER-TEST-VALID work, like the app's mock store.
+  licenseStatus: () => delay(mockLicense()),
+  licenseActivate: (key) => {
+    if (!key.toUpperCase().startsWith('STRIDER-TEST-VALID')) return Promise.reject("That licence key wasn't recognised. Check it and try again.")
+    mockLic = { state: 'licensed', keyHint: `•••• ${key.slice(-4)}`, offlineDaysLeft: 14 }
+    return delay(mockLicense())
+  },
+  licenseRefresh: () => delay(mockLicense()),
+  licenseDeactivate: () => { mockLic = { state: 'trial', daysLeft: 9 }; return delay(mockLicense()) },
+  openCheckout: () => delay(null),
+  openSupport: () => { window.location.href = 'mailto:strider.support@gmail.com'; return delay(null) },
+  onLicenseChanged: () => () => {},
+  onOpenPage: () => () => {},
+}
+
+let mockLic = { state: 'trial', daysLeft: 9 }
+function mockLicense() {
+  return {
+    status: mockLic, allowed: mockLic.state === 'trial' || mockLic.state === 'licensed',
+    price: '$19', launchPrice: '$12', launchNote: 'Launch price for the first 500 buyers or two weeks',
+    checkoutUrl: 'https://strider.app/buy', supportEmail: 'strider.support@gmail.com', trialDays: 14, provider: 'mock',
+  }
 }
 
 export const api = isTauri ? real : mock

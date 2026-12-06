@@ -91,6 +91,8 @@ pub struct Options {
     pub zone_template: ZoneTemplate,
     /// Shift+drag shows the zone picker (otherwise every drag does).
     pub zone_snap_shift: bool,
+    /// Start paused: touch no windows until resumed (the trial has ended).
+    pub start_paused: bool,
 }
 
 impl Default for Options {
@@ -120,6 +122,7 @@ impl Default for Options {
             scroll_pan: true,
             zone_template: ZoneTemplate::Priority,
             zone_snap_shift: true,
+            start_paused: false,
         };
         Settings::default().apply_to(&mut o);
         o.hotkeys = None;
@@ -1020,6 +1023,16 @@ impl Wm {
 
     /// Adopt the windows already open: restore the saved session if there is
     /// one, then add the rest left to right.
+    /// The first start: tile now, or wait paused if asked to.
+    pub fn begin(&mut self) {
+        if self.opts.start_paused {
+            self.paused = true;
+            self.log("started paused");
+        } else {
+            self.start();
+        }
+    }
+
     pub fn start(&mut self) {
         for m in &self.monitors {
             self.log(format!(

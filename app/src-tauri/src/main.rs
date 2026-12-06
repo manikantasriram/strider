@@ -15,7 +15,10 @@ use std::collections::BTreeMap;
 use std::sync::Mutex;
 
 use serde::Serialize;
-use strider_core::{Action, Command, CoreHandle, Options, Report, Settings, key_names};
+use strider_core::{
+    Action, Command, CoreHandle, License, LicenseState, Options, Report, SUPPORT_EMAIL, Settings,
+    TRIAL_DAYS, key_names,
+};
 use tauri::menu::{MenuBuilder, MenuItem, MenuItemBuilder};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{AppHandle, Emitter, Manager, RunEvent, State, WebviewUrl, WebviewWindowBuilder, Wry};
@@ -26,6 +29,205 @@ struct StriderApp {
     settings: Mutex<Settings>,
     paused: Mutex<bool>,
     pause_item: MenuItem<Wry>,
+    license: Mutex<License>,
+    /// The trial is over (or the licence needs a check): tiling stays
+    /// paused until a key is entered.
+    locked: Mutex<bool>,
+    license_item: MenuItem<Wry>,
+}
+
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct LicensePayload {
+    status: LicenseState,
+    allowed: bool,
+    price: String,
+    launch_price: String,
+    launch_note: String,
+    checkout_url: String,
+    support_email: &'static str,
+    trial_days: i64,
+    /// "mock" until a real store is set up in config/license.json.
+    provider: String,
+}
+
+fn license_payload(l: &License) -> LicensePayload {
+    let status = l.state();
+    LicensePayload {
+        allowed: status.allows_tiling(),
+        status,
+        price: l.config.price.clone(),
+        launch_price: l.config.launch_price.clone(),
+        launch_note: l.config.launch_note.clone(),
+        checkout_url: l.config.checkout_url.clone(),
+        support_email: SUPPORT_EMAIL,
+        trial_days: TRIAL_DAYS,
+        provider: if l.config.is_mock() {
+            "mock".into()
+        } else {
+            l.config.provider.clone()
+        },
+    }
+}
+
+fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
+    m.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+/// Tray text for the licence item and the tooltip.
+fn license_labels(state: &LicenseState) -> (String, String) {
+    let v = env!("CARGO_PKG_VERSION");
+    match state {
+        LicenseState::Trial { days_left } => (
+            format!(
+                "Buy Strider ({days_left} day{} of trial left)…",
+                if *days_left == 1 { "" } else { "s" }
+            ),
+            format!("Strider {v} · trial, {days_left} day(s) left"),
+        ),
+        LicenseState::Expired => (
+            "Buy Strider / enter licence key…".into(),
+            format!("Strider {v} · trial ended"),
+        ),
+        LicenseState::CheckOverdue { .. } => (
+            "Licence needs a check…".into(),
+            format!("Strider {v} · licence needs a check"),
+        ),
+        LicenseState::Licensed { .. } => ("Licence…".into(), format!("Strider {v}")),
+    }
+}
+
+/// Apply the licence state: when it no longer allows tiling, put every
+/// window back (pause), keep the tray icon, and show the licence page. When
+/// it allows tiling again (a key was entered), resume.
+fn enforce(app: &AppHandle) {
+    let st = app.state::<StriderApp>();
+    let payload = license_payload(&lock(&st.license));
+    let (item, tip) = license_labels(&payload.status);
+    let _ = st.license_item.set_text(item);
+    if let Some(tray) = app.tray_by_id("strider") {
+        let _ = tray.set_tooltip(Some(tip));
+    }
+    let allowed = payload.allowed;
+    let was_locked = std::mem::replace(&mut *lock(&st.locked), !allowed);
+    if !allowed && !was_locked {
+        set_pause_state(app, true);
+        open_settings_at(app, Some("license"));
+    } else if allowed && was_locked {
+        set_pause_state(app, false);
+    }
+    let _ = app.emit("license-changed", payload);
+}
+
+/// Once a minute: note the time (clock-rollback guard), re-check a licence
+/// online at most once a day, and apply the result.
+fn start_license_watch(app: AppHandle) {
+    std::thread::Builder::new()
+        .name("strider-licence".into())
+        .spawn(move || {
+            loop {
+                let mut copy = lock(&app.state::<StriderApp>().license).clone();
+                copy.touch(strider_core::license_now());
+                copy.revalidate(); // network only when due; offline is fine
+                *lock(&app.state::<StriderApp>().license) = copy;
+                enforce(&app);
+                std::thread::sleep(std::time::Duration::from_millis(license_tick_ms()));
+            }
+        })
+        .ok();
+}
+
+/// How often the licence watch runs. Debug builds let tests speed it up.
+fn license_tick_ms() -> u64 {
+    #[cfg(debug_assertions)]
+    if let Some(ms) = std::env::var("STRIDER_LICENSE_TICK_MS")
+        .ok()
+        .and_then(|v| v.parse().ok())
+    {
+        return ms;
+    }
+    60_000
+}
+
+#[tauri::command]
+fn license_status(state: State<StriderApp>) -> LicensePayload {
+    license_payload(&lock(&state.license))
+}
+
+/// Activate a key. The network call runs without holding the lock.
+#[tauri::command]
+async fn license_activate(app: AppHandle, key: String) -> Result<LicensePayload, String> {
+    let mut copy = lock(&app.state::<StriderApp>().license).clone();
+    let result = tauri::async_runtime::spawn_blocking(move || copy.activate(&key).map(|_| copy))
+        .await
+        .map_err(|e| e.to_string())??;
+    let payload = license_payload(&result);
+    *lock(&app.state::<StriderApp>().license) = result;
+    enforce(&app);
+    Ok(payload)
+}
+
+/// Check the licence online now (the "Check now" button).
+#[tauri::command]
+async fn license_refresh(app: AppHandle) -> Result<LicensePayload, String> {
+    let mut copy = lock(&app.state::<StriderApp>().license).clone();
+    let result = tauri::async_runtime::spawn_blocking(move || {
+        copy.revalidate_now();
+        copy
+    })
+    .await
+    .map_err(|e| e.to_string())?;
+    let payload = license_payload(&result);
+    *lock(&app.state::<StriderApp>().license) = result;
+    enforce(&app);
+    Ok(payload)
+}
+
+/// Release this PC's activation so the key can be used on another PC.
+#[tauri::command]
+async fn license_deactivate(app: AppHandle) -> Result<LicensePayload, String> {
+    let mut copy = lock(&app.state::<StriderApp>().license).clone();
+    let result = tauri::async_runtime::spawn_blocking(move || copy.deactivate().map(|_| copy))
+        .await
+        .map_err(|e| e.to_string())??;
+    let payload = license_payload(&result);
+    *lock(&app.state::<StriderApp>().license) = result;
+    enforce(&app);
+    Ok(payload)
+}
+
+/// Open a fixed address in the default browser (or mail app).
+fn open_external(url: &str) -> Result<(), String> {
+    std::process::Command::new("rundll32")
+        .args(["url.dll,FileProtocolHandler", url])
+        .spawn()
+        .map(|_| ())
+        .map_err(|e| format!("couldn't open the browser: {e}"))
+}
+
+/// Open the store's checkout page (from config/license.json, compiled in).
+#[tauri::command]
+fn open_checkout(state: State<StriderApp>) -> Result<(), String> {
+    let url = lock(&state.license).config.checkout_url.clone();
+    if !url.starts_with("https://") {
+        return Err("no checkout page is set up yet".into());
+    }
+    open_external(&url)
+}
+
+/// Write to support. `topic` picks the subject line; nothing else from the
+/// page goes into the link.
+#[tauri::command]
+fn open_support(topic: String) -> Result<(), String> {
+    let subject = match topic.as_str() {
+        "licence" => "Strider%20licence",
+        "bug" => "Strider%20bug%20report",
+        _ => "Strider%20feedback",
+    };
+    open_external(&format!(
+        "mailto:{SUPPORT_EMAIL}?subject={subject}%20({})",
+        env!("CARGO_PKG_VERSION")
+    ))
 }
 
 #[derive(Serialize)]
@@ -108,8 +310,7 @@ fn apply_settings(state: State<StriderApp>, settings: Settings) -> Result<Applie
 
 #[tauri::command]
 fn set_paused(app: AppHandle, paused: bool) -> bool {
-    set_pause_state(&app, paused);
-    paused
+    set_pause_state(&app, paused)
 }
 
 #[tauri::command]
@@ -129,8 +330,14 @@ fn set_autostart(app: AppHandle, enabled: bool) -> Result<bool, String> {
     Ok(launcher.is_enabled().unwrap_or(enabled))
 }
 
-fn set_pause_state(app: &AppHandle, paused: bool) {
+/// Pause or resume; returns whether Strider is paused afterwards. Resuming
+/// is refused while the trial is over: the licence page opens instead.
+fn set_pause_state(app: &AppHandle, paused: bool) -> bool {
     let state = app.state::<StriderApp>();
+    if !paused && *lock(&state.locked) {
+        open_settings_at(app, Some("license"));
+        return true;
+    }
     *state.paused.lock().unwrap_or_else(|e| e.into_inner()) = paused;
     state.core.send(if paused {
         Command::Pause
@@ -143,19 +350,32 @@ fn set_pause_state(app: &AppHandle, paused: bool) {
         "Pause tiling"
     });
     let _ = app.emit("paused-changed", paused);
+    paused
 }
 
 /// Show the settings window, creating it if it was closed.
 fn open_settings(app: &AppHandle) {
+    open_settings_at(app, None)
+}
+
+/// Show the settings window on `page` (e.g. "license").
+fn open_settings_at(app: &AppHandle, page: Option<&str>) {
     if let Some(w) = app.get_webview_window("settings") {
         let _ = w.unminimize();
         let _ = w.show();
         let _ = w.set_focus();
+        if let Some(p) = page {
+            let _ = app.emit("open-page", p);
+        }
         return;
     }
+    let url = match page {
+        Some(p) => format!("index.html#{p}"),
+        None => "index.html".into(),
+    };
     // Opens hidden; the page shows it after its first paint (no white
     // flash). If the page can't, it is shown anyway after a moment.
-    let built = WebviewWindowBuilder::new(app, "settings", WebviewUrl::App("index.html".into()))
+    let built = WebviewWindowBuilder::new(app, "settings", WebviewUrl::App(url.into()))
         .title("Strider settings")
         .inner_size(780.0, 640.0)
         .min_inner_size(640.0, 520.0)
@@ -230,20 +450,6 @@ fn second_launch(app: &AppHandle, argv: Vec<String>) {
     }
 }
 
-/// The author's site, shown as "Built by Manikanta Sriram" in About.
-const AUTHOR_URL: &str = "https://manikantasriram.vercel.app/";
-
-/// Open the author's site in the default browser. Takes no input: the page
-/// can only ever open this one fixed address.
-#[tauri::command]
-fn open_author_site() -> Result<(), String> {
-    std::process::Command::new("rundll32")
-        .args(["url.dll,FileProtocolHandler", AUTHOR_URL])
-        .spawn()
-        .map(|_| ())
-        .map_err(|e| format!("couldn't open the browser: {e}"))
-}
-
 #[tauri::command]
 fn list_windows(state: State<StriderApp>) -> Result<Vec<strider_core::AppWindow>, String> {
     state.core.ask(Command::Windows).ok_or_else(no_answer)
@@ -269,13 +475,18 @@ fn main() {
             None,
         ))
         .invoke_handler(tauri::generate_handler![
-            open_author_site,
             get_state,
             apply_settings,
             set_paused,
             rescue,
             set_autostart,
-            list_windows
+            list_windows,
+            license_status,
+            license_activate,
+            license_refresh,
+            license_deactivate,
+            open_checkout,
+            open_support
         ])
         .setup(|app| {
             let mut settings = Settings::load();
@@ -296,6 +507,10 @@ fn main() {
             let mut opts = Options::default();
             settings.apply_to(&mut opts);
             opts.only_exe = only_from_args();
+            // Trial over: start without touching any window.
+            let license = License::load();
+            let allowed = license.state().allows_tiling();
+            opts.start_paused = !allowed;
 
             // When the core stops (quit hotkey or tray "Quit"), exit the app too.
             let handle = app.handle().clone();
@@ -307,8 +522,11 @@ fn main() {
             let rescue_item =
                 MenuItemBuilder::with_id("rescue", "Bring back off-screen windows").build(app)?;
             let quit_item = MenuItemBuilder::with_id("quit", "Quit Strider").build(app)?;
+            let license_item = MenuItemBuilder::with_id("license", "Licence…").build(app)?;
             let menu = MenuBuilder::new(app)
                 .items(&[&settings_item, &pause_item, &rescue_item])
+                .separator()
+                .items(&[&license_item])
                 .separator()
                 .items(&[&quit_item])
                 .build()?;
@@ -321,6 +539,7 @@ fn main() {
                 .show_menu_on_left_click(false)
                 .on_menu_event(|app, event| match event.id().as_ref() {
                     "settings" => open_settings(app),
+                    "license" => open_settings_at(app, Some("license")),
                     "pause" => {
                         let paused = *app
                             .state::<StriderApp>()
@@ -352,9 +571,15 @@ fn main() {
             app.manage(StriderApp {
                 core,
                 settings: Mutex::new(settings),
-                paused: Mutex::new(false),
+                paused: Mutex::new(!allowed),
                 pause_item,
+                license: Mutex::new(license),
+                // Not locked yet: the first watch tick locks it (and opens
+                // the licence page) if the trial is over.
+                locked: Mutex::new(false),
+                license_item,
             });
+            start_license_watch(app.handle().clone());
             let args: Vec<String> = std::env::args().collect();
             if args.iter().any(|a| a == "--settings") {
                 open_settings(app.handle());

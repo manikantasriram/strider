@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { AnimatePresence, MotionConfig, motion } from 'motion/react'
-import { Info, Keyboard, LayoutDashboard, ListChecks, Monitor, Palette, SlidersHorizontal } from 'lucide-react'
+import { Info, KeyRound, Keyboard, LayoutDashboard, ListChecks, Mail, Monitor, Palette, SlidersHorizontal } from 'lucide-react'
 import { api, isTauri, showWindow } from './api'
 
 // One spring for the whole app: quick, settles without a wobble.
@@ -13,6 +13,7 @@ const PAGES = [
   { id: 'zones', label: 'Zones', icon: LayoutDashboard },
   { id: 'rules', label: 'Rules', icon: ListChecks },
   { id: 'displays', label: 'Displays', icon: Monitor },
+  { id: 'license', label: 'Licence', icon: KeyRound },
   { id: 'about', label: 'About', icon: Info },
 ]
 
@@ -24,7 +25,12 @@ export default function App() {
   const [report, setReport] = useState(null)
   const [paused, setPaused] = useState(false)
   const [autostart, setAutostart] = useState(false)
-  const [page, setPage] = useState('general')
+  // The app opens settings at index.html#license when the trial ends.
+  const [page, setPage] = useState(() => {
+    const h = window.location.hash.slice(1)
+    return PAGES.some((p) => p.id === h) ? h : 'general'
+  })
+  const [license, setLicense] = useState(null)
   const [error, setError] = useState(null)
   const [status, setStatus] = useState('')
   const timer = useRef(null)
@@ -39,7 +45,13 @@ export default function App() {
         setAutostart(s.autostart)
       })
       .catch((e) => setError(String(e)))
-    return api.onPausedChanged(setPaused)
+    api.licenseStatus().then(setLicense).catch(() => {})
+    const offs = [
+      api.onPausedChanged(setPaused),
+      api.onLicenseChanged(setLicense),
+      api.onOpenPage((p) => { if (PAGES.some((x) => x.id === p)) setPage(p) }),
+    ]
+    return () => offs.forEach((off) => off())
   }, [])
 
   async function apply(next) {
@@ -87,7 +99,7 @@ export default function App() {
           <StripMark />
           <div>
             <div className="brand-name">Strider</div>
-            <div className="brand-sub">{paused ? 'Paused' : `Tiling ${report.windows} window${report.windows === 1 ? '' : 's'}`}</div>
+            <div className="brand-sub">{license && !license.allowed ? 'Trial ended' : paused ? 'Paused' : `Tiling ${report.windows} window${report.windows === 1 ? '' : 's'}`}</div>
           </div>
         </div>
         {PAGES.map((p) => (
@@ -104,6 +116,12 @@ export default function App() {
       </nav>
 
       <main className="content">
+        {license && !license.allowed && page !== 'license' && (
+          <div className="banner" role="alert">
+            <span>{license.status.state === 'expired' ? 'Your free trial has ended, so tiling is paused and your windows are back where they were.' : 'Strider needs to check your licence, so tiling is paused.'}</span>
+            <button className="btn primary" onClick={() => setPage('license')}>{license.status.state === 'expired' ? 'Buy or enter key' : 'Check licence'}</button>
+          </div>
+        )}
         <AnimatePresence mode="wait" initial={false}>
         <motion.div
           key={page}
@@ -129,6 +147,7 @@ export default function App() {
         {page === 'zones' && <Zones settings={settings} update={update} />}
         {page === 'rules' && <Rules settings={settings} update={update} />}
         {page === 'displays' && <Displays settings={settings} report={report} update={update} />}
+        {page === 'license' && license && <License license={license} setLicense={setLicense} setStatus={setStatus} />}
         {page === 'about' && <About boot={boot} report={report} setStatus={setStatus} />}
         </motion.div>
         </AnimatePresence>
@@ -619,14 +638,6 @@ function About({ boot, report, setStatus }) {
         <StripMark />
         <div>
           <div className="about-name">Strider <span className="about-version">{boot.version}</span></div>
-          <div className="about-credit">
-            Built by{' '}
-            <a
-              href="https://manikantasriram.vercel.app/"
-              title="https://manikantasriram.vercel.app/"
-              onClick={(e) => { e.preventDefault(); api.openAuthorSite().catch((err) => setStatus(String(err))) }}
-            >Manikanta Sriram</a>
-          </div>
         </div>
       </div>
       <Section title="Status">
@@ -640,6 +651,14 @@ function About({ boot, report, setStatus }) {
         <Row label="Link"><span className="mono small">strider://stack-right</span></Row>
         <Row label="Action names" sub="As listed on the Hotkeys page, e.g. focus-left, width-up, bento, pop-out-all, next-display." />
       </Section>
+      <Section title="Help">
+        <Row label="Contact support" sub={<>Questions, licence help or a bug: <span className="mono small">strider.support@gmail.com</span></>}>
+          <button className="btn" onClick={() => api.openSupport('feedback').catch((err) => setStatus(String(err)))}><Mail size={15} aria-hidden /> Email</button>
+        </Row>
+        <Row label="Report a bug" sub="Opens an email with Strider's version filled in.">
+          <button className="btn" onClick={() => api.openSupport('bug').catch((err) => setStatus(String(err)))}>Report</button>
+        </Row>
+      </Section>
       <Section title="Safety">
         <Row label="Bring back off-screen windows" sub="If a window ever goes missing off the edge of the screen, this pulls it back.">
           <button className="btn" onClick={async () => {
@@ -648,6 +667,102 @@ function About({ boot, report, setStatus }) {
           }}>Bring back</button>
         </Row>
       </Section>
+    </>
+  )
+}
+
+function License({ license, setLicense, setStatus }) {
+  const [key, setKey] = useState('')
+  const [busy, setBusy] = useState('')
+  const [err, setErr] = useState('')
+  const s = license.status
+
+  async function run(kind, fn) {
+    setBusy(kind)
+    setErr('')
+    try {
+      const next = await fn()
+      setLicense(next)
+      return next
+    } catch (e) {
+      setErr(String(e))
+    } finally {
+      setBusy('')
+    }
+  }
+
+  const headline = {
+    trial: `Free trial: ${s.daysLeft} day${s.daysLeft === 1 ? '' : 's'} left`,
+    expired: 'Your free trial has ended',
+    licensed: 'Licensed. Thank you!',
+    checkOverdue: 'Your licence needs a check',
+  }[s.state]
+  const detail = {
+    trial: `Every feature is unlocked for ${license.trialDays} days. After that, a one-time licence keeps Strider tiling.`,
+    expired: 'Tiling is paused and your windows are back where they were. Buy a licence or enter your key to carry on.',
+    licensed: `Key ${s.keyHint} is active on this PC.${s.offlineDaysLeft < 14 ? ` Works offline for ${s.offlineDaysLeft} more day${s.offlineDaysLeft === 1 ? '' : 's'}.` : ''}`,
+    checkOverdue: `Key ${s.keyHint} hasn't been checked online for 14 days. Connect to the internet and press Check now.`,
+  }[s.state]
+  const used = s.state === 'trial' ? Math.min(1, Math.max(0, 1 - s.daysLeft / license.trialDays)) : 1
+
+  return (
+    <>
+      <header className="page-head">
+        <h1>Licence</h1>
+        <p>Try everything free for {license.trialDays} days, then buy once. No subscription.</p>
+      </header>
+
+      <div className={`license-card ${s.state}`} data-testid="license-state" data-state={s.state}>
+        <div className="license-headline">{headline}</div>
+        <div className="license-detail">{detail}</div>
+        {s.state === 'trial' && (
+          <div className="trial-bar" aria-hidden><motion.div className="trial-fill" initial={{ width: 0 }} animate={{ width: `${used * 100}%` }} /></div>
+        )}
+        {s.state === 'checkOverdue' && (
+          <button className="btn primary" disabled={busy !== ''} onClick={() => run('check', api.licenseRefresh).then((n) => n && setStatus(n.allowed ? 'Licence checked' : 'Still couldn\'t check'))}>
+            {busy === 'check' ? 'Checking…' : 'Check now'}
+          </button>
+        )}
+      </div>
+
+      {s.state !== 'licensed' && (
+        <Section title="Buy Strider" hint="One licence, yours to keep, with free updates for 2.x.">
+          <Row label={<><span className="price-now">{license.launchPrice}</span> <span className="price-was">{license.price}</span></>} sub={license.launchNote}>
+            <button className="btn primary" onClick={() => api.openCheckout().catch((e) => setErr(String(e)))}>Buy Strider</button>
+          </Row>
+        </Section>
+      )}
+
+      {s.state !== 'licensed' && (
+        <Section title="Enter licence key" hint="Your key is in the receipt email from the checkout.">
+          <form className="row key-form" onSubmit={(e) => {
+            e.preventDefault()
+            if (key.trim()) run('activate', () => api.licenseActivate(key.trim())).then((n) => n && (setKey(''), setStatus('Licence activated')))
+          }}>
+            <input className="key-input" value={key} onChange={(e) => setKey(e.target.value)} placeholder="XXXX-XXXX-XXXX-XXXX" aria-label="Licence key" spellCheck={false} autoComplete="off" />
+            <button className="btn primary" type="submit" disabled={busy !== '' || !key.trim()}>{busy === 'activate' ? 'Activating…' : 'Activate'}</button>
+          </form>
+        </Section>
+      )}
+
+      {err && <p className="form-error" role="alert">{err}</p>}
+
+      {(s.state === 'licensed' || s.state === 'checkOverdue') && (
+        <Section title="This PC">
+          <Row label="Move licence to another PC" sub="Frees this PC's activation. Strider goes back to the trial clock here.">
+            <button className="btn" disabled={busy !== ''} onClick={() => run('deactivate', api.licenseDeactivate).then((n) => n && setStatus('Licence removed from this PC'))}>
+              {busy === 'deactivate' ? 'Removing…' : 'Deactivate'}
+            </button>
+          </Row>
+        </Section>
+      )}
+
+      <Section title="Help">
+        <Row label="Licence trouble?" sub={<>Email <span className="mono small">{license.supportEmail}</span>, usually answered within a day.</>}>
+          <button className="btn" onClick={() => api.openSupport('licence').catch((e) => setErr(String(e)))}><Mail size={15} aria-hidden /> Email</button>
+        </Row>
+      </Section>
+      {license.provider === 'mock' && <p className="hint">Test build: the store isn't connected yet. Keys starting STRIDER-TEST-VALID activate.</p>}
     </>
   )
 }

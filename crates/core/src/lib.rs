@@ -6,6 +6,7 @@
 //!   by the settings app (T1).
 
 mod anim;
+mod license;
 mod rescue;
 mod session;
 mod settings;
@@ -20,6 +21,10 @@ use strider_platform::host::{Host, QuitHandle};
 use strider_platform::{console, dpi, events};
 
 pub use anim::AnimMode;
+pub use license::{
+    License, LicenseConfig, LicenseState, PRODUCT_NAME, SUPPORT_EMAIL, TRIAL_DAYS,
+    now as license_now,
+};
 pub use rescue::rescue_offscreen;
 pub use settings::{Combo, Rule, Settings, key_names};
 pub use strider_layout::layout::Align;
@@ -114,7 +119,7 @@ fn run_inner(
     WM.with(|w| {
         if let Some(wm) = w.borrow_mut().as_mut() {
             wm.set_hooks(hooks);
-            wm.start();
+            wm.begin();
         }
     });
     if let Some(ready) = ready {

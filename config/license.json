@@ -1,0 +1,11 @@
+{
+  "provider": "mock",
+  "dodo": {
+    "environment": "live",
+    "product_id": null
+  },
+  "checkout_url": "https://strider.app/buy",
+  "price": "$19",
+  "launch_price": "$12",
+  "launch_note": "Launch price for the first 500 buyers or two weeks"
+}
