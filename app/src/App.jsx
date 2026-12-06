@@ -1063,7 +1063,30 @@ function Displays({ settings, report, update }) {
         ))}
       </Section>
       <p className="hint">Send the focused window to the next display with Ctrl+Alt+N, or drag it there.</p>
+      <DisplayProfiles />
     </>
+  )
+}
+
+/** Display profiles (beta): remember an arrangement per set of screens. */
+function DisplayProfiles() {
+  const [profiles, setProfiles] = useState([])
+  const [msg, setMsg] = useState('')
+  const load = () => api.layoutsList().then((l) => setProfiles(l.filter((x) => x.name.startsWith('display profile')))).catch(() => {})
+  useEffect(() => { load() }, [])
+  return (
+    <Section title="Display profiles (beta)" hint="Remember how your windows are arranged for the screens connected now. When you plug the same screens in again, Strider puts everything back. Beta: tested on one display only.">
+      <Row label="Remember this arrangement for this display setup" sub={msg || 'Saved like a layout; Ctrl+Alt+U undoes it when it is applied.'}>
+        <button className="btn primary" onClick={async () => {
+          try { const n = await api.saveDisplayProfile(); setMsg(`Saved as "${n}"`); load() } catch (e) { setMsg(String(e)) }
+        }}>Remember</button>
+      </Row>
+      {profiles.map((p) => (
+        <Row key={p.name} label={p.name.replace('display profile ', 'Screens: ')} sub={`${p.windows} windows · ${p.apps}`}>
+          <button className="btn" onClick={() => api.layoutDelete(p.name).then(load)}>Forget</button>
+        </Row>
+      ))}
+    </Section>
   )
 }
 

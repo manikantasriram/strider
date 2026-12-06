@@ -21,6 +21,7 @@ const real = {
   layoutSave: (name) => invoke('layout_save', { name }),
   layoutApply: (name) => invoke('layout_apply', { name }),
   layoutDelete: (name) => invoke('layout_delete', { name }),
+  saveDisplayProfile: () => invoke('save_display_profile'),
   getIcons: (ids) => invoke('get_icons', { ids }),
   touchpadStatus: () => invoke('touchpad_status'),
   openTouchpadSettings: () => invoke('open_touchpad_settings'),
@@ -152,6 +153,7 @@ const mock = {
   },
   layoutApply: () => delay(6),
   layoutDelete: (name) => { mockLayouts = mockLayouts.filter((l) => l.name !== name); return delay(null) },
+  saveDisplayProfile: () => { const name = 'display profile 1920x1080'; mockLayouts = [{ name, savedAt: Date.now() / 1000, windows: 6, displays: 1, apps: 'Code, chrome' }, ...mockLayouts.filter((l) => l.name !== name)]; return delay(name) },
   // The browser preview has no real icons: the letter tiles show instead.
   getIcons: () => delay([]),
   touchpadStatus: () => delay({ present: true }),

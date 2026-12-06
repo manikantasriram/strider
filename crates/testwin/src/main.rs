@@ -41,7 +41,8 @@ use windows::core::{HSTRING, PCWSTR};
 
 static OPEN: AtomicUsize = AtomicUsize::new(0);
 const HANG_TIMER: usize = 7;
-const FLASH_TIMER: usize = 8;
+// 8 and 9 are the fullscreen timers below.
+const FLASH_TIMER: usize = 10;
 /// The window with a minimum width (0 = none) and that width in pixels.
 static MIN_HWND: AtomicIsize = AtomicIsize::new(0);
 static MIN_WIDTH: AtomicI32 = AtomicI32::new(0);

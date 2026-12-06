@@ -285,7 +285,8 @@ fn get_state(app: AppHandle, state: State<StriderApp>) -> Result<StatePayload, S
             .iter()
             .map(|a| (a.id().to_string(), a.default_combo().name()))
             .collect(),
-        autostart: app.autolaunch().is_enabled().unwrap_or(false),
+        autostart: strider_core::package::startup_enabled()
+            .unwrap_or_else(|| app.autolaunch().is_enabled().unwrap_or(false)),
         settings_path: Settings::path().display().to_string(),
         version: env!("CARGO_PKG_VERSION").into(),
         show_tour: !settings_tour_done(&state) && only_from_args().is_empty(),
@@ -343,6 +344,10 @@ fn rescue(state: State<StriderApp>) -> Result<usize, String> {
 
 #[tauri::command]
 fn set_autostart(app: AppHandle, enabled: bool) -> Result<bool, String> {
+    // The Store (MSIX) build starts with Windows through its startup task.
+    if strider_core::package::packaged() {
+        return strider_core::package::set_startup(enabled);
+    }
     let launcher = app.autolaunch();
     let result = if enabled {
         launcher.enable()
@@ -529,6 +534,14 @@ fn layout_apply(state: State<StriderApp>, name: String) -> Result<usize, String>
 }
 
 #[tauri::command]
+fn save_display_profile(state: State<StriderApp>) -> Result<String, String> {
+    state
+        .core
+        .ask(Command::SaveDisplayProfile)
+        .ok_or_else(no_answer)?
+}
+
+#[tauri::command]
 fn layout_delete(name: String) -> Result<(), String> {
     strider_core::layouts::delete(&name)
 }
@@ -679,6 +692,7 @@ fn main() {
             layout_save,
             layout_apply,
             layout_delete,
+            save_display_profile,
             get_icons,
             touchpad_status,
             open_touchpad_settings,
@@ -695,7 +709,11 @@ fn main() {
             // First run: start with Windows by default, so Strider is just
             // there after sign-in. Once set, it is the user's switch alone.
             // (Test runs limited with --only never touch it.)
-            if !settings.autostart_initialized && only_from_args().is_empty() {
+            // (The Store build's startup task is on by default from its manifest.)
+            if !settings.autostart_initialized
+                && only_from_args().is_empty()
+                && !strider_core::package::packaged()
+            {
                 let enabled = app.autolaunch().enable().is_ok();
                 settings.autostart_initialized = true;
                 if let Err(e) = settings.save() {

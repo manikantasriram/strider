@@ -17,6 +17,7 @@ pub mod monitor;
 pub mod net;
 pub mod overlay;
 pub mod overview;
+pub mod package;
 pub mod position;
 pub mod registry;
 pub mod search;

@@ -161,6 +161,9 @@ pub enum Command {
     /// Do something to one window from settings: focus it, then run an
     /// action on it or set its width. Replies false if it isn't tiled.
     WindowOp(isize, WinOp, Sender<bool>),
+    /// Remember the arrangement on screen for this display setup (beta);
+    /// replies with the profile's name.
+    SaveDisplayProfile(Sender<Result<String, String>>),
     /// Save the windows on screen now as a named layout; replies with how
     /// many windows it holds.
     SaveLayout(String, Sender<Result<usize, String>>),
@@ -329,6 +332,8 @@ pub enum Action {
     Undo,
     /// Go to the window asking for attention (it flashed its taskbar button).
     FocusAttention,
+    /// Focus mode: centre this window at a comfortable width, dim the rest.
+    ToggleFocusMode,
 }
 
 const JUMP_IDS: [&str; 9] = [
@@ -550,11 +555,18 @@ pub const BINDINGS: &[(Action, Mods, u32, &str, &str)] = &[
         "G",
         "go to the window asking for attention",
     ),
+    (
+        Action::ToggleFocusMode,
+        CAS,
+        b'F' as u32,
+        "F",
+        "focus mode: centre this window, dim the rest",
+    ),
 ];
 
 impl Action {
     /// Every action, in the order the settings app lists them.
-    pub const ALL: [Action; 46] = [
+    pub const ALL: [Action; 47] = [
         Action::FocusFirst,
         Action::FocusLast,
         Action::Jump(1),
@@ -574,6 +586,7 @@ impl Action {
         Action::JumpSearch,
         Action::Undo,
         Action::FocusAttention,
+        Action::ToggleFocusMode,
         Action::PopOutLeft,
         Action::FocusLeft,
         Action::FocusRight,
@@ -651,6 +664,7 @@ impl Action {
             Action::PopOutLeft => "pop-out-left",
             Action::Undo => "undo",
             Action::FocusAttention => "focus-attention",
+            Action::ToggleFocusMode => "focus-mode",
         }
     }
 
@@ -775,6 +789,10 @@ pub struct Wm {
     cheatsheet: CheatSheet,
     /// Windows in the order they were last focused (most recent first).
     recent: Vec<WinId>,
+    /// Focus mode is on: what to put back when it ends.
+    focus_mode: Option<FocusModeSaved>,
+    /// The display setup last seen (for display profiles).
+    display_setup: String,
     /// Windows that flashed for attention, newest last (cleared on focus).
     attention: Vec<WinId>,
     /// When each window joined a strip (to tell a user's maximize from an
@@ -873,6 +891,8 @@ impl Wm {
             search: Search::default(),
             cheatsheet: CheatSheet::default(),
             recent: Vec::new(),
+            focus_mode: None,
+            display_setup: String::new(),
             attention: Vec::new(),
             managed_since: HashMap::new(),
             undo: Vec::new(),
@@ -1160,7 +1180,11 @@ impl Wm {
                 })
                 .collect(),
             focus_border: self.opts.focus_border,
-            dim_inactive: self.opts.dim_inactive,
+            // Focus mode dims for a while; report the user's own setting.
+            dim_inactive: self
+                .focus_mode
+                .as_ref()
+                .map_or(self.opts.dim_inactive, |f| f.dim),
         }
     }
 
@@ -1170,6 +1194,8 @@ impl Wm {
     /// one, then add the rest left to right.
     /// The first start: tile now, or wait paused if asked to.
     pub fn begin(&mut self) {
+        // The setup at start isn't a change: profiles apply only when it changes.
+        self.display_setup = display_profile_name(&self.monitors);
         if self.opts.start_paused {
             self.paused = true;
             self.log("started paused");
@@ -2353,6 +2379,10 @@ impl Wm {
             self.focus_attention();
             return;
         }
+        if action == Action::ToggleFocusMode {
+            self.toggle_focus_mode();
+            return;
+        }
         let Some(si) = self.active_screen() else {
             return;
         };
@@ -2523,7 +2553,8 @@ impl Wm {
                 | Action::Overview
                 | Action::JumpSearch
                 | Action::Undo
-                | Action::FocusAttention => false,
+                | Action::FocusAttention
+                | Action::ToggleFocusMode => false,
             }
         };
         if changed
@@ -3011,6 +3042,70 @@ impl Wm {
             self.total_windows()
         ));
         self.scroll_and_apply_all();
+        // Display profiles (beta): a new display setup with a remembered
+        // arrangement gets it back.
+        let setup = display_profile_name(&self.monitors);
+        if setup != self.display_setup {
+            self.display_setup = setup.clone();
+            if let Some(l) = crate::layouts::load(&setup) {
+                self.log(format!("display setup changed: applying \"{setup}\""));
+                self.apply_layout(&l.session, &l.name);
+            }
+        }
+    }
+
+    /// Focus mode: the focused window goes to the middle at 60 % width and
+    /// everything else is dimmed. Again: the width and dimming come back.
+    fn toggle_focus_mode(&mut self) {
+        if let Some(saved) = self.focus_mode.take() {
+            self.opts.dim_inactive = saved.dim;
+            self.opts.dim_alpha = saved.alpha;
+            if let Some((w, spec)) = saved.column
+                && let Some(si) = self.screen_of(w)
+            {
+                let strip = &mut self.screens[si].strip;
+                if let Some(i) = strip.index_of(w) {
+                    strip.columns[i].width = spec;
+                }
+                self.scroll_and_apply(si);
+            }
+            self.refresh_overlays(None);
+            self.log("focus mode off");
+            self.notify("Focus mode off".to_string());
+            return;
+        }
+        let Some(si) = self.active_screen() else {
+            return;
+        };
+        let strip = &self.screens[si].strip;
+        let free = strip.bento.is_none() && strip.zones.is_none();
+        let column = strip
+            .focused
+            .filter(|_| free)
+            .map(|f| (strip.columns[f].win(), strip.columns[f].width));
+        self.focus_mode = Some(FocusModeSaved {
+            dim: self.opts.dim_inactive,
+            alpha: self.opts.dim_alpha,
+            column,
+        });
+        self.opts.dim_inactive = true;
+        self.opts.dim_alpha = 200;
+        if let Some((w, _)) = column {
+            let strip = &mut self.screens[si].strip;
+            if let Some(i) = strip.index_of(w) {
+                strip.columns[i].width = WidthSpec::Fraction(0.6);
+            }
+            self.on_action(Action::Center);
+        } else {
+            self.refresh_overlays(None);
+        }
+        self.log("focus mode on");
+        let key = if self.opts.caps_layer {
+            "CapsLock+/"
+        } else {
+            "Ctrl+Alt+Shift+F"
+        };
+        self.notify(format!("Focus mode on · {key} again to leave"));
     }
 
     // ------------------------------------------------------------ commands
@@ -3094,6 +3189,19 @@ impl Wm {
                         })
                         .collect();
                     let _ = reply.send(list);
+                }
+                Command::SaveDisplayProfile(reply) => {
+                    let name = display_profile_name(&self.monitors);
+                    let session = self.session_snapshot(true);
+                    let result = if session.screens.is_empty() {
+                        Err("There are no windows on screen to remember.".to_string())
+                    } else {
+                        crate::layouts::save(&name, &session).map(|_| name.clone())
+                    };
+                    if result.is_ok() {
+                        self.log(format!("saved display profile \"{name}\""));
+                    }
+                    let _ = reply.send(result);
                 }
                 Command::SaveLayout(name, reply) => {
                     let session = self.session_snapshot(true);
@@ -4388,6 +4496,7 @@ pub const CAPS_LAYER: &[(u32, &str, Action)] = &[
     (0x20, "Space", Action::JumpSearch),
     (0x55, "U", Action::Undo),
     (0x47, "G", Action::FocusAttention),
+    (0xBF, "/", Action::ToggleFocusMode),
     (0x0D, "Enter", Action::ToggleFloat),
     (0xBB, "=", Action::Taller),
     (0xBD, "-", Action::Shorter),
@@ -4479,4 +4588,22 @@ fn column_from_saved(sc: &SavedColumn, tiles: Vec<Tile>) -> Option<Column> {
         _ => None,
     };
     Some(col)
+}
+
+/// What focus mode changed, to put back when it ends.
+struct FocusModeSaved {
+    dim: bool,
+    alpha: u8,
+    column: Option<(WinId, WidthSpec)>,
+}
+
+/// The saved-layout name for this display setup: its screen sizes, e.g.
+/// "display profile 1920x1080" or "display profile 2560x1440 + 1920x1080".
+pub fn display_profile_name(monitors: &[MonitorInfo]) -> String {
+    let mut sizes: Vec<String> = monitors
+        .iter()
+        .map(|m| format!("{}x{}", m.rect.w, m.rect.h))
+        .collect();
+    sizes.sort();
+    format!("display profile {}", sizes.join(" + "))
 }
