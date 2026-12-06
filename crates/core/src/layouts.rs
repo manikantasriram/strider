@@ -124,7 +124,7 @@ pub fn list() -> Vec<LayoutInfo> {
             }
         })
         .collect();
-    out.sort_by(|a, b| b.saved_at.cmp(&a.saved_at));
+    out.sort_by_key(|l| std::cmp::Reverse(l.saved_at));
     out
 }
 
