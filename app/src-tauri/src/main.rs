@@ -472,6 +472,19 @@ fn get_strips(state: State<StriderApp>) -> Result<Vec<strider_core::StripView>, 
     state.core.ask(Command::Strips).ok_or_else(no_answer)
 }
 
+/// App icons for these windows (ids as text), one per app.
+#[tauri::command]
+fn get_icons(
+    state: State<StriderApp>,
+    ids: Vec<String>,
+) -> Result<Vec<strider_core::AppIcon>, String> {
+    let ids: Vec<isize> = ids.iter().filter_map(|s| s.parse().ok()).take(64).collect();
+    state
+        .core
+        .ask(move |tx| Command::Icons(ids, tx))
+        .ok_or_else(no_answer)
+}
+
 /// Actions the Windows page may run on one window.
 const WINDOW_ACTIONS: &[&str] = &[
     "pin-left",
@@ -543,6 +556,7 @@ fn main() {
             set_autostart,
             list_windows,
             get_strips,
+            get_icons,
             window_op,
             license_status,
             license_activate,

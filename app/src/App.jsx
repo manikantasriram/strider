@@ -35,6 +35,44 @@ function appLetter(exe) {
   return (exe || '?').replace(/\.exe$/i, '').charAt(0).toUpperCase()
 }
 
+// App icons, fetched once per app for the whole session (the core caches
+// them too). `null` = asked and the app has none.
+const iconCache = new Map()
+const iconWaiters = new Set()
+let iconBusy = false
+
+/** Icons for these windows' apps; re-renders when new ones arrive. */
+function useAppIcons(windows) {
+  const [, bump] = useState(0)
+  useEffect(() => {
+    const f = () => bump((n) => n + 1)
+    iconWaiters.add(f)
+    return () => iconWaiters.delete(f)
+  }, [])
+  const missing = windows.filter((w) => w.exe && !iconCache.has(w.exe.toLowerCase()))
+  const key = missing.map((w) => w.exe.toLowerCase()).sort().join('|')
+  useEffect(() => {
+    if (!key || iconBusy) return
+    iconBusy = true
+    const asked = [...new Set(missing.map((w) => w.exe.toLowerCase()))]
+    api.getIcons(missing.map((w) => w.id))
+      .then((list) => {
+        for (const e of asked) iconCache.set(e, null)
+        for (const i of list) iconCache.set(i.exe.toLowerCase(), i.data)
+      })
+      .catch(() => { for (const e of asked) iconCache.set(e, null) })
+      .finally(() => { iconBusy = false; iconWaiters.forEach((f) => f()) })
+  }, [key]) // eslint-disable-line react-hooks/exhaustive-deps
+  return (exe) => (exe ? iconCache.get(exe.toLowerCase()) ?? null : null)
+}
+
+/** An app's real icon, or a coloured letter tile while it loads (or if none). */
+function AppIcon({ exe, src, className = 'tile-app' }) {
+  return src
+    ? <img className={`${className} app-img`} src={src} alt="" draggable={false} />
+    : <span className={className} style={{ background: appColor(exe) }}>{appLetter(exe)}</span>
+}
+
 if (isTauri) document.documentElement.classList.add('mica')
 
 const MODS = ['Ctrl', 'Win', 'Alt', 'Shift']
@@ -298,6 +336,7 @@ function Windows({ paused, settings, update, setStatus }) {
 
   const all = (strips ?? []).flatMap((s, si) => s.columns.flatMap((c, ci) => c.windows.map((w) => ({ ...w, si, ci, col: c, strip: s }))))
   const picked = all.find((w) => w.id === sel) ?? null
+  const iconOf = useAppIcons(all)
 
   async function op(o, value) {
     if (!picked) return
@@ -363,7 +402,7 @@ function Windows({ paused, settings, update, setStatus }) {
                           whileHover={{ y: -2 }}
                           whileTap={{ scale: 0.97 }}
                         >
-                          <span className="tile-app" style={{ background: appColor(w.exe) }}>{appLetter(w.exe)}</span>
+                          <AppIcon exe={w.exe} src={iconOf(w.exe)} />
                           <span className="tile-title">{w.title || '(untitled)'}</span>
                           <span className="tile-exe">{w.exe}</span>
                         </motion.button>
@@ -383,7 +422,7 @@ function Windows({ paused, settings, update, setStatus }) {
             <h2>Selected window</h2>
             <div className="card inspector">
               <div className="insp-head">
-                <span className="tile-app" style={{ background: appColor(picked.exe) }}>{appLetter(picked.exe)}</span>
+                <AppIcon exe={picked.exe} src={iconOf(picked.exe)} />
                 <div style={{ minWidth: 0, flex: 1 }}>
                   <div className="insp-title">{picked.title || '(untitled)'}</div>
                   <div className="insp-exe">{picked.exe} · column {picked.ci + 1} · {picked.col.width}% wide{picked.col.pinned ? ` · pinned ${picked.col.pinned}` : ''}</div>
@@ -749,6 +788,9 @@ function Rules({ settings, update }) {
   useEffect(() => { api.listWindows().then(setApps).catch(() => setApps([])) }, [])
   const exes = [...new Set(apps.map((a) => a.exe))].sort((a, b) => a.localeCompare(b))
   const needsValue = draft.action === 'width' || draft.action === 'slot'
+  // One window per app is enough to fetch that app's icon.
+  const perApp = exes.map((x) => apps.find((a) => a.exe === x)).filter((a) => a?.id)
+  const iconOf = useAppIcons(perApp)
 
   function add(e) {
     e.preventDefault()
@@ -768,6 +810,7 @@ function Rules({ settings, update }) {
         {settings.rules.length === 0 && <div className="row empty">No rules yet.</div>}
         {settings.rules.map((r) => (
           <div className="row" key={r.app} data-rule={r.app}>
+            <AppIcon exe={r.app} src={iconOf(r.app)} className="tile-app row-icon" />
             <div className="row-text">
               <div className="row-label mono">{r.app}</div>
               <div className="row-sub">{RULE_ACTIONS.find(([a]) => a === r.action)?.[1]}{r.value != null ? `: ${r.value}` : ''}</div>
@@ -779,6 +822,16 @@ function Rules({ settings, update }) {
         ))}
       </Section>
       <Section title="Add a rule">
+        {exes.length > 0 && (
+          <div className="row app-chips" aria-label="Open apps">
+            {exes.map((x) => (
+              <button key={x} type="button" className={`app-chip ${draft.app.toLowerCase() === x.toLowerCase() ? 'on' : ''}`} onClick={() => setDraft({ ...draft, app: x })} title={x}>
+                <AppIcon exe={x} src={iconOf(x)} className="tile-app chip-icon" />
+                <span>{x.replace(/\.exe$/i, '')}</span>
+              </button>
+            ))}
+          </div>
+        )}
         <form className="row rule-form" onSubmit={add}>
           <input list="open-apps" placeholder="App, e.g. Spotify.exe" value={draft.app} onChange={(e) => setDraft({ ...draft, app: e.target.value })} aria-label="App" />
           <datalist id="open-apps">{exes.map((x) => <option key={x} value={x} />)}</datalist>

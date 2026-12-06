@@ -38,4 +38,9 @@ These ran while each feature was built. Round 1 repeats all of them.
 | W04 | Windows page: pin | Pin right | Column pinned | Log "settings: pin-right" | PASS | |
 | W05 | Windows page: layout | Columns that fit the screen | No sideways scroll bar | Scroll bar shown | FAIL | c12f407 (flex widths) |
 | W05r | Rerun of W05 | Same | No scroll bar | None | PASS | |
-| D01 | Focus border vs settings | Open settings over a focused test window | Border hidden while settings is in front | Border seen once, right after launch (race before the focus event); not seen in later captures | Watch | |
+| D01 | Focus border vs settings | Open settings over a focused test window | Border hidden while settings is in front | Border stays over settings after a fresh launch. Cause: the focus hook skipped Strider's own process, so settings getting focus was never seen | FAIL | (this commit) focus hook includes own process |
+| D01r | Rerun of D01 | Fresh launch, settings over a focused test window | No border over settings | None | PASS | |
+| V01–V12r | Regression after D01 fix | audit-v2 suite again (overview, search, cheat sheet take focus too) | All pass | 12/12 | PASS | |
+| I01 | App icons: Rules | Rules page with real apps open | Each open app shows its real icon; apps without one show a letter tile | Claude and Windows Terminal icons with transparency; test window shows "S" | PASS | |
+| I02 | App icons: Windows page | Windows page with test windows | Icon or letter tile per window, no broken images | Letter tiles (test windows have no icon) | PASS | |
+| U02 | Unit | `cargo test --workspace` after icons + gestures | All pass | 146 passed | PASS | |

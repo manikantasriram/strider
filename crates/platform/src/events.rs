@@ -187,18 +187,16 @@ pub fn install_hooks(location: bool, sink: impl FnMut(WinEvent) + 'static) -> Ho
     let hooks = events
         .into_iter()
         .filter_map(|ev| {
-            // SAFETY: `on_event` matches WINEVENTPROC and lives for the whole program.
-            let h = unsafe {
-                SetWinEventHook(
-                    ev,
-                    ev,
-                    None,
-                    Some(on_event),
-                    0,
-                    0,
-                    WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS,
-                )
+            // Our own windows are skipped, except for focus: when the settings
+            // window (same process) comes to the front, the core must know a
+            // window it doesn't manage has focus, so the focus border goes.
+            let flags = if ev == EVENT_SYSTEM_FOREGROUND {
+                WINEVENT_OUTOFCONTEXT
+            } else {
+                WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS
             };
+            // SAFETY: `on_event` matches WINEVENTPROC and lives for the whole program.
+            let h = unsafe { SetWinEventHook(ev, ev, None, Some(on_event), 0, 0, flags) };
             (!h.is_invalid()).then_some(h)
         })
         .collect();

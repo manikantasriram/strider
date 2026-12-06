@@ -17,6 +17,7 @@ const real = {
   setAutostart: (enabled) => invoke('set_autostart', { enabled }),
   listWindows: () => invoke('list_windows'),
   getStrips: () => invoke('get_strips'),
+  getIcons: (ids) => invoke('get_icons', { ids }),
   windowOp: (id, op, value) => invoke('window_op', { id, op, value: value ?? null }),
   licenseStatus: () => invoke('license_status'),
   licenseActivate: (key) => invoke('license_activate', { key }),
@@ -135,6 +136,8 @@ const mock = {
   ]),
   onPausedChanged: () => () => {},
   getStrips: () => delay(mockStrips),
+  // The browser preview has no real icons: the letter tiles show instead.
+  getIcons: () => delay([]),
   windowOp: (id, op, value) => {
     const cols = mockStrips[0].columns
     const ci = cols.findIndex((c) => c.windows.some((w) => w.id === id))

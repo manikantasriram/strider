@@ -29,8 +29,8 @@ pub use rescue::rescue_offscreen;
 pub use settings::{Combo, Rule, Settings, key_names};
 pub use strider_layout::layout::Align;
 pub use wm::{
-    Action, AppWindow, BINDINGS, ColumnView, Command, DisplayInfo, HotkeyStatus, Options, Report,
-    StripView, WinOp, WinView, combo_name,
+    Action, AppIcon, AppWindow, BINDINGS, ColumnView, Command, DisplayInfo, HotkeyStatus, Options,
+    Report, StripView, WinOp, WinView, combo_name,
 };
 use wm::{Input, Wm};
 

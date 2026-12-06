@@ -153,6 +153,8 @@ pub enum Command {
     /// Do something to one window from settings: focus it, then run an
     /// action on it or set its width. Replies false if it isn't tiled.
     WindowOp(isize, WinOp, Sender<bool>),
+    /// Icons for these windows' apps (one per app), for settings.
+    Icons(Vec<isize>, Sender<Vec<AppIcon>>),
     /// Put windows back and stop the core thread.
     Quit,
 }
@@ -186,9 +188,19 @@ pub struct DisplayInfo {
 #[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AppWindow {
+    /// The window handle as text (see [`WinView::id`]).
+    pub id: String,
     pub exe: String,
     pub title: String,
     pub tiled: bool,
+}
+
+/// One app's icon, as a PNG data URL.
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppIcon {
+    pub exe: String,
+    pub data: String,
 }
 
 /// What settings can do to one window.
@@ -721,6 +733,8 @@ pub struct Wm {
     cheatsheet: CheatSheet,
     /// Windows in the order they were last focused (most recent first).
     recent: Vec<WinId>,
+    /// App icons for settings, as PNG data URLs, by lower-case exe name.
+    icons: HashMap<String, Option<String>>,
     /// Windows waiting for the mouse button to be released before adoption.
     pending_adopt: Vec<WinId>,
     /// Managed windows that are fullscreen right now: left completely alone.
@@ -808,6 +822,7 @@ impl Wm {
             search: Search::default(),
             cheatsheet: CheatSheet::default(),
             recent: Vec::new(),
+            icons: HashMap::new(),
             pending_adopt: Vec::new(),
             fullscreen: Default::default(),
             pending_height: HashMap::new(),
@@ -2737,12 +2752,16 @@ impl Wm {
                                 && !w.own_process
                         })
                         .map(|w| AppWindow {
+                            id: w.id.0.to_string(),
                             exe: w.exe_name().to_string(),
                             title: w.title.clone(),
                             tiled: self.screen_of(w.id).is_some(),
                         })
                         .collect();
                     let _ = reply.send(list);
+                }
+                Command::Icons(ids, reply) => {
+                    let _ = reply.send(self.app_icons(&ids));
                 }
                 Command::Strips(reply) => {
                     let _ = reply.send(self.strip_views());
@@ -2754,6 +2773,34 @@ impl Wm {
                 Command::Quit => self.shutdown(),
             }
         }
+    }
+
+    /// Icons for the apps of these windows, read once per app and cached.
+    fn app_icons(&mut self, ids: &[isize]) -> Vec<AppIcon> {
+        let mut out: Vec<AppIcon> = Vec::new();
+        for &id in ids.iter().take(64) {
+            let win = WinId(id);
+            let exe = match self.meta.get(&win) {
+                Some(m) => m.0.clone(),
+                None => WindowInfo::read(win).exe_name().to_string(),
+            };
+            let key = exe.to_ascii_lowercase();
+            if key.is_empty() || out.iter().any(|i| i.exe.eq_ignore_ascii_case(&exe)) {
+                continue;
+            }
+            let data = self
+                .icons
+                .entry(key)
+                .or_insert_with(|| {
+                    strider_platform::icon::app_icon_rgba(win, 64)
+                        .and_then(|px| png_data_url(&px, 64))
+                })
+                .clone();
+            if let Some(data) = data {
+                out.push(AppIcon { exe, data });
+            }
+        }
+        out
     }
 
     /// Every strip on the current desktop, for the settings Windows page.
@@ -3738,4 +3785,21 @@ mod zone_wm_tests {
         );
         assert_eq!(zone_name(ZoneTemplate::Columns(3)), "3 columns");
     }
+}
+
+/// RGBA pixels as a `data:image/png;base64,...` URL.
+fn png_data_url(rgba: &[u8], size: u32) -> Option<String> {
+    use base64::Engine;
+    let mut buf = Vec::new();
+    {
+        let mut enc = png::Encoder::new(&mut buf, size, size);
+        enc.set_color(png::ColorType::Rgba);
+        enc.set_depth(png::BitDepth::Eight);
+        let mut w = enc.write_header().ok()?;
+        w.write_image_data(rgba).ok()?;
+    }
+    Some(format!(
+        "data:image/png;base64,{}",
+        base64::engine::general_purpose::STANDARD.encode(&buf)
+    ))
 }

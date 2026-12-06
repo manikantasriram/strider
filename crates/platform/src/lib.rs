@@ -10,6 +10,7 @@ pub mod console;
 pub mod dpi;
 pub mod events;
 pub mod host;
+pub mod icon;
 pub mod input;
 pub mod island;
 pub mod monitor;

@@ -382,3 +382,16 @@ button { transition: background-color 140ms var(--ease), color 140ms var(--ease)
   .sk { animation: none; }
   * { transition-duration: 0ms !important; }
 }
+
+/* ---- app icons ---------------------------------------------------------- */
+.app-img { object-fit: contain; background: none !important; image-rendering: auto; filter: drop-shadow(0 1px 1.5px rgba(0, 0, 0, .25)); }
+.row-icon { width: 30px; height: 30px; border-radius: 8px; font-size: 13px; flex: none; }
+.app-chips { flex-wrap: wrap; justify-content: flex-start; gap: 6px; }
+.app-chip {
+  display: inline-flex; align-items: center; gap: 7px; padding: 4px 10px 4px 5px;
+  border: .5px solid var(--chip-line); border-radius: 999px; background: var(--chip); box-shadow: 0 .5px 1px rgba(0, 0, 0, .08);
+  font-size: 12.5px; cursor: default;
+}
+.app-chip:hover { background: color-mix(in srgb, var(--chip) 92%, var(--text)); }
+.app-chip.on { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); font-weight: 600; }
+.chip-icon { width: 20px; height: 20px; border-radius: 5px; font-size: 10px; }
