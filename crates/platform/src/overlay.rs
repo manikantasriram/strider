@@ -49,6 +49,10 @@ pub enum OverlayEvent {
     IndicatorDrag { from: usize, to: usize },
     /// Clicked tab `tab` of tabbed column `column`.
     TabClick { column: usize, tab: usize },
+    /// Picked a window in the overview (or jump search).
+    OverviewPick { win: WinId },
+    /// Closed the overview (or jump search) without picking.
+    OverviewClosed,
 }
 
 /// Magenta: painted pixels of this colour become fully transparent.

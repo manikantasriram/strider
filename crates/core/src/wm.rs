@@ -22,6 +22,7 @@ use strider_layout::layout::{
 use strider_layout::model::{
     Column, ColumnMode, MAX_WEIGHT, MIN_WEIGHT, PinSide, Strip, Tile, WidthSpec, WinId,
 };
+use strider_layout::overview::fit_overview;
 use strider_layout::parking::{is_off_all_monitors, parking_spot, sliver};
 use strider_layout::zones::{ZoneTemplate, zone_at, zone_plan, zone_rects};
 use strider_platform::animator::Animator;
@@ -31,6 +32,7 @@ use strider_platform::host::{self, Host, HostMsg, Mods, SystemChange};
 use strider_platform::island::{Island, IslandDot, IslandModel};
 use strider_platform::monitor::{self, MonitorInfo};
 use strider_platform::overlay::{self, Border, Dims, OverlayEvent, TabBars, TabModel};
+use strider_platform::overview::{Overview, OverviewItem};
 use strider_platform::position::{self, Placed};
 use strider_platform::toast::Toast;
 use strider_platform::vdesk::VirtualDesktops;
@@ -231,6 +233,8 @@ pub enum Action {
     ToggleZones,
     /// Next zone layout (turns zones on if they are off).
     NextZoneLayout,
+    /// Overview: the whole strip zoomed out, live.
+    Overview,
     PopOutLeft,
 }
 
@@ -410,6 +414,13 @@ pub const BINDINGS: &[(Action, Mods, u32, &str, &str)] = &[
     ),
     (Action::ToggleZones, CA, b'Z' as u32, "Z", "zones on/off"),
     (
+        Action::Overview,
+        CA,
+        b'O' as u32,
+        "O",
+        "overview: see every window",
+    ),
+    (
         Action::NextZoneLayout,
         CAS,
         b'Z' as u32,
@@ -427,7 +438,7 @@ pub const BINDINGS: &[(Action, Mods, u32, &str, &str)] = &[
 
 impl Action {
     /// Every action, in the order the settings app lists them.
-    pub const ALL: [Action; 42] = [
+    pub const ALL: [Action; 43] = [
         Action::FocusFirst,
         Action::FocusLast,
         Action::Jump(1),
@@ -443,6 +454,7 @@ impl Action {
         Action::ToggleFloat,
         Action::ToggleZones,
         Action::NextZoneLayout,
+        Action::Overview,
         Action::PopOutLeft,
         Action::FocusLeft,
         Action::FocusRight,
@@ -515,6 +527,7 @@ impl Action {
             Action::ToggleFloat => "toggle-float",
             Action::ToggleZones => "toggle-zones",
             Action::NextZoneLayout => "next-zone-layout",
+            Action::Overview => "overview",
             Action::PopOutLeft => "pop-out-left",
         }
     }
@@ -629,6 +642,8 @@ pub struct Wm {
     toast: Toast,
     /// The zone picker shown while dragging in zone mode.
     zone_overlay: ZoneOverlay,
+    /// The overview (zoomed-out strip).
+    overview: Overview,
     /// Windows waiting for the mouse button to be released before adoption.
     pending_adopt: Vec<WinId>,
     /// Managed windows that are fullscreen right now: left completely alone.
@@ -712,6 +727,7 @@ impl Wm {
             indicator: Island::default(),
             toast: Toast::default(),
             zone_overlay: ZoneOverlay::default(),
+            overview: Overview::default(),
             pending_adopt: Vec::new(),
             fullscreen: Default::default(),
             pending_height: HashMap::new(),
@@ -1602,6 +1618,67 @@ impl Wm {
         self.scroll_and_apply(si);
     }
 
+    /// Open the overview for the current display: every window of its
+    /// strip, live, zoomed out so the whole strip fits.
+    fn open_overview(&mut self) {
+        let Some(si) = self.active_screen() else {
+            return;
+        };
+        let s = &self.screens[si];
+        let placed = if s.strip.zones.is_some() {
+            zone_plan(&s.strip, &s.cfg, &s.area)
+        } else {
+            plan(&s.strip, &s.cfg, &s.area)
+        };
+        let mon = s.monitor.rect;
+        let k = s.monitor.dpi as i32;
+        let wins: Vec<(WinId, Rect)> = placed
+            .iter()
+            .filter_map(|p| p.virt.map(|v| (p.win, v)))
+            .collect();
+        if wins.is_empty() {
+            self.notify("Nothing to show: no windows on this display".into());
+            return;
+        }
+        let virts: Vec<Rect> = wins.iter().map(|(_, r)| *r).collect();
+        let tiles = fit_overview(&virts, mon, 36 * k / 96);
+        let focused = s.strip.focused_win();
+        let items: Vec<OverviewItem> = wins
+            .iter()
+            .zip(tiles)
+            .map(|((w, v), to)| {
+                let real = window::frame_bounds(*w)
+                    .filter(|f| f.intersects(&mon))
+                    .unwrap_or(*v);
+                // A window parked off-screen starts from its tile.
+                let from = if real.intersects(&mon) { real } else { to };
+                OverviewItem {
+                    win: *w,
+                    title: window::title(*w),
+                    app: self
+                        .meta
+                        .get(w)
+                        .map(|m| m.0.trim_end_matches(".exe").to_string())
+                        .unwrap_or_default(),
+                    from,
+                    to,
+                }
+            })
+            .collect();
+        let selected = items
+            .iter()
+            .position(|it| Some(it.win) == focused)
+            .unwrap_or(0);
+        let n = items.len();
+        if self
+            .overview
+            .open(mon, items, selected, self.opts.border_color, 13 * k / 96)
+        {
+            self.indicator.hide();
+            self.log(format!("overview: {n} window(s)"));
+        }
+    }
+
     /// Show a short notice at the bottom of the current display.
     fn notify(&mut self, text: String) {
         let si = self.cur.filter(|c| *c < self.screens.len()).unwrap_or(0);
@@ -1829,6 +1906,14 @@ impl Wm {
             self.toggle_float();
             return;
         }
+        if action == Action::Overview {
+            if self.overview.is_open() {
+                self.overview.close();
+            } else {
+                self.open_overview();
+            }
+            return;
+        }
         let Some(si) = self.active_screen() else {
             return;
         };
@@ -1994,7 +2079,8 @@ impl Wm {
                 | Action::Quit
                 | Action::ToggleFloat
                 | Action::ToggleZones
-                | Action::NextZoneLayout => false,
+                | Action::NextZoneLayout
+                | Action::Overview => false,
             }
         };
         if changed
@@ -2177,6 +2263,32 @@ impl Wm {
             self.log(format!("overlay: {e:?}"));
         }
         match e {
+            OverlayEvent::OverviewPick { win } => {
+                if let Some(si) = self.screen_of(win) {
+                    let strip = &mut self.screens[si].strip;
+                    if let Some(z) = strip.zones.as_mut() {
+                        z.raise(win);
+                    }
+                    strip.focus_win(win);
+                    self.cur = Some(si);
+                    if !position::is_hung(win) {
+                        let _ = position::focus(win);
+                    }
+                    self.log(format!("overview: picked \"{}\"", window::title(win)));
+                    self.scroll_and_apply(si);
+                }
+            }
+            OverlayEvent::OverviewClosed => {
+                self.log("overview: closed");
+                if let Some(w) = self
+                    .cur
+                    .and_then(|c| self.screens.get(c))
+                    .and_then(|s| s.strip.focused_win())
+                    && !position::is_hung(w)
+                {
+                    let _ = position::focus(w);
+                }
+            }
             OverlayEvent::IndicatorClick { column } => {
                 let si = self.indicator_screen;
                 if si < self.screens.len() && column < self.screens[si].strip.len() {

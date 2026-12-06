@@ -14,5 +14,6 @@ pub mod classify;
 pub mod geom;
 pub mod layout;
 pub mod model;
+pub mod overview;
 pub mod parking;
 pub mod zones;

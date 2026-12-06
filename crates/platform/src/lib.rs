@@ -13,6 +13,7 @@ pub mod input;
 pub mod island;
 pub mod monitor;
 pub mod overlay;
+pub mod overview;
 pub mod position;
 pub mod toast;
 pub mod vdesk;
