@@ -250,6 +250,8 @@ struct StatePayload {
     caps_keys: Vec<(String, String)>,
     /// Show the first-run tour (never in test runs limited with --only).
     show_tour: bool,
+    /// The Windows accent colour, "#RRGGBB".
+    system_accent: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -287,6 +289,7 @@ fn get_state(app: AppHandle, state: State<StriderApp>) -> Result<StatePayload, S
         settings_path: Settings::path().display().to_string(),
         version: env!("CARGO_PKG_VERSION").into(),
         show_tour: !settings_tour_done(&state) && only_from_args().is_empty(),
+        system_accent: strider_core::system_accent(),
         caps_keys: strider_core::CAPS_LAYER
             .iter()
             .map(|(_, k, a)| {

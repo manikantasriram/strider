@@ -138,6 +138,19 @@ export default function App() {
     timer.current = setTimeout(() => apply(next), now ? 0 : 150)
   }
 
+  // Your Windows accent colour, unless turned off on the Look page.
+  useEffect(() => {
+    const root = document.documentElement.style
+    const c = boot?.systemAccent
+    if (c && settings?.useSystemAccent !== false) {
+      root.setProperty('--accent', c)
+      root.setProperty('--accent-soft', `color-mix(in srgb, ${c} 20%, transparent)`)
+    } else {
+      root.removeProperty('--accent')
+      root.removeProperty('--accent-soft')
+    }
+  }, [boot?.systemAccent, settings?.useSystemAccent])
+
   const ready = Boolean(settings && report && boot)
   // Show the window only once the first real frame is painted: no white
   // flash and no half-drawn page.
@@ -218,8 +231,8 @@ export default function App() {
           />
         )}
         {page === 'windows' && <Windows paused={paused} settings={settings} update={update} setStatus={setStatus} />}
-        {page === 'look' && <Look settings={settings} update={update} />}
-        {page === 'hotkeys' && <Hotkeys report={report} keys={boot.keys} update={update} settings={settings} capsKeys={boot.capsKeys} />}
+        {page === 'look' && <Look settings={settings} update={update} systemAccent={boot.systemAccent} />}
+        {page === 'hotkeys' && <Hotkeys report={report} keys={boot.keys} update={update} settings={settings} capsKeys={boot.capsKeys} defaults={boot.defaults} />}
         {page === 'zones' && <Zones settings={settings} update={update} />}
         {page === 'rules' && <Rules settings={settings} update={update} />}
         {page === 'displays' && <Displays settings={settings} report={report} update={update} />}
@@ -678,13 +691,18 @@ function Touchpad({ settings, update }) {
   )
 }
 
-function Look({ settings, update }) {
+function Look({ settings, update, systemAccent }) {
   return (
     <>
       <header className="page-head">
         <h1>Look</h1>
         <p>Help your eyes find the window you're working in.</p>
       </header>
+      <Section title="Colour">
+        <Row label="Use my Windows accent colour" sub={systemAccent ? <>Settings match the colour you picked in Windows (<span className="swatch" style={{ background: systemAccent }} /> {systemAccent}).</> : 'Windows has no accent colour set, so Strider blue is used.'}>
+          <Toggle checked={settings.useSystemAccent !== false} onChange={(v) => update({ useSystemAccent: v }, { now: true })} label="Use my Windows accent colour" />
+        </Row>
+      </Section>
       <Section title="Focus border">
         <Row label="Show a border around the focused window">
           <Toggle checked={settings.focusBorder} onChange={(v) => update({ focusBorder: v }, { now: true })} label="Focus border" />
@@ -740,7 +758,20 @@ function formatCombo(mods, key) {
   return [...MODS.filter((m) => mods.has(m)), key].join('+')
 }
 
-function Hotkeys({ report, keys, update, settings, capsKeys = [] }) {
+// Keymap presets (Ctrl+Alt is the "Mod" key: Windows keeps Win+H/J/K/L).
+const VIM_KEYS = {
+  'focus-left': 'Ctrl+Alt+H', 'focus-down': 'Ctrl+Alt+J', 'focus-up': 'Ctrl+Alt+K', 'focus-right': 'Ctrl+Alt+L',
+  'move-left': 'Ctrl+Alt+Shift+H', 'move-down': 'Ctrl+Alt+Shift+J', 'move-up': 'Ctrl+Alt+Shift+K', 'move-right': 'Ctrl+Alt+Shift+L',
+  'jump-search': 'Ctrl+Alt+S',
+}
+const KEY_PRESETS = [
+  { id: 'default', name: 'Default', sub: 'Arrows to move around, the shortcuts Strider ships with.', keys: null },
+  { id: 'vim', name: 'Vim', sub: 'H J K L to focus, Shift to move. Search moves to S.', keys: VIM_KEYS },
+  { id: 'niri', name: 'niri-style', sub: 'Vim keys, plus [ and ] to stack into the neighbour column, R width, F full.', keys: { ...VIM_KEYS, 'stack-left': 'Ctrl+Alt+[', 'stack-right': 'Ctrl+Alt+]', 'width-up': 'Ctrl+Alt+R', 'toggle-full': 'Ctrl+Alt+F' } },
+  { id: 'paperwm', name: 'PaperWM-style', sub: 'Comma and period to focus, Shift to move, R width, C centre.', keys: { 'focus-left': 'Ctrl+Alt+,', 'focus-right': 'Ctrl+Alt+.', 'move-left': 'Ctrl+Alt+Shift+,', 'move-right': 'Ctrl+Alt+Shift+.', 'width-up': 'Ctrl+Alt+R', 'center': 'Ctrl+Alt+C' } },
+]
+
+function Hotkeys({ report, keys, update, settings, capsKeys = [], defaults = {} }) {
   // The combos active right now; editing one row sends all of them.
   const active = Object.fromEntries(report.hotkeys.filter((h) => h.combo).map((h) => [h.action, h.combo]))
   const capsOn = settings.capsLayer !== false
@@ -769,6 +800,19 @@ function Hotkeys({ report, keys, update, settings, capsKeys = [] }) {
             ))}
           </div>
         )}
+      </Section>
+      <Section title="Presets" hint="One click sets the Ctrl+Alt shortcuts below to a familiar style. Only the keys each preset is about change; everything else keeps its shortcut.">
+        <div className="preset-grid">
+          {KEY_PRESETS.map((p) => (
+            <button key={p.id} className="preset-card" onClick={() => {
+              const map = p.keys ? { ...defaults, ...p.keys } : {}
+              update({ hotkeys: map }, { now: true })
+            }}>
+              <span className="preset-name">{p.name}</span>
+              <span className="preset-sub">{p.sub}</span>
+            </button>
+          ))}
+        </div>
       </Section>
       <h2 className="sub-head">Ctrl+Alt shortcuts</h2>
       <section className="section">

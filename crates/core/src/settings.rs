@@ -79,6 +79,8 @@ pub struct Settings {
     /// The first-run tour in settings has been seen (or skipped).
     #[serde(default)]
     pub tour_done: bool,
+    /// Settings use the Windows accent colour (otherwise Strider blue).
+    pub use_system_accent: bool,
     /// The one-time "hold CapsLock to see every shortcut" tip was shown.
     #[serde(default)]
     pub hint_shown: bool,
@@ -192,6 +194,7 @@ impl Default for Settings {
             settings_version: SETTINGS_VERSION,
             autostart_initialized: false,
             tour_done: false,
+            use_system_accent: true,
             hint_shown: false,
         }
     }
@@ -387,6 +390,10 @@ pub fn key_names() -> Vec<(String, u32)> {
         ("=", 0xBB),
         ("-", 0xBD),
         ("Space", 0x20),
+        // PaperWM-style presets use comma and period.
+        (",", 0xBC),
+        (".", 0xBE),
+        ("/", 0xBF),
     ] {
         keys.push((name.into(), vk));
     }

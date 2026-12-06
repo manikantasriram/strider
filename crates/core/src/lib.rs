@@ -138,6 +138,11 @@ pub fn touchpad_present() -> bool {
     strider_platform::touchpad::present()
 }
 
+/// The Windows accent colour as "#RRGGBB", if set.
+pub fn system_accent() -> Option<String> {
+    strider_platform::registry::accent_color().map(|c| format!("#{c:06X}"))
+}
+
 /// Run the window manager on this thread until the user quits.
 pub fn run(opts: Options) -> Result<(), String> {
     run_inner(opts, None, None)
