@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import { Archivo } from 'next/font/google';
 import { Analytics } from '@vercel/analytics/next';
-import { DESCRIPTION, SITE_URL } from './site';
+import { ANALYTICS, DESCRIPTION, SITE_URL } from './site';
 import './globals.css';
 
 // Self-hosted at build time (visitors never contact Google). The width axis gives the extra-wide headlines.
@@ -68,7 +68,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         </a>
         {children}
         {/* Vercel Web Analytics: cookieless page-view counts; no personal data */}
-        <Analytics />
+        {ANALYTICS && <Analytics />}
       </body>
     </html>
   );

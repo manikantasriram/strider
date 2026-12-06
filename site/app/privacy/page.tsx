@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { LegalPage } from '../components/Chrome';
-import { AUTHOR, SUPPORT_EMAIL } from '../site';
+import { AUTHOR, PROVIDER, PROVIDER_START, SUPPORT_EMAIL } from '../site';
 
 export const metadata: Metadata = {
   title: 'Privacy policy',
@@ -25,16 +25,16 @@ export default function Privacy() {
         </li>
         <li>
           <strong>Licence checks.</strong> When you activate, check or deactivate a licence, Strider sends the licence key and a device name (so you can
-          tell your two activations apart) to our payment provider, Lemon Squeezy, over an encrypted connection. Nothing else is sent. During the free
+          tell your two activations apart) to {PROVIDER}, which sells and manages licences for us, over an encrypted connection. Nothing else is sent. During the free
           trial Strider does not go online at all.
         </li>
       </ul>
 
       <h2>Buying a licence</h2>
       <p>
-        Purchases are handled by Lemon Squeezy, which acts as the merchant of record. When you buy, Lemon Squeezy collects your name, email address,
+        Purchases are handled by {PROVIDER}, which acts as the merchant of record. When you buy, {PROVIDER_START} collects your name, email address,
         billing country and payment details to take the payment, calculate tax and send your receipt and licence key. We receive your name, email
-        address and order details so we can help with support and refunds. We never see your card details. Lemon Squeezy’s own privacy policy applies
+        address and order details so we can help with support and refunds. We never see your card details. {PROVIDER_START}’s own privacy policy applies
         to the checkout.
       </p>
 

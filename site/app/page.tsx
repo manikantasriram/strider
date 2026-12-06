@@ -3,7 +3,7 @@ import StripDemo from './components/StripDemo';
 import { BentoArt, StacksArt, StripArt, WidthsArt, ZonesArt, icons } from './components/Diagrams';
 import { BuyButton, DownloadButtons } from './components/GetButtons';
 import LaunchPrice, { LaunchNote } from './components/LaunchPrice';
-import { DEVICES_PER_LICENCE, LAUNCH_BUYERS, SUPPORT_EMAIL, TAGLINE, TRIAL_DAYS, VIDEO_POSTER, VIDEO_SRC } from './site';
+import { PROVIDER, DEVICES_PER_LICENCE, LAUNCH_BUYERS, SUPPORT_EMAIL, TAGLINE, TRIAL_DAYS, VIDEO_POSTER, VIDEO_SRC } from './site';
 
 const Check = (
   <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
@@ -397,7 +397,7 @@ export default function Home() {
                 <div className="cta-row">
                   <BuyButton primary />
                 </div>
-                <p className="cta-note">Secure checkout by Lemon Squeezy, which handles payment, tax and your receipt.</p>
+                <p className="cta-note">Secure checkout by {PROVIDER}, which handles payment, tax and your receipt.</p>
               </div>
               <div className="price-side">
                 <ul className="checks">

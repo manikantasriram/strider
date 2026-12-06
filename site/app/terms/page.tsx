@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { LegalPage } from '../components/Chrome';
-import { AUTHOR, DEVICES_PER_LICENCE, SUPPORT_EMAIL, TRIAL_DAYS } from '../site';
+import { AUTHOR, DEVICES_PER_LICENCE, PROVIDER, SUPPORT_EMAIL, TRIAL_DAYS } from '../site';
 
 export const metadata: Metadata = {
   title: 'Terms and refunds',
@@ -31,7 +31,7 @@ export default function Terms() {
 
       <h2>Payment</h2>
       <p>
-        Orders are processed by Lemon Squeezy, our merchant of record, which handles payment, sales tax and VAT, and receipts. Its buyer terms apply to
+        Orders are processed by {PROVIDER}, our merchant of record, which handles payment, sales tax and VAT, and receipts. Its buyer terms apply to
         the purchase. Prices are shown in US dollars; your bank may convert them.
       </p>
 
@@ -39,7 +39,7 @@ export default function Terms() {
       <p>
         If Strider is not right for you, email <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a> within 14 days of your purchase with your order
         email or number, and you will get a full refund. No reason is needed. The licence key is deactivated once the refund is made. Refunds are paid
-        back to the original payment method through Lemon Squeezy; how long they take to appear depends on your bank.
+        back to the original payment method through {PROVIDER}; how long they take to appear depends on your bank.
       </p>
 
       <h2>Updates and support</h2>
