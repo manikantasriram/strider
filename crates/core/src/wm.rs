@@ -3576,6 +3576,33 @@ impl Wm {
             });
             if stacked && actual.h > target.h + 2 {
                 match self.pending_height.get(&win) {
+                    Some(&seen)
+                        if (seen - actual.h).abs() <= 1
+                            && self.screens[si].strip.bento.is_some()
+                            && !self.screens[si].strip.solo.contains(&win) =>
+                    {
+                        // In a bento grid every window must stay visible:
+                        // give it a full-height column instead of tabs.
+                        self.pending_height.remove(&win);
+                        let strip = &mut self.screens[si].strip;
+                        strip.solo.push(win);
+                        strip.reflow_bento();
+                        let app = self
+                            .meta
+                            .get(&win)
+                            .map(|m| m.0.trim_end_matches(".exe").to_string())
+                            .unwrap_or_else(|| window::title(win));
+                        self.log(format!(
+                            "\"{}\" won't shrink to a grid cell ({}px tall, wanted {}px); it gets its own column",
+                            window::title(win),
+                            actual.h,
+                            target.h
+                        ));
+                        self.notify(format!(
+                            "{app} can't get any shorter, so it has its own column in the grid"
+                        ));
+                        adopted = Some(si);
+                    }
                     Some(&seen) if (seen - actual.h).abs() <= 1 => {
                         self.pending_height.remove(&win);
                         if let Some((c, _)) = self.screens[si].strip.tile_of(win) {

@@ -156,6 +156,10 @@ pub struct Strip {
     pub bento: Option<BentoLayout>,
     /// Set while this display uses zones instead of the scrolling strip.
     pub zones: Option<crate::zones::ZoneState>,
+    /// Windows that won't shrink to a bento cell (their app has a minimum
+    /// height): bento gives each a full-height column instead of hiding it
+    /// behind a tab.
+    pub solo: Vec<WinId>,
 }
 
 impl Strip {
@@ -248,6 +252,7 @@ impl Strip {
         if let Some(z) = self.zones.as_mut() {
             z.forget(win);
         }
+        self.solo.retain(|w| *w != win);
         let Some((c, t)) = self.tile_of(win) else {
             return false;
         };
@@ -487,7 +492,24 @@ impl Strip {
         if entering || self.before_bento.is_empty() {
             self.before_bento = own;
         }
+        // Windows that refused to shrink to a grid cell before get a
+        // full-height column each; the rest share the other columns.
+        let (solo, rest): (Vec<WinId>, Vec<WinId>) =
+            wins.iter().partition(|w| self.solo.contains(w));
         let out = match layout {
+            BentoLayout::Grid if !solo.is_empty() => {
+                let total = bento_columns(n).max(solo.len() + usize::from(!rest.is_empty()));
+                let share = 1.0 / total as f32;
+                let mut cols: Vec<Column> = solo
+                    .iter()
+                    .map(|w| Column::new(*w, WidthSpec::Fraction(share)))
+                    .collect();
+                if !rest.is_empty() {
+                    let rest_cols = total - solo.len();
+                    cols.extend(grid_columns(&rest, rest_cols, share * rest_cols as f32));
+                }
+                cols
+            }
             BentoLayout::Grid => grid_columns(&wins, bento_columns(n), 1.0),
             BentoLayout::Columns => wins
                 .iter()
@@ -498,9 +520,19 @@ impl Strip {
                 let main = focused.filter(|w| wins.contains(w)).unwrap_or(wins[0]);
                 wins.retain(|w| *w != main);
                 let mut cols = vec![Column::new(main, WidthSpec::Fraction(0.6))];
-                let k = wins.len();
-                let side = k.div_ceil(3).clamp(1, 3);
-                cols.extend(grid_columns(&wins, side, 0.4));
+                // Windows that can't shrink get a full-height side column.
+                let (tall, small): (Vec<WinId>, Vec<WinId>) =
+                    wins.iter().partition(|w| self.solo.contains(w));
+                let side = small.len().div_ceil(3).clamp(1, 3) * usize::from(!small.is_empty());
+                let n_side = (side + tall.len()).max(1);
+                let each = 0.4 / n_side as f32;
+                cols.extend(
+                    tall.iter()
+                        .map(|w| Column::new(*w, WidthSpec::Fraction(each))),
+                );
+                if !small.is_empty() {
+                    cols.extend(grid_columns(&small, side, each * side as f32));
+                }
                 cols
             }
         };
@@ -690,6 +722,39 @@ mod tests {
     use super::*;
 
     const HALF: WidthSpec = WidthSpec::Fraction(0.5);
+
+    #[test]
+    fn bento_gives_a_window_that_cannot_shrink_its_own_full_height_column() {
+        // 3 windows normally make a 2x2-style grid with two stacked.
+        let mut s = strip_of(3);
+        s.solo.push(WinId(1));
+        assert!(s.bento());
+        // Window 1 alone at full height; 2 and 3 share the other column.
+        assert_eq!(shape(&s), vec![vec![1], vec![2, 3]]);
+        let total: f32 = s
+            .columns
+            .iter()
+            .map(|c| match c.width {
+                WidthSpec::Fraction(f) => f,
+                _ => 0.0,
+            })
+            .sum();
+        assert!((total - 1.0).abs() < 1e-4, "fits one screen: {total}");
+        // Every window is visible: no column is tabbed.
+        assert!(s.columns.iter().all(|c| c.mode == ColumnMode::Stacked));
+        // Focus layout: the stubborn window also gets its own side column.
+        let mut f = strip_of(4);
+        f.solo.push(WinId(3));
+        assert!(f.bento_with(BentoLayout::Focus));
+        assert!(
+            f.columns
+                .iter()
+                .any(|c| c.tiles.len() == 1 && c.win() == WinId(3))
+        );
+        // Closing it forgets it.
+        f.remove(WinId(3));
+        assert!(f.solo.is_empty());
+    }
 
     #[test]
     fn restore_like_brings_back_the_old_arrangement() {
