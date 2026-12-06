@@ -400,3 +400,10 @@ button { transition: background-color 140ms var(--ease), color 140ms var(--ease)
 .fingers { display: inline-flex; gap: 3px; padding: 4px 6px; border-radius: 7px; background: var(--fill); }
 .fingers i { width: 7px; height: 12px; border-radius: 4px; background: var(--accent); display: block; }
 .gesture-arrow { min-width: 34px; text-align: center; color: var(--accent); font-weight: 700; letter-spacing: -.05em; }
+/* ---- CapsLock layer ------------------------------------------------------ */
+.caps-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 2px 18px; padding: 8px 16px 14px; border-top: .5px solid var(--sep); }
+.caps-item { display: flex; align-items: center; gap: 10px; padding: 6px 0; min-width: 0; }
+.caps-combo { display: inline-flex; gap: 4px; flex: none; min-width: 118px; }
+.caps-what { color: var(--sub); font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.caps-what::first-letter { text-transform: uppercase; }
+.sub-head { font-size: 13px; font-weight: 600; margin: 4px 0 7px 4px; }

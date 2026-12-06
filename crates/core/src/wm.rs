@@ -22,6 +22,7 @@ use strider_layout::layout::{
 };
 use strider_layout::model::{
     Column, ColumnMode, MAX_WEIGHT, MIN_WEIGHT, PinSide, Strip, Tile, WidthSpec, WinId,
+    restore_like,
 };
 use strider_layout::overview::fit_overview;
 use strider_layout::parking::{is_off_all_monitors, parking_spot, sliver};
@@ -94,6 +95,8 @@ pub struct Options {
     pub zone_snap_shift: bool,
     /// Three- and four-finger touchpad swipes.
     pub gestures: bool,
+    /// CapsLock + one key runs actions (the two-key layer).
+    pub caps_layer: bool,
     /// Start paused: touch no windows until resumed (the trial has ended).
     pub start_paused: bool,
 }
@@ -126,6 +129,7 @@ impl Default for Options {
             zone_template: ZoneTemplate::Priority,
             zone_snap_shift: true,
             gestures: true,
+            caps_layer: true,
             start_paused: false,
         };
         Settings::default().apply_to(&mut o);
@@ -311,6 +315,8 @@ pub enum Action {
     /// Jump search: type to find any window.
     JumpSearch,
     PopOutLeft,
+    /// Undo the last layout change.
+    Undo,
 }
 
 const JUMP_IDS: [&str; 9] = [
@@ -495,11 +501,13 @@ pub const BINDINGS: &[(Action, Mods, u32, &str, &str)] = &[
         "O",
         "overview: see every window",
     ),
+    // Ctrl+Alt+Space is often taken (the Claude app's quick entry, launchers),
+    // so jump search defaults to J; CapsLock+Space works too.
     (
         Action::JumpSearch,
         CA,
-        0x20,
-        "Space",
+        b'J' as u32,
+        "J",
         "jump search: find any window",
     ),
     (
@@ -516,11 +524,18 @@ pub const BINDINGS: &[(Action, Mods, u32, &str, &str)] = &[
         "[",
         "pop out of stack to the left",
     ),
+    (
+        Action::Undo,
+        CA,
+        b'U' as u32,
+        "U",
+        "undo the last layout change",
+    ),
 ];
 
 impl Action {
     /// Every action, in the order the settings app lists them.
-    pub const ALL: [Action; 44] = [
+    pub const ALL: [Action; 45] = [
         Action::FocusFirst,
         Action::FocusLast,
         Action::Jump(1),
@@ -538,6 +553,7 @@ impl Action {
         Action::NextZoneLayout,
         Action::Overview,
         Action::JumpSearch,
+        Action::Undo,
         Action::PopOutLeft,
         Action::FocusLeft,
         Action::FocusRight,
@@ -613,6 +629,7 @@ impl Action {
             Action::Overview => "overview",
             Action::JumpSearch => "jump-search",
             Action::PopOutLeft => "pop-out-left",
+            Action::Undo => "undo",
         }
     }
 
@@ -737,6 +754,11 @@ pub struct Wm {
     cheatsheet: CheatSheet,
     /// Windows in the order they were last focused (most recent first).
     recent: Vec<WinId>,
+    /// When each window joined a strip (to tell a user's maximize from an
+    /// app that opens maximized).
+    managed_since: HashMap<WinId, Instant>,
+    /// Layout before recent changes, newest last (Ctrl+Alt+U).
+    undo: Vec<UndoStep>,
     /// The touchpad swipe in progress: fingers and direction.
     gesture: Option<(u8, Axis)>,
     /// App icons for settings, as PNG data URLs, by lower-case exe name.
@@ -828,6 +850,8 @@ impl Wm {
             search: Search::default(),
             cheatsheet: CheatSheet::default(),
             recent: Vec::new(),
+            managed_since: HashMap::new(),
+            undo: Vec::new(),
             gesture: None,
             icons: HashMap::new(),
             pending_adopt: Vec::new(),
@@ -1016,6 +1040,29 @@ impl Wm {
                 ok: true,
                 note: None,
             };
+            // A saved combo that is just the default plus Win was Strider's
+            // own fallback (the default was taken once, e.g. by another
+            // copy of Strider). Take the plain default back when it's free.
+            let default = action.default_combo();
+            let our_fallback = !fallback
+                && combo.mods.win
+                && !default.mods.win
+                && combo
+                    == (Combo {
+                        mods: Mods {
+                            win: true,
+                            ..default.mods
+                        },
+                        ..default
+                    });
+            if our_fallback && register(default) {
+                status.combo = default.name();
+                status.requested = default.name();
+                status.note = Some("back to the default (it's free again)".into());
+                self.bound.push((id, action));
+                statuses.push(status);
+                continue;
+            }
             if !register(combo) {
                 status.ok = false;
                 let retry = if fallback {
@@ -1234,6 +1281,7 @@ impl Wm {
                 self.orig_h.entry(*id).or_insert(frame.h);
                 self.meta
                     .insert(*id, (info.exe_name().to_string(), info.class.clone()));
+                self.managed_since.insert(*id, Instant::now());
                 restored += 1;
             }
             let strip = &mut self.screens[si].strip;
@@ -1344,6 +1392,7 @@ impl Wm {
         }
         let si = self.screen_index(mi, desk);
         rescue::remember(win, wr, position::is_maximized(win));
+        self.managed_since.insert(win, Instant::now());
         self.meta
             .insert(win, (info.exe_name().to_string(), info.class.clone()));
         self.orig_h.entry(win).or_insert(frame.h);
@@ -1454,7 +1503,7 @@ impl Wm {
             Input::Host(HostMsg::Timer(ZONE_DRAG_TIMER)) => self.zone_drag_tick(),
             Input::Host(HostMsg::Timer(CHEAT_TIMER)) => {
                 self.host.kill_timer(CHEAT_TIMER);
-                if overlay::modifiers_held() {
+                if overlay::modifiers_held() || strider_platform::input::layer_held() {
                     self.show_cheatsheet();
                 }
             }
@@ -1467,6 +1516,7 @@ impl Wm {
             Input::Host(HostMsg::Overlay(e)) => self.on_overlay(e),
             Input::Host(HostMsg::Scroll(u)) => self.on_scroll(u),
             Input::Host(HostMsg::Gesture(g)) => self.on_gesture(g),
+            Input::Host(HostMsg::Layer(vk)) => self.on_layer(vk),
             Input::Host(HostMsg::System(c)) => self.on_system(c),
             Input::Host(HostMsg::QuitRequested) => self.shutdown(),
         }
@@ -1520,6 +1570,7 @@ impl Wm {
                     rescue::forget(ev.win);
                     self.last_virtual.remove(&ev.win);
                     self.meta.remove(&ev.win);
+                    self.managed_since.remove(&ev.win);
                 }
                 // A window cloaked because the user switched virtual desktops
                 // keeps its place in that desktop's strip.
@@ -1586,6 +1637,27 @@ impl Wm {
                     self.dragging = None;
                     self.drag_end(ev.win);
                 }
+            }
+            // The user maximized a tiled window (button, double-click or
+            // Win+Up): leave it alone like a fullscreen one, so the border
+            // goes and Strider doesn't push it back, until it's restored.
+            // Windows that open maximized are still tiled as before.
+            LocationChange
+                if managed.is_some()
+                    && !self.fullscreen.contains(&ev.win)
+                    && self
+                        .managed_since
+                        .get(&ev.win)
+                        .is_some_and(|t| t.elapsed() > Duration::from_millis(1500))
+                    && position::is_maximized(ev.win) =>
+            {
+                self.fullscreen.insert(ev.win);
+                self.log(format!(
+                    "\"{}\" was maximized; leaving it alone until it's restored",
+                    window::title(ev.win)
+                ));
+                self.host.set_timer(FULLSCREEN_TIMER, 700);
+                self.refresh_overlays(None);
             }
             _ => {}
         }
@@ -1664,7 +1736,10 @@ impl Wm {
             .fullscreen
             .iter()
             .copied()
-            .filter(|w| !window::frame_bounds(*w).is_some_and(|f| self.covers_a_monitor(&f)))
+            .filter(|w| {
+                !position::is_maximized(*w)
+                    && !window::frame_bounds(*w).is_some_and(|f| self.covers_a_monitor(&f))
+            })
             .collect();
         for w in &back {
             self.fullscreen.remove(w);
@@ -1948,11 +2023,38 @@ impl Wm {
             return;
         };
         let (work, k) = (s.area.work, s.monitor.dpi as i32);
-        let entries = self.cheatsheet_entries();
+        let caps = strider_platform::input::layer_held();
+        let entries = if caps {
+            CAPS_LAYER
+                .iter()
+                .filter(|(_, _, a)| !matches!(a, Action::Jump(n) if *n > 1))
+                .map(|(_, k, a)| {
+                    let what = match a {
+                        Action::Bento => "bento grid / pop out all".to_string(),
+                        Action::Jump(1) => "jump to window 1-9".to_string(),
+                        _ => a.label().to_string(),
+                    };
+                    (
+                        if *k == "1" {
+                            "1-9".to_string()
+                        } else {
+                            k.to_string()
+                        },
+                        what,
+                    )
+                })
+                .collect()
+        } else {
+            self.cheatsheet_entries()
+        };
         let bg = parse_color_or(&self.opts.indicator_style.background_color, 0x1C1C1E);
         self.cheatsheet.show(
             work,
-            "Strider shortcuts  ·  hold Ctrl+Alt and press:",
+            if caps {
+                "Strider shortcuts  ·  hold CapsLock and press:"
+            } else {
+                "Strider shortcuts  ·  hold Ctrl+Alt and press:"
+            },
             &entries,
             self.opts.border_color,
             bg,
@@ -2205,6 +2307,10 @@ impl Wm {
             }
             return;
         }
+        if action == Action::Undo {
+            self.undo();
+            return;
+        }
         let Some(si) = self.active_screen() else {
             return;
         };
@@ -2259,6 +2365,7 @@ impl Wm {
                 return;
             }
         }
+        let before = self.screens[si].strip.clone();
         let presets = self.opts.presets.clone();
         let mut focus_after = false;
         let changed = {
@@ -2372,7 +2479,8 @@ impl Wm {
                 | Action::ToggleZones
                 | Action::NextZoneLayout
                 | Action::Overview
-                | Action::JumpSearch => false,
+                | Action::JumpSearch
+                | Action::Undo => false,
             }
         };
         if changed
@@ -2390,6 +2498,22 @@ impl Wm {
             )
         {
             self.screens[si].strip.bento = None;
+        }
+        // Focus moves and scrolling aren't undo steps; arrangement changes are.
+        if changed
+            && !matches!(
+                action,
+                Action::FocusLeft
+                    | Action::FocusRight
+                    | Action::FocusUp
+                    | Action::FocusDown
+                    | Action::FocusFirst
+                    | Action::FocusLast
+                    | Action::Jump(_)
+                    | Action::Center
+            )
+        {
+            self.push_undo(si, before, action.label());
         }
         if action == Action::NextDisplay {
             self.send_to_next_display(si);
@@ -2474,6 +2598,25 @@ impl Wm {
         self.apply();
         self.show_indicator(si);
         self.host.set_timer(PAN_TIMER, 160);
+    }
+
+    /// CapsLock + a key (the two-key layer). B toggles bento / pop out all.
+    fn on_layer(&mut self, vk: u32) {
+        if !self.opts.caps_layer {
+            return;
+        }
+        let Some(mut action) = caps_action(vk) else {
+            return;
+        };
+        if action == Action::Bento
+            && self
+                .active_screen()
+                .is_some_and(|si| self.screens[si].strip.bento.is_some())
+        {
+            action = Action::PopOutAll;
+        }
+        self.log(format!("capslock layer: {}", action.id()));
+        self.on_action(action);
     }
 
     /// A touchpad swipe (precision touchpads, three or four fingers):
@@ -2962,6 +3105,60 @@ impl Wm {
             .collect()
     }
 
+    /// Remember `before` as the layout to go back to on undo.
+    fn push_undo(&mut self, si: usize, before: Strip, label: &'static str) {
+        if before == self.screens[si].strip {
+            return;
+        }
+        let s = &self.screens[si];
+        self.undo.push(UndoStep {
+            monitor: s.monitor.name.clone(),
+            desktop: s.desktop,
+            strip: before,
+            label,
+        });
+        if self.undo.len() > UNDO_STEPS {
+            self.undo.remove(0);
+        }
+    }
+
+    /// Ctrl+Alt+U: put this screen's strip back as it was before the last
+    /// change. Windows closed since are skipped; new ones keep their place.
+    fn undo(&mut self) {
+        let Some(si) = self.active_screen() else {
+            return;
+        };
+        let (monitor, desktop) = (
+            self.screens[si].monitor.name.clone(),
+            self.screens[si].desktop,
+        );
+        while let Some(pos) = self
+            .undo
+            .iter()
+            .rposition(|u| u.monitor == monitor && u.desktop == desktop)
+        {
+            let step = self.undo.remove(pos);
+            let restored = restore_like(&self.screens[si].strip, &step.strip);
+            if restored == self.screens[si].strip {
+                continue; // that change was already undone some other way
+            }
+            self.screens[si].strip = restored;
+            if self.screens[si].strip.bento.is_some() {
+                self.screens[si].strip.reflow_bento();
+            }
+            self.log(format!("undo: {}", step.label));
+            self.notify(format!("Undo: {}", step.label));
+            if let Some(w) = self.screens[si].strip.focused_win()
+                && !position::is_hung(w)
+            {
+                let _ = position::focus(w);
+            }
+            self.scroll_and_apply(si);
+            return;
+        }
+        self.notify("Nothing to undo".to_string());
+    }
+
     /// Focus `win` (scrolling it into view), then apply `op` to it.
     fn window_op(&mut self, win: WinId, op: WinOp) -> bool {
         let Some(si) = self.screen_of(win) else {
@@ -2990,11 +3187,13 @@ impl Wm {
             }
             WinOp::Width(f) => {
                 let f = f.clamp(0.1, 2.0);
+                let before = self.screens[si].strip.clone();
                 let strip = &mut self.screens[si].strip;
                 if let Some(c) = strip.index_of(win).and_then(|i| strip.columns.get_mut(i)) {
                     c.width = WidthSpec::Fraction(f);
                     c.restore_width = None;
                 }
+                self.push_undo(si, before, "width change");
                 self.log(format!(
                     "settings: width {:.0}% for \"{}\"",
                     f * 100.0,
@@ -3904,4 +4103,110 @@ fn png_data_url(rgba: &[u8], size: u32) -> Option<String> {
         "data:image/png;base64,{}",
         base64::engine::general_purpose::STANDARD.encode(&buf)
     ))
+}
+
+/// How many layout changes Ctrl+Alt+U can go back through.
+const UNDO_STEPS: usize = 30;
+
+/// One screen's strip before a change (see `Wm::undo`).
+struct UndoStep {
+    monitor: String,
+    desktop: u128,
+    strip: Strip,
+    label: &'static str,
+}
+
+/// The CapsLock layer: hold CapsLock and press one key. Exactly two keys for
+/// every action, and none clash with apps (CapsLock isn't a shortcut key).
+/// (virtual-key code, key as shown, action)
+pub const CAPS_LAYER: &[(u32, &str, Action)] = &[
+    (0x25, "Left", Action::FocusLeft),
+    (0x27, "Right", Action::FocusRight),
+    (0x26, "Up", Action::FocusUp),
+    (0x28, "Down", Action::FocusDown),
+    (0x41, "A", Action::MoveLeft),
+    (0x44, "D", Action::MoveRight),
+    (0x57, "W", Action::MoveUp),
+    (0x53, "S", Action::MoveDown),
+    (0x52, "R", Action::CycleWidth),
+    (0x45, "E", Action::CycleWidthBack),
+    (0x46, "F", Action::ToggleFull),
+    (0x43, "C", Action::Center),
+    (0xDB, "[", Action::StackLeft),
+    (0xDD, "]", Action::StackRight),
+    (0x58, "X", Action::PopOut),
+    (0x54, "T", Action::ToggleTabs),
+    (0x42, "B", Action::Bento),
+    (0xBC, ",", Action::PinLeft),
+    (0xBE, ".", Action::PinRight),
+    (0x4D, "M", Action::NextDisplay),
+    (0x5A, "Z", Action::ToggleZones),
+    (0x09, "Tab", Action::NextZoneLayout),
+    (0x4F, "O", Action::Overview),
+    (0x20, "Space", Action::JumpSearch),
+    (0x55, "U", Action::Undo),
+    (0x0D, "Enter", Action::ToggleFloat),
+    (0xBB, "=", Action::Taller),
+    (0xBD, "-", Action::Shorter),
+    (0x30, "0", Action::EqualizeHeights),
+    (0x24, "Home", Action::FocusFirst),
+    (0x23, "End", Action::FocusLast),
+    (0x31, "1", Action::Jump(1)),
+    (0x32, "2", Action::Jump(2)),
+    (0x33, "3", Action::Jump(3)),
+    (0x34, "4", Action::Jump(4)),
+    (0x35, "5", Action::Jump(5)),
+    (0x36, "6", Action::Jump(6)),
+    (0x37, "7", Action::Jump(7)),
+    (0x38, "8", Action::Jump(8)),
+    (0x39, "9", Action::Jump(9)),
+];
+
+/// The action for CapsLock + `vk`, if any.
+pub fn caps_action(vk: u32) -> Option<Action> {
+    CAPS_LAYER
+        .iter()
+        .find(|(k, _, _)| *k == vk)
+        .map(|(_, _, a)| *a)
+}
+#[cfg(test)]
+mod caps_layer_tests {
+    use super::*;
+
+    #[test]
+    fn every_capslock_key_is_unique_and_maps_to_one_action() {
+        let mut seen = std::collections::HashSet::new();
+        for (vk, name, _) in CAPS_LAYER {
+            assert!(seen.insert(*vk), "{name} is used twice");
+            assert!(*vk != 0x14 && !name.is_empty());
+        }
+        assert_eq!(caps_action(0x42), Some(Action::Bento));
+        assert_eq!(caps_action(0x55), Some(Action::Undo));
+        assert_eq!(caps_action(0x39), Some(Action::Jump(9)));
+        assert_eq!(
+            caps_action(0x51),
+            None,
+            "Q is left free (no quit by accident)"
+        );
+    }
+
+    #[test]
+    fn the_layer_covers_every_everyday_action() {
+        let covered: Vec<Action> = CAPS_LAYER.iter().map(|(_, _, a)| *a).collect();
+        for a in Action::ALL {
+            let rare = matches!(
+                a,
+                Action::Quit
+                    | Action::ToggleBorder
+                    | Action::ToggleDim
+                    | Action::PopOutLeft
+                    | Action::PopOutAll
+            );
+            assert!(
+                rare || covered.contains(&a),
+                "{} has no CapsLock key",
+                a.id()
+            );
+        }
+    }
 }

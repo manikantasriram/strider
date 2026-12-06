@@ -35,6 +35,8 @@ const WM_APP_WAKE: u32 = WM_APP + 3;
 pub(crate) const WM_APP_SCROLL: u32 = WM_APP + 4;
 /// Ctrl+Alt went down alone (wParam 1) or the hold ended (0).
 pub(crate) const WM_APP_MODS: u32 = WM_APP + 5;
+/// CapsLock + a key (wParam = the virtual key), posted by the input thread.
+pub(crate) const WM_APP_LAYER: u32 = WM_APP + 6;
 
 #[derive(Clone, Copy, Debug)]
 pub enum HostMsg {
@@ -48,6 +50,8 @@ pub enum HostMsg {
     Mods(bool),
     /// A three- or four-finger touchpad swipe (see `touchpad`).
     Gesture(strider_layout::gesture::Gesture),
+    /// CapsLock + this virtual key (the two-key Strider layer).
+    Layer(u32),
     QuitRequested,
     /// The user clicked or dragged on one of our overlays.
     Overlay(crate::overlay::OverlayEvent),
@@ -139,6 +143,7 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) 
         WM_APP_WAKE => Some(HostMsg::Wake),
         WM_APP_SCROLL => Some(HostMsg::Scroll(wp.0 as isize as i32)),
         WM_APP_MODS => Some(HostMsg::Mods(wp.0 != 0)),
+        WM_APP_LAYER => Some(HostMsg::Layer(wp.0 as u32)),
         _ => None,
     };
     let m = m.or_else(|| system_change(msg, wp));

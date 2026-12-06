@@ -242,6 +242,8 @@ struct StatePayload {
     autostart: bool,
     settings_path: String,
     version: String,
+    /// CapsLock + key shortcuts: (key, what it does).
+    caps_keys: Vec<(String, String)>,
 }
 
 #[derive(Serialize)]
@@ -278,6 +280,17 @@ fn get_state(app: AppHandle, state: State<StriderApp>) -> Result<StatePayload, S
         autostart: app.autolaunch().is_enabled().unwrap_or(false),
         settings_path: Settings::path().display().to_string(),
         version: env!("CARGO_PKG_VERSION").into(),
+        caps_keys: strider_core::CAPS_LAYER
+            .iter()
+            .map(|(_, k, a)| {
+                let what = if *a == Action::Bento {
+                    "bento grid / pop out all".to_string()
+                } else {
+                    a.label().to_string()
+                };
+                (k.to_string(), what)
+            })
+            .collect(),
     })
 }
 
@@ -550,7 +563,39 @@ fn list_windows(state: State<StriderApp>) -> Result<Vec<strider_core::AppWindow>
     state.core.ask(Command::Windows).ok_or_else(no_answer)
 }
 
+/// Debug builds only, for the licensing tests: `--license status`,
+/// `--license activate <key>`, `--license check`, `--license deactivate`.
+/// Prints `<state json>` or `error: <message>` and exits. Never in release.
+#[cfg(debug_assertions)]
+fn license_cli(args: &[String]) -> bool {
+    let Some(i) = args.iter().position(|a| a == "--license") else {
+        return false;
+    };
+    let mut l = License::load();
+    let cmd = args.get(i + 1).map(String::as_str).unwrap_or("status");
+    let result = match cmd {
+        "activate" => l
+            .activate(args.get(i + 2).map(String::as_str).unwrap_or(""))
+            .map(|_| ()),
+        "check" => {
+            l.revalidate_now();
+            Ok(())
+        }
+        "deactivate" => l.deactivate().map(|_| ()),
+        _ => Ok(()),
+    };
+    match result {
+        Ok(()) => println!("{}", serde_json::to_string(&l.state()).unwrap_or_default()),
+        Err(e) => println!("error: {e}"),
+    }
+    true
+}
+
 fn main() {
+    #[cfg(debug_assertions)]
+    if license_cli(&std::env::args().collect::<Vec<_>>()) {
+        return;
+    }
     // `--rescue`: only bring back stranded windows, then exit (never start
     // a window manager).
     if std::env::args().any(|a| a == "--rescue") {

@@ -653,11 +653,69 @@ pub fn bento_columns(n: usize) -> usize {
     c
 }
 
+/// `target`'s arrangement (column order, stacks, widths, pins, focus,
+/// bento), built from the windows `current` has now: windows that have
+/// closed since are dropped, and windows `target` doesn't know keep their
+/// own columns after the rest. Zones stay as they are now. Used by undo and
+/// by saved layouts.
+pub fn restore_like(current: &Strip, target: &Strip) -> Strip {
+    use std::collections::HashSet;
+    let live: HashSet<WinId> = current.all_wins().into_iter().collect();
+    let mut out = target.clone();
+    out.zones = current.zones.clone();
+    for c in &mut out.columns {
+        c.tiles.retain(|t| live.contains(&t.win));
+        c.active = c.active.min(c.tiles.len().saturating_sub(1));
+    }
+    out.columns.retain(|c| !c.tiles.is_empty());
+    let placed: HashSet<WinId> = out.all_wins().into_iter().collect();
+    for c in &current.columns {
+        let mut extra = c.clone();
+        extra.tiles.retain(|t| !placed.contains(&t.win));
+        if !extra.tiles.is_empty() {
+            extra.active = extra.active.min(extra.tiles.len() - 1);
+            out.columns.push(extra);
+        }
+    }
+    out.before_bento.retain(|(w, _)| live.contains(w));
+    out.focused = out
+        .focused
+        .filter(|f| *f < out.columns.len())
+        .or((!out.columns.is_empty()).then_some(0));
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
     const HALF: WidthSpec = WidthSpec::Fraction(0.5);
+
+    #[test]
+    fn restore_like_brings_back_the_old_arrangement() {
+        let before = strip_of(3); // [1] [2] [3]
+        let mut now = before.clone();
+        assert!(now.focus_win(WinId(2)));
+        assert!(now.stack_into(-1)); // [1,2] [3]
+        now.columns[0].width = WidthSpec::Fraction(1.0);
+        let back = restore_like(&now, &before);
+        assert_eq!(shape(&back), vec![vec![1], vec![2], vec![3]]);
+        assert_eq!(back.columns[0].width, HALF);
+    }
+
+    #[test]
+    fn restore_like_drops_closed_windows_and_keeps_new_ones() {
+        let before = strip_of(3);
+        let mut now = before.clone();
+        now.remove(WinId(2)); // closed since
+        now.push(WinId(9), HALF); // opened since
+        let back = restore_like(&now, &before);
+        assert_eq!(shape(&back), vec![vec![1], vec![3], vec![9]]);
+        assert!(back.focused.is_some_and(|f| f < back.columns.len()));
+        // Nothing left at all: an empty strip, no focus.
+        let gone = restore_like(&Strip::new(), &before);
+        assert!(gone.columns.is_empty() && gone.focused.is_none());
+    }
 
     fn strip_of(n: isize) -> Strip {
         let mut s = Strip::new();

@@ -218,7 +218,7 @@ export default function App() {
         )}
         {page === 'windows' && <Windows paused={paused} settings={settings} update={update} setStatus={setStatus} />}
         {page === 'look' && <Look settings={settings} update={update} />}
-        {page === 'hotkeys' && <Hotkeys report={report} keys={boot.keys} update={update} />}
+        {page === 'hotkeys' && <Hotkeys report={report} keys={boot.keys} update={update} settings={settings} capsKeys={boot.capsKeys} />}
         {page === 'zones' && <Zones settings={settings} update={update} />}
         {page === 'rules' && <Rules settings={settings} update={update} />}
         {page === 'displays' && <Displays settings={settings} report={report} update={update} />}
@@ -647,9 +647,10 @@ function formatCombo(mods, key) {
   return [...MODS.filter((m) => mods.has(m)), key].join('+')
 }
 
-function Hotkeys({ report, keys, update }) {
+function Hotkeys({ report, keys, update, settings, capsKeys = [] }) {
   // The combos active right now; editing one row sends all of them.
   const active = Object.fromEntries(report.hotkeys.filter((h) => h.combo).map((h) => [h.action, h.combo]))
+  const capsOn = settings.capsLayer !== false
 
   function change(action, combo) {
     update({ hotkeys: { ...active, [action]: combo } }, { now: true })
@@ -659,8 +660,24 @@ function Hotkeys({ report, keys, update }) {
     <>
       <header className="page-head">
         <h1>Hotkeys</h1>
-        <p>Pick modifiers and a key. If Windows or another app already uses a combo, Strider keeps the old one and tells you.</p>
+        <p>Two ways to drive Strider: hold CapsLock and press one key, or use the Ctrl+Alt shortcuts below.</p>
       </header>
+      <Section title="Two-key shortcuts: CapsLock + key" hint="CapsLock becomes the Strider key. Nothing else on Windows uses it, so these never clash with an app. Shift+CapsLock still turns Caps Lock on and off. Hold CapsLock on its own to see this list on screen.">
+        <Row label="Use CapsLock as the Strider key" sub="Off: CapsLock works as it always did, and only the Ctrl+Alt shortcuts below work.">
+          <Toggle checked={capsOn} onChange={(v) => update({ capsLayer: v }, { now: true })} label="CapsLock as the Strider key" />
+        </Row>
+        {capsOn && (
+          <div className="caps-grid">
+            {capsKeys.filter(([k]) => !/^[2-9]$/.test(k)).map(([k, what]) => (
+              <div className="caps-item" key={k}>
+                <span className="caps-combo"><kbd>CapsLock</kbd><kbd>{k === '1' ? '1–9' : k}</kbd></span>
+                <span className="caps-what">{k === '1' ? 'jump to window 1–9' : what}</span>
+              </div>
+            ))}
+          </div>
+        )}
+      </Section>
+      <h2 className="sub-head">Ctrl+Alt shortcuts</h2>
       <section className="section">
         <div className="card">
           {report.hotkeys.map((h) => {

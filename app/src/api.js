@@ -119,6 +119,7 @@ const mock = {
     autostart: mockAutostart,
     settingsPath: 'C:\\Users\\you\\AppData\\Roaming\\Strider\\settings.json',
     version: '1.0.0 (browser preview)',
+    capsKeys: [['Left', 'focus left'], ['Right', 'focus right'], ['A', 'move left'], ['D', 'move right'], ['R', 'cycle width'], ['F', 'full width'], ['B', 'bento grid / pop out all'], ['U', 'undo the last layout change'], ['O', 'overview: see every window'], ['Space', 'jump search: find any window'], ['1', 'jump']],
   }),
   applySettings: (s) => {
     if (Object.keys(s.hotkeys).length === 0) {

@@ -29,8 +29,8 @@ pub use rescue::rescue_offscreen;
 pub use settings::{Combo, Rule, Settings, key_names};
 pub use strider_layout::layout::Align;
 pub use wm::{
-    Action, AppIcon, AppWindow, BINDINGS, ColumnView, Command, DisplayInfo, HotkeyStatus, Options,
-    Report, StripView, WinOp, WinView, combo_name,
+    Action, AppIcon, AppWindow, BINDINGS, CAPS_LAYER, ColumnView, Command, DisplayInfo,
+    HotkeyStatus, Options, Report, StripView, WinOp, WinView, combo_name,
 };
 use wm::{Input, Wm};
 
@@ -116,7 +116,7 @@ fn run_inner(
     }
 
     WM.with(|w| *w.borrow_mut() = Some(wm));
-    let hooks = events::install_hooks(false, |ev| feed(Input::Win(ev)));
+    let hooks = events::install_hooks(true, |ev| feed(Input::Win(ev)));
     WM.with(|w| {
         if let Some(wm) = w.borrow_mut().as_mut() {
             wm.set_hooks(hooks);

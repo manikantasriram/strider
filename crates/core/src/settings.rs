@@ -60,6 +60,8 @@ pub struct Settings {
     pub scroll_pan: bool,
     /// Three- and four-finger touchpad swipes (precision touchpads).
     pub gestures: bool,
+    /// CapsLock + one key runs Strider actions (two-key shortcuts).
+    pub caps_layer: bool,
     /// Zone layout used when zones are turned on (Ctrl+Alt+Z), e.g.
     /// "priority", "columns-3", "grid-2x2", "main-side", "rows-2".
     pub zone_layout: String,
@@ -178,6 +180,7 @@ impl Default for Settings {
             keep_original_height: false,
             scroll_pan: true,
             gestures: true,
+            caps_layer: true,
             zone_layout: "priority".into(),
             zone_snap_shift: true,
             settings_version: SETTINGS_VERSION,
@@ -321,6 +324,8 @@ impl Settings {
         opts.scroll_pan = self.scroll_pan;
         opts.gestures = self.gestures;
         strider_platform::touchpad::set_enabled(self.gestures);
+        opts.caps_layer = self.caps_layer;
+        strider_platform::input::set_caps_layer(self.caps_layer);
         opts.zone_template = strider_layout::zones::ZoneTemplate::from_id(&self.zone_layout)
             .unwrap_or(strider_layout::zones::ZoneTemplate::Priority);
         opts.zone_snap_shift = self.zone_snap_shift;
