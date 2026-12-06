@@ -46,6 +46,8 @@ pub enum HostMsg {
     Scroll(i32),
     /// Ctrl+Alt held on their own (true) or the hold ended (false).
     Mods(bool),
+    /// A three- or four-finger touchpad swipe (see `touchpad`).
+    Gesture(strider_layout::gesture::Gesture),
     QuitRequested,
     /// The user clicked or dragged on one of our overlays.
     Overlay(crate::overlay::OverlayEvent),
@@ -121,6 +123,14 @@ thread_local! {
 }
 
 unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
+    const WM_INPUT: u32 = 0x00FF;
+    if msg == WM_INPUT {
+        for g in crate::touchpad::on_input(lp) {
+            dispatch(HostMsg::Gesture(g));
+        }
+        // SAFETY: Windows asks that WM_INPUT also reach DefWindowProc.
+        return unsafe { DefWindowProcW(hwnd, msg, wp, lp) };
+    }
     let m = match msg {
         WM_HOTKEY => Some(HostMsg::Hotkey(wp.0 as i32)),
         WM_TIMER => Some(HostMsg::Timer(wp.0)),
@@ -215,6 +225,8 @@ impl Host {
             TASKBAR_CREATED.store(msg, std::sync::atomic::Ordering::Relaxed);
             // Lock/unlock notifications (WM_WTSSESSION_CHANGE).
             let _ = WTSRegisterSessionNotification(hwnd, NOTIFY_FOR_THIS_SESSION);
+            // Touchpad finger reports for 3/4-finger swipes.
+            crate::touchpad::register(hwnd);
             Ok(Host { hwnd })
         }
     }

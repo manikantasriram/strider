@@ -395,3 +395,8 @@ button { transition: background-color 140ms var(--ease), color 140ms var(--ease)
 .app-chip:hover { background: color-mix(in srgb, var(--chip) 92%, var(--text)); }
 .app-chip.on { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); font-weight: 600; }
 .chip-icon { width: 20px; height: 20px; border-radius: 5px; font-size: 10px; }
+/* ---- touchpad gestures ------------------------------------------------- */
+.gesture-label { display: inline-flex; align-items: center; gap: 10px; }
+.fingers { display: inline-flex; gap: 3px; padding: 4px 6px; border-radius: 7px; background: var(--fill); }
+.fingers i { width: 7px; height: 12px; border-radius: 4px; background: var(--accent); display: block; }
+.gesture-arrow { min-width: 34px; text-align: center; color: var(--accent); font-weight: 700; letter-spacing: -.05em; }

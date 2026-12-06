@@ -514,6 +514,8 @@ function General({ settings, update, paused, onPause, autostart, onAutostart }) 
         </Row>
       </Section>
 
+      <Touchpad settings={settings} update={update} />
+
       <Section title="Width presets" hint="Cycle width steps through these. Add your own or remove any.">
         <div className="row presets">
           <div className="chips">
@@ -548,6 +550,38 @@ function General({ settings, update, paused, onPause, autostart, onAutostart }) 
         </Row>
       </Section>
     </>
+  )
+}
+
+const GESTURES = [
+  [3, '←  →', 'Scroll the strip', 'Windows follow your fingers, glide on, and settle on the nearest one.'],
+  [3, '↑', 'Overview', 'See every window at once. Swipe down to close it.'],
+  [4, '←  →', 'Move window', 'Carry the focused window left or right along the strip.'],
+  [4, '↑', 'Bento grid', 'Fit every window on one screen.'],
+  [4, '↓', 'Pop out all', 'Put every window back side by side.'],
+]
+
+/** Three- and four-finger swipes, with the one-time Windows setup. */
+function Touchpad({ settings, update }) {
+  const [status, setStatus] = useState(null)
+  useEffect(() => { api.touchpadStatus().then(setStatus).catch(() => setStatus({ present: false })) }, [])
+  const on = settings.gestures !== false
+  return (
+    <Section title="Touchpad gestures" hint={status && !status.present ? 'No precision touchpad found on this PC. These swipes need one.' : 'Three- and four-finger swipes on a precision touchpad.'}>
+      <Row label="Swipe gestures" sub="Uses the touchpad directly, so swipes work in every app.">
+        <Toggle checked={on} onChange={(v) => update({ gestures: v }, { now: true })} label="Swipe gestures" />
+      </Row>
+      {on && (
+        <>
+          <Row label="One-time setup: turn off Windows' own swipes" sub="Windows also uses three- and four-finger swipes (switching apps and desktops). Set both to “Nothing” under Three-finger gestures and Four-finger gestures, so the two don't fight.">
+            <button className="btn primary" onClick={() => api.openTouchpadSettings().catch(() => {})}>Open touchpad settings</button>
+          </Row>
+          {GESTURES.map(([n, arrow, what, sub]) => (
+            <Row key={`${n}${arrow}`} label={<span className="gesture-label"><span className="fingers" aria-label={`${n} fingers`}>{Array.from({ length: n }, (_, i) => <i key={i} />)}</span><b className="gesture-arrow">{arrow}</b>{what}</span>} sub={sub} />
+          ))}
+        </>
+      )}
+    </Section>
   )
 }
 

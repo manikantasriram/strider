@@ -132,6 +132,11 @@ fn run_inner(
     Ok(())
 }
 
+/// Is a precision touchpad connected (for 3/4-finger swipes)?
+pub fn touchpad_present() -> bool {
+    strider_platform::touchpad::present()
+}
+
 /// Run the window manager on this thread until the user quits.
 pub fn run(opts: Options) -> Result<(), String> {
     run_inner(opts, None, None)

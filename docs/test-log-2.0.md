@@ -44,3 +44,8 @@ These ran while each feature was built. Round 1 repeats all of them.
 | I01 | App icons: Rules | Rules page with real apps open | Each open app shows its real icon; apps without one show a letter tile | Claude and Windows Terminal icons with transparency; test window shows "S" | PASS | |
 | I02 | App icons: Windows page | Windows page with test windows | Icon or letter tile per window, no broken images | Letter tiles (test windows have no icon) | PASS | |
 | U02 | Unit | `cargo test --workspace` after icons + gestures | All pass | 146 passed | PASS | |
+| G01 | Touchpad: device | Owner's ASUS Precision Touchpad, debug build with touchpad log | Raw reports read; finger slots described | "1 finger slots, contact count: true" (hybrid mode, one finger per report) | PASS | |
+| G02 | Touchpad: 3-finger pan | Owner swiped 3 fingers left/right over 6 test windows | Strip follows fingers, snaps to nearest window | Strip moved; "scroll: snapped to nearest window" | PASS | |
+| G03 | Touchpad: separate swipes | Owner did several swipes in a row (3/4 fingers, all directions) | Each swipe recognised on its own | Only 4 recognised, each lasting 1000+ reports; no vertical swipes; release speed often 0; 4-finger moves did nothing | FAIL | (this commit): a swipe ends when the first finger lifts (speed measured then), cooldown until the hand lifts, palm/thumb contacts without the confidence bit ignored |
+| G04 | Touchpad: recogniser units | 9 unit tests incl. lift-one-of-four, rest-then-scroll, hybrid reports | All pass | 9/9 | PASS | |
+| G03r | Rerun of G03 on the owner's touchpad | Same swipes, one at a time | Each recognised | Not run yet: owner skipped round 2 | Pending | |

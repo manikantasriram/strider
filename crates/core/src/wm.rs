@@ -15,6 +15,7 @@ use std::time::{Duration, Instant};
 use serde::Serialize;
 use strider_layout::classify::Verdict;
 use strider_layout::geom::{Insets, Rect};
+use strider_layout::gesture::{Axis, Gesture};
 use strider_layout::layout::{
     Align, Area, HardEdges, LayoutConfig, Placement, Span, fraction_of, geometry, plan,
     scroll_for_focus, scroll_to_center, tab_bars, usable,
@@ -91,6 +92,8 @@ pub struct Options {
     pub zone_template: ZoneTemplate,
     /// Shift+drag shows the zone picker (otherwise every drag does).
     pub zone_snap_shift: bool,
+    /// Three- and four-finger touchpad swipes.
+    pub gestures: bool,
     /// Start paused: touch no windows until resumed (the trial has ended).
     pub start_paused: bool,
 }
@@ -122,6 +125,7 @@ impl Default for Options {
             scroll_pan: true,
             zone_template: ZoneTemplate::Priority,
             zone_snap_shift: true,
+            gestures: true,
             start_paused: false,
         };
         Settings::default().apply_to(&mut o);
@@ -733,6 +737,8 @@ pub struct Wm {
     cheatsheet: CheatSheet,
     /// Windows in the order they were last focused (most recent first).
     recent: Vec<WinId>,
+    /// The touchpad swipe in progress: fingers and direction.
+    gesture: Option<(u8, Axis)>,
     /// App icons for settings, as PNG data URLs, by lower-case exe name.
     icons: HashMap<String, Option<String>>,
     /// Windows waiting for the mouse button to be released before adoption.
@@ -822,6 +828,7 @@ impl Wm {
             search: Search::default(),
             cheatsheet: CheatSheet::default(),
             recent: Vec::new(),
+            gesture: None,
             icons: HashMap::new(),
             pending_adopt: Vec::new(),
             fullscreen: Default::default(),
@@ -1459,6 +1466,7 @@ impl Wm {
             Input::Host(HostMsg::Timer(_)) => {}
             Input::Host(HostMsg::Overlay(e)) => self.on_overlay(e),
             Input::Host(HostMsg::Scroll(u)) => self.on_scroll(u),
+            Input::Host(HostMsg::Gesture(g)) => self.on_gesture(g),
             Input::Host(HostMsg::System(c)) => self.on_system(c),
             Input::Host(HostMsg::QuitRequested) => self.shutdown(),
         }
@@ -2466,6 +2474,100 @@ impl Wm {
         self.apply();
         self.show_indicator(si);
         self.host.set_timer(PAN_TIMER, 160);
+    }
+
+    /// A touchpad swipe (precision touchpads, three or four fingers):
+    /// - 3 fingers sideways: the strip follows the fingers, then glides on
+    ///   with the release speed and snaps to the nearest window;
+    /// - 3 fingers up: overview; down: close it;
+    /// - 4 fingers sideways: move the focused window left / right;
+    /// - 4 fingers up: bento grid; down: pop every window back out.
+    fn on_gesture(&mut self, g: Gesture) {
+        if !self.opts.gestures {
+            return;
+        }
+        const FLICK: f32 = 0.12; // of the pad, to count as a deliberate swipe
+        match g {
+            Gesture::Begin { fingers, axis } => {
+                self.gesture = Some((fingers, axis));
+                if fingers == 3 && axis == Axis::Horizontal {
+                    self.pan_samples.clear();
+                }
+                self.log(format!("gesture: {fingers}-finger {axis:?} swipe"));
+            }
+            Gesture::Pan { dx, .. } => {
+                if self.gesture == Some((3, Axis::Horizontal)) {
+                    self.gesture_pan(dx);
+                }
+            }
+            Gesture::End {
+                fingers,
+                axis,
+                dx,
+                dy,
+                ..
+            } => {
+                self.gesture = None;
+                let action = match (fingers.min(4), axis) {
+                    (3, Axis::Horizontal) => {
+                        if self.panning {
+                            self.pan_settle();
+                        }
+                        None
+                    }
+                    (3, Axis::Vertical) if dy < -FLICK && !self.overview.is_open() => {
+                        Some(Action::Overview)
+                    }
+                    (3, Axis::Vertical) if dy > FLICK && self.overview.is_open() => {
+                        Some(Action::Overview)
+                    }
+                    (4, Axis::Horizontal) if dx.abs() > FLICK => Some(if dx > 0.0 {
+                        Action::MoveRight
+                    } else {
+                        Action::MoveLeft
+                    }),
+                    (4, Axis::Vertical) if dy < -FLICK => Some(Action::Bento),
+                    (4, Axis::Vertical) if dy > FLICK => Some(Action::PopOutAll),
+                    _ => None,
+                };
+                if let Some(a) = action {
+                    self.log(format!("gesture: {}", a.id()));
+                    self.on_action(a);
+                }
+            }
+        }
+    }
+
+    /// Move the strip with three fingers: a full pad width is one screen.
+    fn gesture_pan(&mut self, dx: f32) {
+        let Some(si) = self.active_screen() else {
+            return;
+        };
+        if self.screens[si].strip.bento.is_some() || self.screens[si].strip.zones.is_some() {
+            return;
+        }
+        let s = &mut self.screens[si];
+        let w = usable(&s.area.work, &s.cfg).w as f32;
+        // Natural direction: the windows follow the fingers.
+        let step = (-dx * w).round() as i32;
+        if step == 0 {
+            return;
+        }
+        s.strip.scroll_x += step;
+        self.panning = true;
+        let now = Instant::now();
+        self.pan_samples.push_back((now, step));
+        while self
+            .pan_samples
+            .front()
+            .is_some_and(|(t, _)| now - *t > Duration::from_millis(150))
+        {
+            self.pan_samples.pop_front();
+        }
+        self.apply();
+        self.show_indicator(si);
+        // If the lift is ever missed, still snap once the fingers stop.
+        self.host.set_timer(PAN_TIMER, 700);
     }
 
     fn pan_settle(&mut self) {

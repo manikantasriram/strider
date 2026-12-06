@@ -68,6 +68,8 @@ pub struct Recognizer {
     tracking: bool,
     /// The swipe has begun (moved past START_DISTANCE).
     started: bool,
+    /// A swipe ended but fingers are still down.
+    cooldown: bool,
     fingers: u8,
     axis: Option<Axis>,
     ids: Vec<u32>,
@@ -99,6 +101,15 @@ impl Recognizer {
     pub fn frame(&mut self, f: &Frame) -> Vec<Gesture> {
         let mut out = Vec::new();
         let n = f.contacts.len();
+        if self.cooldown {
+            // A swipe just ended: wait for the hand to come off before the
+            // next one, so lifting one of four fingers doesn't start a
+            // three-finger swipe.
+            if n < MIN_FINGERS {
+                self.cooldown = false;
+            }
+            return out;
+        }
         if !self.tracking {
             if n >= MIN_FINGERS {
                 self.tracking = true;
@@ -111,19 +122,26 @@ impl Recognizer {
             }
             return out;
         }
-        // Lifting below two fingers ends it (one finger often lingers).
-        if n < 2 {
-            if self.started {
-                let (vx, vy) = self.velocity(f.t_ms);
-                out.push(Gesture::End {
-                    fingers: self.fingers,
-                    axis: self.axis.unwrap_or(Axis::Horizontal),
-                    vx,
-                    vy,
-                    dx: self.moved.0,
-                    dy: self.moved.1,
-                });
-            }
+        // The first finger to lift ends a swipe: speed and distance are
+        // measured right then, not whenever the last finger gets off.
+        if self.started && n < self.fingers as usize {
+            let (vx, vy) = self.velocity(f.t_ms);
+            out.push(Gesture::End {
+                fingers: self.fingers,
+                axis: self.axis.unwrap_or(Axis::Horizontal),
+                vx,
+                vy,
+                dx: self.moved.0,
+                dy: self.moved.1,
+            });
+            *self = Recognizer {
+                cooldown: n >= MIN_FINGERS,
+                ..Recognizer::default()
+            };
+            return out;
+        }
+        // Not a swipe yet and too few fingers: it was a tap or a rest.
+        if !self.started && n < MIN_FINGERS {
             *self = Recognizer::default();
             return out;
         }
@@ -192,6 +210,58 @@ impl Recognizer {
         let sx: f32 = recent.iter().map(|s| s.1).sum();
         let sy: f32 = recent.iter().map(|s| s.2).sum();
         (sx / span, sy / span)
+    }
+}
+
+/// Puts touchpad reports back together into whole frames.
+///
+/// A precision touchpad says how many fingers are down (the contact count)
+/// in the first report of a moment; if there are more fingers than fit in
+/// one report, the rest follow in reports with a count of 0 ("hybrid
+/// mode"). Fingers whose tip switch is off are lifting and are left out.
+#[derive(Debug, Default)]
+pub struct Assembler {
+    expected: usize,
+    seen: usize,
+    contacts: Vec<Contact>,
+}
+
+impl Assembler {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// One report: its contact count and its finger slots (finger, tip
+    /// down). Returns a frame once every finger of the moment is in.
+    pub fn push(&mut self, count: usize, fingers: &[(Contact, bool)], t_ms: u64) -> Option<Frame> {
+        if count > 0 {
+            self.expected = count;
+            self.seen = 0;
+            self.contacts.clear();
+        } else if self.expected == 0 {
+            // Nothing pending and no fingers: everything lifted.
+            return Some(Frame {
+                contacts: Vec::new(),
+                t_ms,
+            });
+        }
+        for (c, tip) in fingers {
+            if self.seen >= self.expected {
+                break; // unused slots can hold stale data
+            }
+            self.seen += 1;
+            if *tip {
+                self.contacts.push(*c);
+            }
+        }
+        if self.seen >= self.expected {
+            self.expected = 0;
+            return Some(Frame {
+                contacts: std::mem::take(&mut self.contacts),
+                t_ms,
+            });
+        }
+        None
     }
 }
 
@@ -315,6 +385,106 @@ mod tests {
         );
         let ev = r.frame(&fr(16, &[]));
         assert!(matches!(ev[0], Gesture::End { axis: Axis::Vertical, dy, .. } if dy < -0.09));
+    }
+
+    #[test]
+    fn lifting_one_of_four_fingers_ends_the_swipe_and_starts_nothing_new() {
+        let mut r = Recognizer::new();
+        let four = |t, x: f32| {
+            fr(
+                t,
+                &[
+                    (1, x, 0.5),
+                    (2, x + 0.1, 0.5),
+                    (3, x + 0.2, 0.5),
+                    (4, x + 0.3, 0.5),
+                ],
+            )
+        };
+        let three = |t, x: f32| fr(t, &[(1, x, 0.5), (2, x + 0.1, 0.5), (3, x + 0.2, 0.5)]);
+        r.frame(&four(0, 0.1));
+        r.frame(&four(10, 0.2));
+        let ev = r.frame(&four(20, 0.3));
+        assert!(matches!(ev[0], Gesture::Pan { .. }));
+        let ev = r.frame(&three(30, 0.3));
+        assert!(
+            matches!(ev[0], Gesture::End { fingers: 4, vx, dx, .. } if vx > 3.0 && (dx - 0.2).abs() < 1e-4),
+            "{ev:?}"
+        );
+        // Three fingers still down and moving: no new swipe until they lift.
+        for t in 1..6 {
+            assert!(
+                r.frame(&three(30 + t * 10, 0.3 + t as f32 * 0.05))
+                    .is_empty()
+            );
+        }
+        assert!(r.frame(&fr(100, &[])).is_empty());
+        // A fresh swipe works again.
+        r.frame(&three(110, 0.2));
+        assert!(matches!(
+            r.frame(&three(120, 0.3))[0],
+            Gesture::Begin { fingers: 3, .. }
+        ));
+    }
+
+    #[test]
+    fn a_rest_that_drops_below_three_fingers_resets_quietly() {
+        let mut r = Recognizer::new();
+        r.frame(&three(0, 0.2));
+        assert!(r.frame(&fr(10, &[(1, 0.2, 0.5), (2, 0.3, 0.5)])).is_empty());
+        // Two fingers moving afterwards (scrolling) never becomes a swipe.
+        for t in 2..10 {
+            let x = 0.2 + t as f32 * 0.05;
+            assert!(
+                r.frame(&fr(t * 10, &[(1, x, 0.5), (2, x + 0.1, 0.5)]))
+                    .is_empty()
+            );
+        }
+    }
+
+    fn slot(id: u32, x: f32, tip: bool) -> (Contact, bool) {
+        (Contact { id, x, y: 0.5 }, tip)
+    }
+
+    #[test]
+    fn reports_in_hybrid_mode_are_joined_into_one_frame() {
+        let mut a = Assembler::new();
+        // 4 fingers, 2 slots per report: the count comes only in the first.
+        assert!(
+            a.push(4, &[slot(1, 0.1, true), slot(2, 0.2, true)], 0)
+                .is_none()
+        );
+        let f = a
+            .push(0, &[slot(3, 0.3, true), slot(4, 0.4, true)], 1)
+            .unwrap();
+        assert_eq!(f.contacts.len(), 4);
+        // Parallel mode: everything in one report, extra slots ignored.
+        let f = a
+            .push(
+                2,
+                &[slot(1, 0.1, true), slot(2, 0.2, true), slot(9, 0.9, true)],
+                2,
+            )
+            .unwrap();
+        assert_eq!(
+            f.contacts.iter().map(|c| c.id).collect::<Vec<_>>(),
+            vec![1, 2]
+        );
+    }
+
+    #[test]
+    fn lifting_fingers_are_left_out_and_an_empty_report_means_all_up() {
+        let mut a = Assembler::new();
+        let f = a
+            .push(
+                3,
+                &[slot(1, 0.1, true), slot(2, 0.2, false), slot(3, 0.3, true)],
+                0,
+            )
+            .unwrap();
+        assert_eq!(f.contacts.len(), 2);
+        let f = a.push(0, &[], 5).unwrap();
+        assert!(f.contacts.is_empty());
     }
 
     #[test]

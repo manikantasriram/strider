@@ -58,6 +58,8 @@ pub struct Settings {
     pub keep_original_height: bool,
     /// Ctrl+Alt + mouse wheel / two-finger swipe pans the strip.
     pub scroll_pan: bool,
+    /// Three- and four-finger touchpad swipes (precision touchpads).
+    pub gestures: bool,
     /// Zone layout used when zones are turned on (Ctrl+Alt+Z), e.g.
     /// "priority", "columns-3", "grid-2x2", "main-side", "rows-2".
     pub zone_layout: String,
@@ -175,6 +177,7 @@ impl Default for Settings {
             indicator_style: IndicatorStyle::default(),
             keep_original_height: false,
             scroll_pan: true,
+            gestures: true,
             zone_layout: "priority".into(),
             zone_snap_shift: true,
             settings_version: SETTINGS_VERSION,
@@ -316,6 +319,8 @@ impl Settings {
         opts.indicator_style = self.indicator_style.clone().clamped();
         opts.keep_height = self.keep_original_height;
         opts.scroll_pan = self.scroll_pan;
+        opts.gestures = self.gestures;
+        strider_platform::touchpad::set_enabled(self.gestures);
         opts.zone_template = strider_layout::zones::ZoneTemplate::from_id(&self.zone_layout)
             .unwrap_or(strider_layout::zones::ZoneTemplate::Priority);
         opts.zone_snap_shift = self.zone_snap_shift;

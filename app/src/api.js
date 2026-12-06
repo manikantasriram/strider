@@ -18,6 +18,8 @@ const real = {
   listWindows: () => invoke('list_windows'),
   getStrips: () => invoke('get_strips'),
   getIcons: (ids) => invoke('get_icons', { ids }),
+  touchpadStatus: () => invoke('touchpad_status'),
+  openTouchpadSettings: () => invoke('open_touchpad_settings'),
   windowOp: (id, op, value) => invoke('window_op', { id, op, value: value ?? null }),
   licenseStatus: () => invoke('license_status'),
   licenseActivate: (key) => invoke('license_activate', { key }),
@@ -138,6 +140,8 @@ const mock = {
   getStrips: () => delay(mockStrips),
   // The browser preview has no real icons: the letter tiles show instead.
   getIcons: () => delay([]),
+  touchpadStatus: () => delay({ present: true }),
+  openTouchpadSettings: () => delay(null),
   windowOp: (id, op, value) => {
     const cols = mockStrips[0].columns
     const ci = cols.findIndex((c) => c.windows.some((w) => w.id === id))

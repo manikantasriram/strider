@@ -485,6 +485,27 @@ fn get_icons(
         .ok_or_else(no_answer)
 }
 
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct TouchpadStatus {
+    /// A precision touchpad is connected.
+    present: bool,
+}
+
+#[tauri::command]
+fn touchpad_status() -> TouchpadStatus {
+    TouchpadStatus {
+        present: strider_core::touchpad_present(),
+    }
+}
+
+/// Open Settings > Bluetooth & devices > Touchpad, where Windows' own
+/// three- and four-finger swipes can be set to "Nothing".
+#[tauri::command]
+fn open_touchpad_settings() -> Result<(), String> {
+    open_external("ms-settings:devices-touchpad")
+}
+
 /// Actions the Windows page may run on one window.
 const WINDOW_ACTIONS: &[&str] = &[
     "pin-left",
@@ -557,6 +578,8 @@ fn main() {
             list_windows,
             get_strips,
             get_icons,
+            touchpad_status,
+            open_touchpad_settings,
             window_op,
             license_status,
             license_activate,

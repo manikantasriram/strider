@@ -12,6 +12,8 @@ strider-layout.workspace = true
 workspace = true
 features = [
     "Win32_Foundation",
+    "Win32_Devices_HumanInterfaceDevice", # HidP_*: touchpad finger reports
+    "Win32_UI_Input",                # raw input (touchpad)
     "Win32_Graphics_Dwm",            # DwmGetWindowAttribute: frame bounds, cloaked
     "Win32_Graphics_Gdi",            # EnumDisplayMonitors, GetMonitorInfoW
     "Win32_Networking_WinHttp",      # licence checks over HTTPS

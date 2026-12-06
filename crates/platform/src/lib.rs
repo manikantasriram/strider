@@ -21,6 +21,7 @@ pub mod position;
 pub mod registry;
 pub mod search;
 pub mod toast;
+pub mod touchpad;
 pub mod vdesk;
 pub mod window;
 pub mod zone_overlay;
