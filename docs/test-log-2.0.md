@@ -733,3 +733,59 @@ Build: release, commit 4405a06; licensing suite skipped (needs the debug-only fa
 | T69 | zones | Drag without Shift: no picker, and the window snaps back to its zone | picker shown: 0; before #2 @1156,515 754x495, after #2 @1156,515 754x495 | PASS |  |
 | T70 | zones | Ctrl+Alt+Z again turns zones off and the scrolling strip comes back | logged: True; visible 3; gaps 10,10 | PASS |  |
 | T71 | zones | Bento while zones are on: zones end and the bento grid fills one screen | visible 3, edges 10..1910 | PASS |  |
+
+## Rounds 6-8, real-window tests and the cursor fix
+
+**Round 6 / 6.1 (bento suites):** new check R13 reproduces the owner's setup: an app with a minimum height (like the Claude app) in a 3-window bento grid. Passed after the fix (14/14 in audit-r).
+**Round 7 (debug, every suite): 135/135 passed. Round 8 (release binaries, every suite but licensing): 117/117 passed.**
+
+### Live test on the owner's real windows (at their request)
+
+Their installed Strider and their own open windows (Chrome, the Claude app, File Explorer). Screenshots were taken at every step and kept private (they show the owner's screen); only results are logged here. Esc is never pressed, and no key is sent unless Strider is running. The layout is put back at the end.
+
+**Before the fixes (installed 1.9.0 at the time):**
+
+| Id | Check | Actual | Result |
+|---|---|---|---|
+| LIVE01 | Ctrl+Alt+B: bento puts every real window on one screen | 2 of 3 windows on screen | FAIL |
+| LIVE02 | Ctrl+Alt+Shift+B: pop out all puts them side by side, full height | 3 of 3 full height | PASS |
+| LIVE03 | CapsLock+B: bento grid | 2 of 3 on screen | FAIL |
+| LIVE04 | CapsLock+B again: pop out all | 3 of 3 full height | PASS |
+| LIVE05 | CapsLock+Right / Left: focus moves to the neighbouring window | used Right; foreground changed: True | PASS |
+| LIVE06 | CapsLock+R: cycle width | chrome.exe: 1338 -> 1419 px | PASS |
+| LIVE07 | CapsLock+U: undo puts the width back | 1419 -> 1338 px (was 1338) | PASS |
+| LIVE08 | Ctrl+Alt+O: overview of every real window, and closes again | open: 1, after closing: 0 | PASS |
+| LIVE09 | Maximizing a real window: no stale focus border on top of it | border overlays: 0; chrome.exe maximized: True | PASS |
+| LIVE10 | Restoring it puts it back in its column | chrome.exe: 1338x996 | PASS |
+| LIVE11 | Switching windows 6 times: the cursor never turns into the busy / spinning cursor | 228 samples; busy cursor seen: 0 | PASS |
+
+Bento showed only 2 of 3 windows: the Claude app can't get shorter than about half the screen, so the stubborn-app safety net turned its grid cell into tabs and hid File Explorer behind it. **Fix (commit 23ec258):** in bento, an app that can't shrink gets its own full-height column; the rest share the other columns, so every window stays visible.
+
+**After the fixes (installed build with commits 23ec258 and 544f88b):**
+
+| Id | Check | Actual | Result |
+|---|---|---|---|
+| LIVE01 | Ctrl+Alt+B: bento puts every real window on one screen | 3 of 3 windows on screen | PASS |
+| LIVE02 | Ctrl+Alt+Shift+B: pop out all puts them side by side, full height | 3 of 3 full height | PASS |
+| LIVE03 | CapsLock+B: bento grid | 3 of 3 on screen | PASS |
+| LIVE04 | CapsLock+B again: pop out all | 3 of 3 full height | PASS |
+| LIVE05 | CapsLock+Right / Left: focus moves to the neighbouring window | used Right; foreground changed: True | PASS |
+| LIVE06 | CapsLock+R: cycle width | explorer.exe: 1896 -> 465 px | PASS |
+| LIVE07 | CapsLock+U: undo puts the width back | 465 -> 1896 px (was 1896) | PASS |
+| LIVE08 | Ctrl+Alt+O: overview of every real window, and closes again | open: 1, after closing: 0 | PASS |
+| LIVE09 | Maximizing a real window: no stale focus border on top of it | border overlays: 0; explorer.exe maximized: True | PASS |
+| LIVE10 | Restoring it puts it back in its column | explorer.exe: 1896x996 | PASS |
+| LIVE11 | Switching windows 6 times: the cursor never turns into the busy / spinning cursor | 229 samples; busy cursor seen: 0 | PASS |
+
+### The busy cursor (owner's report: "the cursor turns into scrolling wheel when shifting between the tabs")
+
+`audit-cursor`: a tabbed stack of test windows; the pointer over the tab bar, clicking a tab, switching windows, and over the dot island, sampling the cursor every 15 ms.
+
+| Id | Check | Installed build (before) | New build (after) |
+|---|---|---|---|
+| K01 | Pointer over a stack's tab bar | BUSY in all 72 samples (FAIL) | arrow in all 71 (PASS) |
+| K02 | Clicking a tab to switch | BUSY in all 69 samples (FAIL) | arrow in all 72 (PASS) |
+| K03 | Switching windows 6 times | arrow (PASS) | arrow in all 288 (PASS) |
+| K04 | Pointer over the dot island | arrow (PASS) | arrow in all 56 (PASS) |
+
+Cause: none of Strider's window classes (tab bars, island, border, toasts, overview, search, cheat sheet) declared a cursor, so over them Windows kept the last cursor shown, often the busy one. **Fix (commit 544f88b):** every class uses the normal arrow. (The test-window tool had the same gap, which at first hid the result; it now uses the arrow too.) LIVE11 confirms it on the owner's real windows: 229 samples, no busy cursor.
