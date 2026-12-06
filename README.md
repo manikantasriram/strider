@@ -7,7 +7,7 @@ size. You move along the strip with the keyboard, mouse wheel or touchpad
 instead of digging through overlapping windows. It's inspired by PaperWM,
 niri and ChainYourMac, built natively for Windows.
 
-Version **1.2.0** · Built by [Manikanta Sriram](https://manikantasriram.vercel.app/)
+Version **2.0.0** · Built by [Manikanta Sriram](https://manikantasriram.vercel.app/) · [What's new in 2.0](docs/release-notes-2.0.md)
 
 ---
 
@@ -43,7 +43,19 @@ Version **1.2.0** · Built by [Manikanta Sriram](https://manikantasriram.vercel.
 | **Focus border and dimming** | An optional coloured ring round the focused window, and an optional dimming of every other window. |
 | **Smooth motion** | Windows glide into place, and a retarget mid-slide carries on at speed. **Ctrl+Alt + mouse wheel** or a two-finger touchpad swipe pans the strip with momentum, then snaps to the nearest window. |
 | **Fullscreen left alone** | Games, videos and browsers in F11 are never moved; Strider re-tiles them when they leave fullscreen. |
-| **Stubborn apps** | An app that refuses to get short enough for a stack turns that stack into tabs, with a short notice explaining why. |
+| **Stubborn apps** | An app that refuses to get short enough for a stack turns that stack into tabs, with a short notice explaining why. In a bento grid it gets its own full-height column instead, so every window stays visible. |
+| **Two-key shortcuts** | **Hold CapsLock and press one key** for any action: arrows focus, `W A S D` move, `B` bento / pop out all, `U` undo, `O` overview, `Space` search. No app uses CapsLock as a shortcut key, so nothing clashes. `Shift+CapsLock` still toggles Caps Lock. |
+| **Overview** | `CapsLock+O` (or `Ctrl+Alt+O`) shows every window at once as live thumbnails; arrow keys, typing or a click picks one. |
+| **Jump search** | `CapsLock+Space` (or `Ctrl+Alt+J`) finds any window by typing a few letters of its title or app. |
+| **Shortcut sheet** | Hold `CapsLock` (or `Ctrl+Alt`) for a second and every shortcut appears on screen. |
+| **Undo** | `CapsLock+U` / `Ctrl+Alt+U` takes back the last 30 layout changes on each display. |
+| **Saved layouts** | Save the arrangement on screen under a name ("Coding", "Meetings") and bring it back in one click; windows are matched by app and title. |
+| **Display profiles** (beta) | Remember an arrangement for a set of screens; plugging the same screens in again restores it. |
+| **Attention** | A window that flashes its taskbar button gets a red dot in the island, a badge in settings and a notice; `CapsLock+G` / `Ctrl+Alt+G` goes to it. |
+| **Focus mode** | `CapsLock+/` / `Ctrl+Alt+Shift+F` centres the window at a comfortable width and dims everything else; again to leave. |
+| **Windows page** | A live picture of every strip in settings: click a window to bring it forward, then set its width, pin, move, stack, or make a rule for its app. |
+| **Keymap presets** | One click for Default, Vim (`H J K L`), niri-style or PaperWM-style shortcuts. |
+| **Touchpad swipes** (experimental) | Three- and four-finger swipes on a precision touchpad: pan the strip, overview, move windows, bento. |
 | **Floating** | Dialogs, tool windows and pop-ups float on top automatically. Any window can be floated out of the strip and back. |
 | **Per-app rules** | Make an app always float, always open at a set width, take a fixed slot, or open pinned left or right. |
 | **Keep original height** | Optionally let windows keep the height they opened with instead of filling the screen top to bottom. |
@@ -54,7 +66,7 @@ Version **1.2.0** · Built by [Manikanta Sriram](https://manikantasriram.vercel.
 
 ## Install
 
-1. Run `Strider_1.0.0_x64-setup.exe`. It installs for your account only (no admin rights) into
+1. Run `Strider_2.0.0_x64-setup.exe`. It installs for your account only (no admin rights) into
    `%LOCALAPPDATA%\Strider\` and adds a **Strider** shortcut to the Start menu.
 2. Strider starts in the **tray** (bottom-right of the taskbar), and your open windows line up on the strip.
 3. From now on it starts with Windows automatically. Turn that off in **Settings → General → Startup** if you prefer.
@@ -62,6 +74,22 @@ Version **1.2.0** · Built by [Manikanta Sriram](https://manikantasriram.vercel.
 To uninstall: **Windows Settings → Apps → Strider**, or run `%LOCALAPPDATA%\Strider\uninstall.exe`.
 
 Requirements: Windows 10 (1809+) or Windows 11, x64. WebView2 (included in Windows 11, and installed automatically on Windows 10 if missing).
+
+The first time it starts, settings opens with a one-minute tour.
+
+### Pricing and licence
+
+- **14 days free**, with every feature.
+- Then a **one-time licence: $19** ($12 launch price for the first 500 buyers or two weeks). No subscription; free 2.x updates.
+- Buy from the link in **Settings → Licence**, then paste the key from your receipt email there. Payments and keys are handled by [Dodo Payments](https://dodopayments.com).
+- The licence is checked online about once a day and keeps working **offline for 14 days** after the last check.
+- To move it to another PC, press **Deactivate** in Settings → Licence on the old one first.
+- When the trial ends, Strider puts every window back where it was, keeps its tray icon, and opens the Licence page.
+- Help: **strider.support@gmail.com**.
+
+### Microsoft Store build
+
+`pwsh packaging/build-msix.ps1` packs an MSIX from a release build (`cd app; npx tauri build`). The package is a full-trust desktop app that starts with Windows through a declared `StartupTask` (not the registry Run key). Before submitting, replace `YourPublisher.Strider`, the `CN=0000...` publisher and `Your Publisher Name` in `packaging/msix/AppxManifest.xml` with your Partner Center identity; the Store signs the package.
 
 ## Daily use
 
@@ -73,7 +101,24 @@ Requirements: Windows 10 (1809+) or Windows 11, x64. WebView2 (included in Windo
 
 ## Keyboard shortcuts
 
-All shortcuts can be changed in **Settings → Hotkeys**. If Windows or another app already uses a combination, Strider tells you and keeps the previous one. If a *default* is taken, it adds `Win` automatically.
+**Two keys for everything:** hold `CapsLock` and press one key.
+
+| CapsLock + | Action | CapsLock + | Action |
+|---|---|---|---|
+| `←` `→` `↑` `↓` | Focus left / right / up / down | `W` `A` `S` `D` | Move up / left / down / right |
+| `R` / `E` | Cycle width forward / back | `F` | Full width |
+| `C` | Centre | `B` | Bento grid / pop out all |
+| `[` / `]` | Stack into left / right column | `X` | Pop out of the stack |
+| `T` | Tabs on/off | `,` / `.` | Pin left / right |
+| `M` | Next display | `Z` / `Tab` | Zones on/off / next zone layout |
+| `O` | Overview | `Space` | Jump search |
+| `U` | Undo | `G` | Go to the window asking for attention |
+| `/` | Focus mode | `Enter` | Float / unfloat |
+| `=` / `-` / `0` | Taller / shorter / equal heights | `1`…`9`, `Home`, `End` | Jump to a window |
+
+Hold `CapsLock` on its own to see the list on screen. Turn the CapsLock key off in Settings → Hotkeys if you need Caps Lock as it was.
+
+**Ctrl+Alt shortcuts** work too, and can all be changed (or set to a Vim, niri or PaperWM preset) in **Settings → Hotkeys**. If Windows or another app already uses a combination, Strider tells you and keeps the previous one. If a *default* is taken, it adds `Win`, and takes the default back as soon as it is free.
 
 | Keys | Action |
 |---|---|
@@ -98,6 +143,12 @@ All shortcuts can be changed in **Settings → Hotkeys**. If Windows or another 
 | `Ctrl+Alt+T` | Float / unfloat the window |
 | `Ctrl+Alt+N` | Send the window to the next display |
 | `Ctrl+Alt+Shift+O` / `Shift+D` | Focus border / dim inactive on/off |
+| `Ctrl+Alt+O` | Overview of every window |
+| `Ctrl+Alt+J` | Jump search |
+| `Ctrl+Alt+U` | Undo the last layout change |
+| `Ctrl+Alt+G` | Go to the window asking for attention |
+| `Ctrl+Alt+Shift+F` | Focus mode on/off |
+| hold `Ctrl+Alt` | Show every shortcut |
 | `Ctrl+Alt` + mouse wheel | Pan the strip; it snaps to the nearest window |
 | `Ctrl+Alt+Shift+Q` | Quit and put every window back |
 
@@ -109,13 +160,17 @@ With the mouse, you can:
 
 | Page | What's there |
 |---|---|
-| **General** | Start with Windows, pause, restore layout, gaps, alignment (nearest edge or centre), keep original height, wheel panning, width presets, animation speed |
+| **General** | Start with Windows, pause, restore layout, gaps, alignment (nearest edge or centre), keep original height, wheel panning, touchpad swipes, width presets, animation speed |
+| **Windows** | Your strips live, with each app's icon: click a window to shape it (width, pin, move, stack, full width, next display, app rule); saved layouts |
+| **Look** | Your Windows accent colour, focus border (colour, thickness), dim inactive (amount), dot island on/off and its full style |
+| **Hotkeys** | The CapsLock key and its list, keymap presets, and every Ctrl+Alt shortcut with conflict detection |
 | **Zones** | Pick the zone layout (with live previews) or a custom grid, and whether Shift is needed to pick a zone while dragging |
-| **Look** | Focus border (colour, thickness), dim inactive (amount), dot island on/off and its full style: dot size, focused-dot width, spacing, corner radii, colours |
-| **Hotkeys** | Every action and its shortcut, with conflict detection |
-| **Rules** | Per-app rules (float, width, slot, pin left/right) and the list of windows that float automatically |
-| **Displays** | Turn Strider on or off for each connected display |
-| **About** | Version, status, automation help and "bring back off-screen windows" |
+| **Rules** | Per-app rules (float, width, slot, pin left/right), one-click app chips, and the list of windows that float automatically |
+| **Displays** | Turn Strider on or off for each connected display; display profiles (beta) |
+| **Licence** | Trial status, buy, enter or deactivate a key, support |
+| **About** | Version, status, support email, bug report, automation help and "bring back off-screen windows" |
+
+The sidebar search finds a page by what's on it ("trial", "gap", "zones").
 
 Settings are stored in `%APPDATA%\Strider\settings.json` and the saved layout in `%LOCALAPPDATA%\Strider\session.json`. Neither needs editing by hand.
 
@@ -132,6 +187,16 @@ Start-Process "strider://pop-out-all"
 ```
 
 Action names are the ids shown on the Hotkeys page, such as `focus-left`, `width-up`, `stack-right`, `bento`, `pop-out-all` and `next-display`.
+
+Saved layouts can be scripted too:
+
+```powershell
+& "$env:LOCALAPPDATA\Strider\strider-app.exe" --layout-save "Coding"
+```
+
+```powershell
+& "$env:LOCALAPPDATA\Strider\strider-app.exe" --layout "Coding"
+```
 
 ## Safety: your windows always come back
 

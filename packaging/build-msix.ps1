@@ -44,4 +44,4 @@ $out = "$root\target\msix\Strider_${Version}_x64.msix"
 if (Test-Path $out) { Remove-Item $out }
 & $makeappx.FullName pack /o /d $stage /p $out | Out-Host
 if ($LASTEXITCODE -ne 0) { throw "makeappx failed" }
-"Built $out (MSIX version $msixVersion). Replace the identity placeholders in packaging/msix/AppxManifest.xml before submitting."
+"Built $out (MSIX version $msixVersion). Before submitting, replace YourPublisher.Strider, the CN=0000... publisher and 'Your Publisher Name' in packaging/msix/AppxManifest.xml with your Partner Center identity."

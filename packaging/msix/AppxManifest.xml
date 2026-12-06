@@ -5,9 +5,9 @@
 
   Before submitting, replace the placeholders with the values Partner
   Center shows under Product management > Product identity:
-    STRIDER_IDENTITY_NAME            e.g. 12345YourName.Strider
-    STRIDER_PUBLISHER                e.g. CN=1A2B3C4D-1234-5678-9ABC-DEF012345678
-    STRIDER_PUBLISHER_DISPLAY_NAME   your publisher name
+    Identity Name          YourPublisher.Strider  ->  e.g. 12345YourName.Strider
+    Identity Publisher     CN=00000000-...        ->  e.g. CN=1A2B3C4D-1234-5678-9ABC-DEF012345678
+    PublisherDisplayName   Your Publisher Name    ->  your publisher name
 -->
 <Package
   xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
@@ -16,11 +16,11 @@
   xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
   IgnorableNamespaces="uap desktop rescap">
 
-  <Identity Name="STRIDER_IDENTITY_NAME" Publisher="STRIDER_PUBLISHER" Version="{{VERSION}}" ProcessorArchitecture="x64" />
+  <Identity Name="YourPublisher.Strider" Publisher="CN=00000000-0000-0000-0000-000000000000" Version="{{VERSION}}" ProcessorArchitecture="x64" />
 
   <Properties>
     <DisplayName>Strider</DisplayName>
-    <PublisherDisplayName>STRIDER_PUBLISHER_DISPLAY_NAME</PublisherDisplayName>
+    <PublisherDisplayName>Your Publisher Name</PublisherDisplayName>
     <Logo>Assets\StoreLogo.png</Logo>
     <Description>A scrolling window manager for Windows: windows sit side by side on an endless strip.</Description>
   </Properties>
