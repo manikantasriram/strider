@@ -169,6 +169,8 @@ pub enum Command {
     ApplyLayout(String, Sender<Result<usize, String>>),
     /// Icons for these windows' apps (one per app), for settings.
     Icons(Vec<isize>, Sender<Vec<AppIcon>>),
+    /// Show a short notice at the bottom of the screen.
+    Notify(String),
     /// Put windows back and stop the core thread.
     Quit,
 }
@@ -3128,6 +3130,7 @@ impl Wm {
                     let ok = !self.paused && self.window_op(WinId(id), op);
                     let _ = reply.send(ok);
                 }
+                Command::Notify(text) => self.notify(text),
                 Command::Quit => self.shutdown(),
             }
         }

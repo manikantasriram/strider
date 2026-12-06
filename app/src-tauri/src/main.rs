@@ -51,6 +51,10 @@ struct LicensePayload {
     provider: String,
 }
 
+fn settings_tour_done(state: &State<StriderApp>) -> bool {
+    lock(&state.settings).tour_done
+}
+
 fn license_payload(l: &License) -> LicensePayload {
     let status = l.state();
     LicensePayload {
@@ -244,6 +248,8 @@ struct StatePayload {
     version: String,
     /// CapsLock + key shortcuts: (key, what it does).
     caps_keys: Vec<(String, String)>,
+    /// Show the first-run tour (never in test runs limited with --only).
+    show_tour: bool,
 }
 
 #[derive(Serialize)]
@@ -280,6 +286,7 @@ fn get_state(app: AppHandle, state: State<StriderApp>) -> Result<StatePayload, S
         autostart: app.autolaunch().is_enabled().unwrap_or(false),
         settings_path: Settings::path().display().to_string(),
         version: env!("CARGO_PKG_VERSION").into(),
+        show_tour: !settings_tour_done(&state) && only_from_args().is_empty(),
         caps_keys: strider_core::CAPS_LAYER
             .iter()
             .map(|(_, k, a)| {
@@ -696,6 +703,8 @@ fn main() {
                     if enabled { "on" } else { "couldn't turn on" }
                 );
             }
+            // First run: open settings so the tour shows (not in test runs).
+            let first_run = !settings.tour_done && only_from_args().is_empty();
             let mut opts = Options::default();
             settings.apply_to(&mut opts);
             opts.only_exe = only_from_args();
@@ -772,6 +781,22 @@ fn main() {
                 license_item,
             });
             start_license_watch(app.handle().clone());
+            // One-time tip: where to find every shortcut.
+            {
+                let st = app.state::<StriderApp>();
+                let mut s = lock(&st.settings);
+                if !s.hint_shown && only_from_args().is_empty() {
+                    let key = if s.caps_layer { "CapsLock" } else { "Ctrl+Alt" };
+                    st.core.send(Command::Notify(format!(
+                        "Tip: hold {key} for a second to see every Strider shortcut"
+                    )));
+                    s.hint_shown = true;
+                    let _ = s.save();
+                }
+            }
+            if first_run && allowed {
+                open_settings_at(app.handle(), Some("general"));
+            }
             let args: Vec<String> = std::env::args().collect();
             if args.iter().any(|a| a == "--settings") {
                 open_settings_at(app.handle(), page_from_args(&args).as_deref());

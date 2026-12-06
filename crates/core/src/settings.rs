@@ -76,6 +76,12 @@ pub struct Settings {
     /// After that it is entirely the user's choice.
     #[serde(default)]
     pub autostart_initialized: bool,
+    /// The first-run tour in settings has been seen (or skipped).
+    #[serde(default)]
+    pub tour_done: bool,
+    /// The one-time "hold CapsLock to see every shortcut" tip was shown.
+    #[serde(default)]
+    pub hint_shown: bool,
 }
 
 /// Current settings format (see `settings_version`).
@@ -185,6 +191,8 @@ impl Default for Settings {
             zone_snap_shift: true,
             settings_version: SETTINGS_VERSION,
             autostart_initialized: false,
+            tour_done: false,
+            hint_shown: false,
         }
     }
 }

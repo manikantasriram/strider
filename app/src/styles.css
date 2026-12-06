@@ -417,3 +417,14 @@ button { transition: background-color 140ms var(--ease), color 140ms var(--ease)
 .attn-badge { position: absolute; top: 7px; right: 7px; width: 10px; height: 10px; border-radius: 50%; background: #ff453a; box-shadow: 0 0 0 3px rgba(255, 69, 58, .28); animation: attn 1.4s ease-in-out infinite; }
 @keyframes attn { 50% { box-shadow: 0 0 0 6px rgba(255, 69, 58, .08); } }
 @media (prefers-reduced-motion: reduce) { .attn-badge { animation: none; } }
+
+/* ---- first-run tour ---- */
+.tour-backdrop { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; background: rgba(0, 0, 0, .38); backdrop-filter: blur(6px); }
+.tour-card { width: min(460px, calc(100vw - 40px)); padding: 26px 26px 20px; border-radius: 16px; background: var(--card); box-shadow: var(--shadow-up); display: grid; gap: 10px; }
+.tour-step { font-size: 12px; font-weight: 600; color: var(--accent); }
+.tour-title { margin: 0; font: 700 22px/1.2 "Segoe UI Variable Display", "Segoe UI", sans-serif; letter-spacing: -.015em; }
+.tour-body { margin: 0; color: var(--sub); line-height: 1.55; font-size: 14px; }
+.tour-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 10px; }
+.tour-dots { display: flex; gap: 6px; }
+.tour-dots span { width: 7px; height: 7px; border-radius: 50%; background: var(--fill-strong); transition: width 260ms var(--spring), background-color 200ms; }
+.tour-dots span.on { width: 20px; border-radius: 4px; background: var(--accent); }

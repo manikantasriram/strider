@@ -226,9 +226,48 @@ export default function App() {
         {page === 'license' && license && <License license={license} setLicense={setLicense} setStatus={setStatus} />}
         {page === 'about' && <About boot={boot} report={report} setStatus={setStatus} />}
         </motion.div>
+        {boot.showTour && !settings.tourDone && (
+          <Tour license={license} setPage={setPage} onDone={() => { update({ tourDone: true }, { now: true }); setPage('general') }} />
+        )}
       </main>
     </div>
     </MotionConfig>
+  )
+}
+
+/** The first-run tour: five short steps, each on the page it talks about,
+ *  ending on the trial status. About a minute. */
+function Tour({ license, setPage, onDone }) {
+  const [i, setI] = useState(0)
+  const s = license?.status
+  const trial = s?.state === 'trial'
+    ? `You have ${s.daysLeft} day${s.daysLeft === 1 ? '' : 's'} of your ${license.trialDays}-day free trial left, with everything unlocked.`
+    : s?.state === 'licensed' ? 'Your licence is active on this PC. Thank you!' : 'Your trial has ended.'
+  const steps = [
+    { page: 'general', title: 'Welcome to Strider', body: 'Your windows sit side by side on an endless strip that scrolls. Nothing overlaps, nothing gets lost behind other windows.' },
+    { page: 'hotkeys', title: 'Two keys for everything', body: 'Hold CapsLock and press one key: arrows move focus, A and D move a window, B makes a bento grid, U undoes. Hold CapsLock on its own to see the full list.' },
+    { page: 'windows', title: 'Your windows, live', body: 'Click a window here to shape it: width, pin, stack or a rule for its app. Save the whole arrangement as a layout and bring it back in one click.' },
+    { page: 'general', title: 'Find anything fast', body: 'CapsLock+O shows every window at once. CapsLock+Space finds any window by typing a few letters of its name.' },
+    { page: 'license', title: 'Try everything free', body: `${trial} After that, one licence keeps Strider going: ${license?.launchPrice ?? '$12'} at launch, no subscription.` },
+  ]
+  const last = i === steps.length - 1
+  useEffect(() => { setPage(steps[i].page) }, [i]) // eslint-disable-line react-hooks/exhaustive-deps
+  return (
+    <motion.div className="tour-backdrop" initial={{ opacity: 0 }} animate={{ opacity: 1 }} role="dialog" aria-modal="true" aria-label="Strider tour">
+      <motion.div className="tour-card" key={i} initial={{ opacity: 0, y: 14, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }}>
+        <div className="tour-step">Step {i + 1} of {steps.length}</div>
+        <h2 className="tour-title">{steps[i].title}</h2>
+        <p className="tour-body">{steps[i].body}</p>
+        <div className="tour-foot">
+          <div className="tour-dots" aria-hidden>{steps.map((_, k) => <span key={k} className={k === i ? 'on' : ''} />)}</div>
+          <div className="btn-row">
+            {!last && <button className="btn" onClick={onDone}>Skip</button>}
+            {i > 0 && <button className="btn" onClick={() => setI(i - 1)}>Back</button>}
+            <button className="btn primary" onClick={() => (last ? onDone() : setI(i + 1))}>{last ? 'Start using Strider' : 'Next'}</button>
+          </div>
+        </div>
+      </motion.div>
+    </motion.div>
   )
 }
 
