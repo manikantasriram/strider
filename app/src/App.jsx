@@ -196,13 +196,14 @@ export default function App() {
             <button className="btn primary" onClick={() => setPage('license')}>{license.status.state === 'expired' ? 'Buy or enter key' : 'Check licence'}</button>
           </div>
         )}
-        <AnimatePresence mode="wait" initial={false}>
+        {/* Like macOS System Settings: the old page goes at once and the new
+            one eases in. (An exit fade held the next page back for up to a
+            second after the long Hotkeys page.) */}
         <motion.div
           key={page}
           className="page"
-          initial={{ opacity: 0, y: 10, scale: 0.995 }}
-          animate={{ opacity: 1, y: 0, scale: 1 }}
-          exit={{ opacity: 0, y: -6, transition: { duration: 0.12, ease: [0.4, 0, 1, 1] } }}
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0, transition: { type: 'spring', stiffness: 520, damping: 42, mass: 0.7 } }}
         >
         {page === 'general' && (
           <General
@@ -225,7 +226,6 @@ export default function App() {
         {page === 'license' && license && <License license={license} setLicense={setLicense} setStatus={setStatus} />}
         {page === 'about' && <About boot={boot} report={report} setStatus={setStatus} />}
         </motion.div>
-        </AnimatePresence>
       </main>
     </div>
     </MotionConfig>
