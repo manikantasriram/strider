@@ -363,7 +363,13 @@ pub fn key_names() -> Vec<(String, u32)> {
         keys.push((name.into(), vk));
     }
     // Punctuation used by the ChainYourMac-style defaults (US layout keys).
-    for (name, vk) in [("[", 0xDB), ("]", 0xDD), ("=", 0xBB), ("-", 0xBD)] {
+    for (name, vk) in [
+        ("[", 0xDB),
+        ("]", 0xDD),
+        ("=", 0xBB),
+        ("-", 0xBD),
+        ("Space", 0x20),
+    ] {
         keys.push((name.into(), vk));
     }
     for c in b'A'..=b'Z' {

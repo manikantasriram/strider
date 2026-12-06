@@ -5,6 +5,7 @@
 //! Strider is ordinary safe Rust.
 
 pub mod animator;
+pub mod cheatsheet;
 pub mod console;
 pub mod dpi;
 pub mod events;
@@ -15,6 +16,7 @@ pub mod monitor;
 pub mod overlay;
 pub mod overview;
 pub mod position;
+pub mod search;
 pub mod toast;
 pub mod vdesk;
 pub mod window;

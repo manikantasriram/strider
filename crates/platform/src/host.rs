@@ -33,6 +33,8 @@ pub(crate) const WM_APP_FRAME: u32 = WM_APP + 2;
 const WM_APP_WAKE: u32 = WM_APP + 3;
 /// Ctrl+Alt + wheel, posted by the input thread (wparam = signed units).
 pub(crate) const WM_APP_SCROLL: u32 = WM_APP + 4;
+/// Ctrl+Alt went down alone (wParam 1) or the hold ended (0).
+pub(crate) const WM_APP_MODS: u32 = WM_APP + 5;
 
 #[derive(Clone, Copy, Debug)]
 pub enum HostMsg {
@@ -42,6 +44,8 @@ pub enum HostMsg {
     Wake,
     /// Pan the strip by this many wheel units (120 = one notch).
     Scroll(i32),
+    /// Ctrl+Alt held on their own (true) or the hold ended (false).
+    Mods(bool),
     QuitRequested,
     /// The user clicked or dragged on one of our overlays.
     Overlay(crate::overlay::OverlayEvent),
@@ -124,6 +128,7 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) 
         WM_APP_FRAME => Some(HostMsg::Frame),
         WM_APP_WAKE => Some(HostMsg::Wake),
         WM_APP_SCROLL => Some(HostMsg::Scroll(wp.0 as isize as i32)),
+        WM_APP_MODS => Some(HostMsg::Mods(wp.0 != 0)),
         _ => None,
     };
     let m = m.or_else(|| system_change(msg, wp));

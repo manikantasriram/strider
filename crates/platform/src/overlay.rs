@@ -115,7 +115,7 @@ fn paint_of<R>(h: HWND, f: impl FnOnce(&mut Paint) -> R) -> Option<R> {
     PAINT.with(|p| p.borrow_mut().get_mut(&(h.0 as isize)).map(f))
 }
 
-fn small_icon(win: WinId) -> Option<HICON> {
+pub(crate) fn small_icon(win: WinId) -> Option<HICON> {
     let h = to_hwnd(win);
     let mut out: usize = 0;
     // SAFETY: a timeout-guarded query; a hung app makes it give up after 30 ms.

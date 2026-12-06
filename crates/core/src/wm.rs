@@ -26,6 +26,7 @@ use strider_layout::overview::fit_overview;
 use strider_layout::parking::{is_off_all_monitors, parking_spot, sliver};
 use strider_layout::zones::{ZoneTemplate, zone_at, zone_plan, zone_rects};
 use strider_platform::animator::Animator;
+use strider_platform::cheatsheet::CheatSheet;
 use strider_platform::console;
 use strider_platform::events::{Hooks, WinEvent, WinEventKind};
 use strider_platform::host::{self, Host, HostMsg, Mods, SystemChange};
@@ -34,6 +35,7 @@ use strider_platform::monitor::{self, MonitorInfo};
 use strider_platform::overlay::{self, Border, Dims, OverlayEvent, TabBars, TabModel};
 use strider_platform::overview::{Overview, OverviewItem};
 use strider_platform::position::{self, Placed};
+use strider_platform::search::{Search, SearchItem};
 use strider_platform::toast::Toast;
 use strider_platform::vdesk::VirtualDesktops;
 use strider_platform::window::{self, WindowInfo};
@@ -235,6 +237,8 @@ pub enum Action {
     NextZoneLayout,
     /// Overview: the whole strip zoomed out, live.
     Overview,
+    /// Jump search: type to find any window.
+    JumpSearch,
     PopOutLeft,
 }
 
@@ -421,6 +425,13 @@ pub const BINDINGS: &[(Action, Mods, u32, &str, &str)] = &[
         "overview: see every window",
     ),
     (
+        Action::JumpSearch,
+        CA,
+        0x20,
+        "Space",
+        "jump search: find any window",
+    ),
+    (
         Action::NextZoneLayout,
         CAS,
         b'Z' as u32,
@@ -438,7 +449,7 @@ pub const BINDINGS: &[(Action, Mods, u32, &str, &str)] = &[
 
 impl Action {
     /// Every action, in the order the settings app lists them.
-    pub const ALL: [Action; 43] = [
+    pub const ALL: [Action; 44] = [
         Action::FocusFirst,
         Action::FocusLast,
         Action::Jump(1),
@@ -455,6 +466,7 @@ impl Action {
         Action::ToggleZones,
         Action::NextZoneLayout,
         Action::Overview,
+        Action::JumpSearch,
         Action::PopOutLeft,
         Action::FocusLeft,
         Action::FocusRight,
@@ -528,6 +540,7 @@ impl Action {
             Action::ToggleZones => "toggle-zones",
             Action::NextZoneLayout => "next-zone-layout",
             Action::Overview => "overview",
+            Action::JumpSearch => "jump-search",
             Action::PopOutLeft => "pop-out-left",
         }
     }
@@ -582,6 +595,9 @@ const ADOPT_TIMER: usize = 7;
 const FULLSCREEN_TIMER: usize = 8;
 /// While a window is dragged in zone mode: update the zone picker.
 const ZONE_DRAG_TIMER: usize = 9;
+/// Ctrl+Alt held this long on their own shows the cheat sheet.
+const CHEAT_TIMER: usize = 10;
+const CHEAT_MS: u32 = 900;
 const SETTLE_MS: u32 = 250;
 
 pub enum Input {
@@ -644,6 +660,12 @@ pub struct Wm {
     zone_overlay: ZoneOverlay,
     /// The overview (zoomed-out strip).
     overview: Overview,
+    /// Jump search palette.
+    search: Search,
+    /// Shortcut cheat sheet (hold Ctrl+Alt).
+    cheatsheet: CheatSheet,
+    /// Windows in the order they were last focused (most recent first).
+    recent: Vec<WinId>,
     /// Windows waiting for the mouse button to be released before adoption.
     pending_adopt: Vec<WinId>,
     /// Managed windows that are fullscreen right now: left completely alone.
@@ -728,6 +750,9 @@ impl Wm {
             toast: Toast::default(),
             zone_overlay: ZoneOverlay::default(),
             overview: Overview::default(),
+            search: Search::default(),
+            cheatsheet: CheatSheet::default(),
+            recent: Vec::new(),
             pending_adopt: Vec::new(),
             fullscreen: Default::default(),
             pending_height: HashMap::new(),
@@ -1340,6 +1365,17 @@ impl Wm {
             Input::Host(HostMsg::Timer(ADOPT_TIMER)) => self.adopt_tick(),
             Input::Host(HostMsg::Timer(FULLSCREEN_TIMER)) => self.fullscreen_tick(),
             Input::Host(HostMsg::Timer(ZONE_DRAG_TIMER)) => self.zone_drag_tick(),
+            Input::Host(HostMsg::Timer(CHEAT_TIMER)) => {
+                self.host.kill_timer(CHEAT_TIMER);
+                if overlay::modifiers_held() {
+                    self.show_cheatsheet();
+                }
+            }
+            Input::Host(HostMsg::Mods(true)) => self.host.set_timer(CHEAT_TIMER, CHEAT_MS),
+            Input::Host(HostMsg::Mods(false)) => {
+                self.host.kill_timer(CHEAT_TIMER);
+                self.cheatsheet.hide();
+            }
             Input::Host(HostMsg::Timer(_)) => {}
             Input::Host(HostMsg::Overlay(e)) => self.on_overlay(e),
             Input::Host(HostMsg::Scroll(u)) => self.on_scroll(u),
@@ -1364,6 +1400,9 @@ impl Wm {
                 }
                 if let Some(si) = managed {
                     if ev.kind == Foreground {
+                        self.recent.retain(|w| *w != ev.win);
+                        self.recent.insert(0, ev.win);
+                        self.recent.truncate(64);
                         self.cur = Some(si);
                         if let Some(z) = self.screens[si].strip.zones.as_mut()
                             && z.top_of(z.zone_of(ev.win).unwrap_or(usize::MAX)) != Some(ev.win)
@@ -1679,6 +1718,161 @@ impl Wm {
         }
     }
 
+    /// Open jump search on the current display: every managed window,
+    /// most recently used first.
+    fn open_search(&mut self) {
+        let si = self.active_screen().unwrap_or(0);
+        let Some(s) = self.screens.get(si) else {
+            return;
+        };
+        let mon = s.monitor.rect;
+        let k = s.monitor.dpi as i32;
+        let mut wins: Vec<(WinId, usize)> = Vec::new();
+        for (i, sc) in self.screens.iter().enumerate() {
+            for w in sc.strip.all_wins() {
+                wins.push((w, i));
+            }
+        }
+        // Most recent first; the rest in strip order.
+        wins.sort_by_key(|(w, _)| {
+            self.recent
+                .iter()
+                .position(|r| r == w)
+                .unwrap_or(usize::MAX)
+        });
+        let multi = self.screens.len() > 1;
+        let items: Vec<SearchItem> = wins
+            .iter()
+            .map(|(w, i)| {
+                let sc = &self.screens[*i];
+                let hidden = sc.strip.tile_of(*w).is_some_and(|(c, t)| {
+                    sc.strip.columns[c].mode == ColumnMode::Tabbed
+                        && sc.strip.columns[c].active != t
+                });
+                let note = if hidden {
+                    "tab".to_string()
+                } else if multi {
+                    sc.monitor.name.trim_start_matches(r"\\.\").to_string()
+                } else {
+                    String::new()
+                };
+                SearchItem {
+                    win: *w,
+                    title: window::title(*w),
+                    app: self
+                        .meta
+                        .get(w)
+                        .map(|m| m.0.trim_end_matches(".exe").to_string())
+                        .unwrap_or_default(),
+                    note,
+                }
+            })
+            .collect();
+        let n = items.len();
+        if self
+            .search
+            .open(mon, items, self.opts.border_color, 13 * k / 96)
+        {
+            self.indicator.hide();
+            self.log(format!("jump search: {n} window(s)"));
+        }
+    }
+
+    /// Every shortcut, as the cheat sheet shows it.
+    fn cheatsheet_entries(&self) -> Vec<(String, String)> {
+        let mut out: Vec<(String, String)> = self
+            .hotkey_statuses()
+            .iter()
+            .filter(|h| h.ok && !h.combo.is_empty())
+            .filter(|h| !h.action.starts_with("jump-") || h.action == "jump-1")
+            .map(|h| {
+                let label = if h.action == "jump-1" {
+                    "jump to window 1-9".to_string()
+                } else {
+                    h.label.to_string()
+                };
+                let combo = if h.action == "jump-1" {
+                    h.combo.replace('1', "1-9")
+                } else {
+                    h.combo.clone()
+                };
+                (
+                    combo
+                        .replace("Ctrl+Alt+", "")
+                        .replace("Ctrl+Win+Alt+", "Win+"),
+                    label,
+                )
+            })
+            .collect();
+        // Natural reading order: get around, move things, size them, group
+        // them, find them, then the switches.
+        const ORDER: &[&str] = &[
+            "focus left",
+            "focus right",
+            "focus up",
+            "focus down",
+            "focus first",
+            "focus last",
+            "jump to",
+            "move left",
+            "move right",
+            "move up",
+            "move down",
+            "cycle width",
+            "full width",
+            "center",
+            "stack into",
+            "pop out",
+            "tabs",
+            "taller",
+            "shorter",
+            "equalize",
+            "bento",
+            "pop out all",
+            "zones",
+            "next zone",
+            "overview",
+            "jump search",
+            "pin to",
+            "float",
+            "send to next",
+            "focus border",
+            "dim inactive",
+            "quit",
+        ];
+        let rank = |label: &str| {
+            ORDER
+                .iter()
+                .position(|o| label.starts_with(o))
+                .unwrap_or(ORDER.len())
+        };
+        out.sort_by_key(|(_, label)| rank(label));
+        out.push(("wheel".into(), "pan the strip (with Ctrl+Alt)".into()));
+        out
+    }
+
+    fn show_cheatsheet(&mut self) {
+        if self.overview.is_open() || self.search.is_open() {
+            return;
+        }
+        let si = self.active_screen().unwrap_or(0);
+        let Some(s) = self.screens.get(si) else {
+            return;
+        };
+        let (work, k) = (s.area.work, s.monitor.dpi as i32);
+        let entries = self.cheatsheet_entries();
+        let bg = parse_color_or(&self.opts.indicator_style.background_color, 0x1C1C1E);
+        self.cheatsheet.show(
+            work,
+            "Strider shortcuts  ·  hold Ctrl+Alt and press:",
+            &entries,
+            self.opts.border_color,
+            bg,
+            13 * k / 96,
+        );
+        self.log(format!("cheat sheet: {} shortcuts", entries.len()));
+    }
+
     /// Show a short notice at the bottom of the current display.
     fn notify(&mut self, text: String) {
         let si = self.cur.filter(|c| *c < self.screens.len()).unwrap_or(0);
@@ -1906,11 +2100,20 @@ impl Wm {
             self.toggle_float();
             return;
         }
+        self.cheatsheet.hide();
         if action == Action::Overview {
             if self.overview.is_open() {
                 self.overview.close();
             } else {
                 self.open_overview();
+            }
+            return;
+        }
+        if action == Action::JumpSearch {
+            if self.search.is_open() {
+                self.search.close();
+            } else {
+                self.open_search();
             }
             return;
         }
@@ -2080,7 +2283,8 @@ impl Wm {
                 | Action::ToggleFloat
                 | Action::ToggleZones
                 | Action::NextZoneLayout
-                | Action::Overview => false,
+                | Action::Overview
+                | Action::JumpSearch => false,
             }
         };
         if changed
