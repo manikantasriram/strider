@@ -98,6 +98,7 @@ impl Search {
             let instance = HINSTANCE(module.0);
             let class = w!("StriderSearch");
             let wc = WNDCLASSW {
+                hCursor: crate::arrow_cursor(),
                 lpfnWndProc: Some(search_proc),
                 hInstance: instance,
                 lpszClassName: class,

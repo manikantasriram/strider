@@ -205,6 +205,7 @@ impl Host {
             let instance = HINSTANCE(module.0);
             let class = w!("StriderHost");
             let wc = WNDCLASSW {
+                hCursor: crate::arrow_cursor(),
                 lpfnWndProc: Some(wndproc),
                 hInstance: instance,
                 lpszClassName: class,

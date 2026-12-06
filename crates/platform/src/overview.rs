@@ -115,6 +115,7 @@ impl Overview {
             let instance = HINSTANCE(module.0);
             let class = w!("StriderOverview");
             let wc = WNDCLASSW {
+                hCursor: crate::arrow_cursor(),
                 lpfnWndProc: Some(overview_proc),
                 hInstance: instance,
                 lpszClassName: class,

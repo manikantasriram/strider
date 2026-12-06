@@ -133,6 +133,7 @@ fn create_window() -> Option<HWND> {
         let instance = HINSTANCE(module.0);
         let class = w!("StriderToast");
         let wc = WNDCLASSW {
+            hCursor: crate::arrow_cursor(),
             lpfnWndProc: Some(toast_proc),
             hInstance: instance,
             lpszClassName: class,

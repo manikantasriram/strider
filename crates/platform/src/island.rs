@@ -369,6 +369,7 @@ fn create_window() -> Option<HWND> {
         let instance = HINSTANCE(module.0);
         let class = w!("StriderIsland");
         let wc = WNDCLASSW {
+            hCursor: crate::arrow_cursor(),
             lpfnWndProc: Some(island_proc),
             hInstance: instance,
             lpszClassName: class,

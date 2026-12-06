@@ -34,3 +34,16 @@ use windows::Win32::Foundation::RECT;
 fn rect_from(r: RECT) -> Rect {
     Rect::from_ltrb(r.left, r.top, r.right, r.bottom)
 }
+
+/// The normal arrow cursor, for every window class Strider registers. A class
+/// without one leaves whatever cursor was showing last (e.g. the busy cursor).
+pub(crate) fn arrow_cursor() -> windows::Win32::UI::WindowsAndMessaging::HCURSOR {
+    // SAFETY: loads a shared system cursor; never freed.
+    unsafe {
+        windows::Win32::UI::WindowsAndMessaging::LoadCursorW(
+            None,
+            windows::Win32::UI::WindowsAndMessaging::IDC_ARROW,
+        )
+    }
+    .unwrap_or_default()
+}

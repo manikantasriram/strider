@@ -154,6 +154,7 @@ fn create_window() -> Option<HWND> {
         let instance = HINSTANCE(module.0);
         let class = w!("StriderZones");
         let wc = WNDCLASSW {
+            hCursor: crate::arrow_cursor(),
             lpfnWndProc: Some(zones_proc),
             hInstance: instance,
             lpszClassName: class,

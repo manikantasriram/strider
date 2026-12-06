@@ -81,6 +81,7 @@ impl CheatSheet {
                 let instance = HINSTANCE(module.0);
                 let class = w!("StriderCheatSheet");
                 let wc = WNDCLASSW {
+                    hCursor: crate::arrow_cursor(),
                     lpfnWndProc: Some(sheet_proc),
                     hInstance: instance,
                     lpszClassName: class,

@@ -174,6 +174,12 @@ fn main() -> windows::core::Result<()> {
             // One class per colour, so each window paints its own background.
             let class = HSTRING::from(format!("StriderTestWin{i}"));
             let wc = WNDCLASSW {
+                // The normal arrow, like a real app (cursor tests rely on it).
+                hCursor: windows::Win32::UI::WindowsAndMessaging::LoadCursorW(
+                    None,
+                    windows::Win32::UI::WindowsAndMessaging::IDC_ARROW,
+                )
+                .unwrap_or_default(),
                 lpfnWndProc: Some(wndproc),
                 hInstance: instance,
                 lpszClassName: PCWSTR(class.as_ptr()),
