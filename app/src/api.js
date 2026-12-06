@@ -16,6 +16,8 @@ const real = {
   rescue: () => invoke('rescue'),
   setAutostart: (enabled) => invoke('set_autostart', { enabled }),
   listWindows: () => invoke('list_windows'),
+  getStrips: () => invoke('get_strips'),
+  windowOp: (id, op, value) => invoke('window_op', { id, op, value: value ?? null }),
   licenseStatus: () => invoke('license_status'),
   licenseActivate: (key) => invoke('license_activate', { key }),
   licenseRefresh: () => invoke('license_refresh'),
@@ -132,6 +134,21 @@ const mock = {
     { exe: 'Spotify.exe', title: 'Spotify', tiled: true },
   ]),
   onPausedChanged: () => () => {},
+  getStrips: () => delay(mockStrips),
+  windowOp: (id, op, value) => {
+    const cols = mockStrips[0].columns
+    const ci = cols.findIndex((c) => c.windows.some((w) => w.id === id))
+    if (ci < 0) return delay(false)
+    const c = cols[ci]
+    if (op === 'width') c.width = value
+    if (op === 'toggle-full') c.width = c.width >= 99 ? 50 : 100
+    if (op === 'pin-left' || op === 'pin-right') { const side = op.slice(4); c.pinned = c.pinned === side ? null : side }
+    if (op === 'move-left' && ci > 0) [cols[ci - 1], cols[ci]] = [cols[ci], cols[ci - 1]]
+    if (op === 'move-right' && ci < cols.length - 1) [cols[ci + 1], cols[ci]] = [cols[ci], cols[ci + 1]]
+    mockStrips[0].focused = cols.findIndex((x) => x.windows.some((w) => w.id === id))
+    mockStrips = [{ ...mockStrips[0], columns: [...cols] }]
+    return delay(true)
+  },
   // Licence preview: keys starting STRIDER-TEST-VALID work, like the app's mock store.
   licenseStatus: () => delay(mockLicense()),
   licenseActivate: (key) => {
@@ -147,6 +164,19 @@ const mock = {
   onOpenPage: () => () => {},
 }
 
+let mockStrips = [{
+  display: '\\\\.\\DISPLAY1', primary: true, mode: 'strip', focused: 1,
+  columns: [
+    { width: 33, pinned: 'left', tabbed: false, windows: [{ id: '101', title: 'Inbox - Outlook', exe: 'olk.exe', active: true }] },
+    { width: 50, pinned: null, tabbed: false, windows: [{ id: '102', title: 'strider - Visual Studio Code', exe: 'Code.exe', active: true }] },
+    { width: 33, pinned: null, tabbed: false, windows: [
+      { id: '103', title: 'Terminal', exe: 'WindowsTerminal.exe', active: true },
+      { id: '104', title: 'Task Manager', exe: 'Taskmgr.exe', active: false },
+    ] },
+    { width: 66, pinned: null, tabbed: false, windows: [{ id: '105', title: 'New Tab - Google Chrome', exe: 'chrome.exe', active: true }] },
+    { width: 25, pinned: null, tabbed: false, windows: [{ id: '106', title: 'Spotify', exe: 'Spotify.exe', active: true }] },
+  ],
+}]
 let mockLic = { state: 'trial', daysLeft: 9 }
 function mockLicense() {
   return {

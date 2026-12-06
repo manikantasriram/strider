@@ -382,6 +382,14 @@ fn open_settings_at(app: &AppHandle, page: Option<&str>) {
         .center()
         // Opens maximized; the 780x640 size above is what "Restore down" uses.
         .maximized(true)
+        // Windows 11 Mica behind the page: the sidebar shows it through,
+        // like macOS vibrancy. Older Windows just gets the solid colour.
+        .transparent(true)
+        .effects(
+            tauri::window::EffectsBuilder::new()
+                .effect(tauri::window::Effect::Mica)
+                .build(),
+        )
         .visible(false)
         .build();
     match built {
@@ -437,17 +445,70 @@ fn actions_from_args(args: &[String]) -> Vec<Action> {
     out
 }
 
+/// `--page <id>`: which settings page to open (e.g. `--page windows`).
+/// Only plain page ids are accepted.
+fn page_from_args(args: &[String]) -> Option<String> {
+    args.windows(2)
+        .find(|w| w[0] == "--page")
+        .map(|w| w[1].clone())
+        .filter(|p| !p.is_empty() && p.len() < 24 && p.chars().all(|c| c.is_ascii_lowercase()))
+}
+
 /// A second launch: run its actions, or else open settings.
 fn second_launch(app: &AppHandle, argv: Vec<String>) {
     let actions = actions_from_args(&argv);
     if actions.is_empty() {
-        open_settings(app);
+        open_settings_at(app, page_from_args(&argv).as_deref());
         return;
     }
     let state = app.state::<StriderApp>();
     for a in actions {
         state.core.send(Command::Run(a));
     }
+}
+
+#[tauri::command]
+fn get_strips(state: State<StriderApp>) -> Result<Vec<strider_core::StripView>, String> {
+    state.core.ask(Command::Strips).ok_or_else(no_answer)
+}
+
+/// Actions the Windows page may run on one window.
+const WINDOW_ACTIONS: &[&str] = &[
+    "pin-left",
+    "pin-right",
+    "toggle-full",
+    "center",
+    "move-left",
+    "move-right",
+    "stack-left",
+    "stack-right",
+    "pop-out",
+    "toggle-tabs",
+    "next-display",
+];
+
+/// Act on one window from the Windows page: `op` is "focus", "width"
+/// (with `value` in percent) or one of [`WINDOW_ACTIONS`].
+#[tauri::command]
+fn window_op(
+    state: State<StriderApp>,
+    id: String,
+    op: String,
+    value: Option<f32>,
+) -> Result<bool, String> {
+    let win: isize = id.parse().map_err(|_| "unknown window".to_string())?;
+    let op = match op.as_str() {
+        "focus" => strider_core::WinOp::Focus,
+        "width" => strider_core::WinOp::Width(value.unwrap_or(50.0).clamp(10.0, 200.0) / 100.0),
+        a if WINDOW_ACTIONS.contains(&a) => {
+            strider_core::WinOp::Run(Action::from_id(a).ok_or("unknown action")?)
+        }
+        _ => return Err("unknown action".into()),
+    };
+    state
+        .core
+        .ask(move |tx| Command::WindowOp(win, op, tx))
+        .ok_or_else(no_answer)
 }
 
 #[tauri::command]
@@ -481,6 +542,8 @@ fn main() {
             rescue,
             set_autostart,
             list_windows,
+            get_strips,
+            window_op,
             license_status,
             license_activate,
             license_refresh,
@@ -582,7 +645,7 @@ fn main() {
             start_license_watch(app.handle().clone());
             let args: Vec<String> = std::env::args().collect();
             if args.iter().any(|a| a == "--settings") {
-                open_settings(app.handle());
+                open_settings_at(app.handle(), page_from_args(&args).as_deref());
             }
             // First launch with --cmd / strider:// also runs those actions.
             for a in actions_from_args(&args) {

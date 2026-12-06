@@ -148,6 +148,11 @@ pub enum Command {
     Run(Action),
     /// List app windows (for the per-app rule picker).
     Windows(Sender<Vec<AppWindow>>),
+    /// A live picture of every strip (the Windows page in settings).
+    Strips(Sender<Vec<StripView>>),
+    /// Do something to one window from settings: focus it, then run an
+    /// action on it or set its width. Replies false if it isn't tiled.
+    WindowOp(isize, WinOp, Sender<bool>),
     /// Put windows back and stop the core thread.
     Quit,
 }
@@ -184,6 +189,53 @@ pub struct AppWindow {
     pub exe: String,
     pub title: String,
     pub tiled: bool,
+}
+
+/// What settings can do to one window.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum WinOp {
+    /// Bring it into view and focus it.
+    Focus,
+    /// Focus it, then run this action on it (pin, full width, move, ...).
+    Run(Action),
+    /// Focus it and set its column width (fraction of the screen).
+    Width(f32),
+}
+
+/// One window in a [`ColumnView`].
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WinView {
+    /// The window handle as text (a JS number can't hold every handle).
+    pub id: String,
+    pub title: String,
+    pub exe: String,
+    /// The visible tab / focused tile of its column.
+    pub active: bool,
+}
+
+/// One column of a strip.
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ColumnView {
+    /// Share of the screen width, in percent.
+    pub width: u32,
+    /// "left", "right" or null.
+    pub pinned: Option<&'static str>,
+    pub tabbed: bool,
+    pub windows: Vec<WinView>,
+}
+
+/// One display's strip.
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct StripView {
+    pub display: String,
+    pub primary: bool,
+    /// "strip", "bento" or "zones".
+    pub mode: &'static str,
+    pub focused: Option<usize>,
+    pub columns: Vec<ColumnView>,
 }
 
 /// State the settings app shows.
@@ -2692,9 +2744,117 @@ impl Wm {
                         .collect();
                     let _ = reply.send(list);
                 }
+                Command::Strips(reply) => {
+                    let _ = reply.send(self.strip_views());
+                }
+                Command::WindowOp(id, op, reply) => {
+                    let ok = !self.paused && self.window_op(WinId(id), op);
+                    let _ = reply.send(ok);
+                }
                 Command::Quit => self.shutdown(),
             }
         }
+    }
+
+    /// Every strip on the current desktop, for the settings Windows page.
+    fn strip_views(&self) -> Vec<StripView> {
+        self.visible_screens()
+            .into_iter()
+            .map(|si| {
+                let s = &self.screens[si];
+                let usable_w = usable(&s.area.work, &s.cfg).w.max(1);
+                let columns = s
+                    .strip
+                    .columns
+                    .iter()
+                    .map(|c| ColumnView {
+                        width: match c.width {
+                            WidthSpec::Fraction(f) => (f * 100.0).round() as u32,
+                            WidthSpec::Pixels(px) => {
+                                (fraction_of(px, usable_w, s.cfg.inner_gap) * 100.0).round() as u32
+                            }
+                        },
+                        pinned: c.pinned.map(|p| match p {
+                            PinSide::Left => "left",
+                            PinSide::Right => "right",
+                        }),
+                        tabbed: c.mode == ColumnMode::Tabbed,
+                        windows: c
+                            .tiles
+                            .iter()
+                            .enumerate()
+                            .map(|(i, t)| WinView {
+                                id: t.win.0.to_string(),
+                                title: window::title(t.win),
+                                exe: self
+                                    .meta
+                                    .get(&t.win)
+                                    .map(|m| m.0.clone())
+                                    .unwrap_or_default(),
+                                active: i == c.active,
+                            })
+                            .collect(),
+                    })
+                    .collect();
+                StripView {
+                    display: s.monitor.name.clone(),
+                    primary: s.monitor.primary,
+                    mode: if s.strip.zones.is_some() {
+                        "zones"
+                    } else if s.strip.bento.is_some() {
+                        "bento"
+                    } else {
+                        "strip"
+                    },
+                    focused: s.strip.focused,
+                    columns,
+                }
+            })
+            .collect()
+    }
+
+    /// Focus `win` (scrolling it into view), then apply `op` to it.
+    fn window_op(&mut self, win: WinId, op: WinOp) -> bool {
+        let Some(si) = self.screen_of(win) else {
+            return false;
+        };
+        {
+            let strip = &mut self.screens[si].strip;
+            if let Some(z) = strip.zones.as_mut() {
+                z.raise(win);
+            }
+            strip.focus_win(win);
+        }
+        self.cur = Some(si);
+        if !position::is_hung(win) {
+            let _ = position::focus(win);
+        }
+        match op {
+            WinOp::Focus => self.scroll_and_apply(si),
+            WinOp::Run(action) => {
+                self.log(format!(
+                    "settings: {} on \"{}\"",
+                    action.id(),
+                    window::title(win)
+                ));
+                self.on_action(action);
+            }
+            WinOp::Width(f) => {
+                let f = f.clamp(0.1, 2.0);
+                let strip = &mut self.screens[si].strip;
+                if let Some(c) = strip.index_of(win).and_then(|i| strip.columns.get_mut(i)) {
+                    c.width = WidthSpec::Fraction(f);
+                    c.restore_width = None;
+                }
+                self.log(format!(
+                    "settings: width {:.0}% for \"{}\"",
+                    f * 100.0,
+                    window::title(win)
+                ));
+                self.scroll_and_apply(si);
+            }
+        }
+        true
     }
 
     /// A display was turned off in settings: give its windows back. One

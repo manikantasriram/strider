@@ -1,21 +1,41 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { AnimatePresence, MotionConfig, motion } from 'motion/react'
-import { Info, KeyRound, Keyboard, LayoutDashboard, ListChecks, Mail, Monitor, Palette, SlidersHorizontal } from 'lucide-react'
+import {
+  AlignCenter, AppWindow, ArrowLeft, ArrowRight, Columns2, Info, KeyRound, Keyboard, LayoutDashboard, ListChecks,
+  Mail, Maximize2, Monitor, MonitorUp, Palette, PanelLeft, PanelRight, PanelsTopLeft, Pin, RefreshCw, Search,
+  SlidersHorizontal, SquareSplitHorizontal, Ungroup,
+} from 'lucide-react'
 import { api, isTauri, showWindow } from './api'
 
-// One spring for the whole app: quick, settles without a wobble.
-const SPRING = { type: 'spring', stiffness: 520, damping: 40, mass: 0.8 }
+// One spring for the whole app: quick, settles without a wobble (macOS feel).
+const SPRING = { type: 'spring', stiffness: 460, damping: 38, mass: 0.9 }
 
+// Sidebar like macOS System Settings: groups, coloured icon tiles, and
+// keywords so the search box finds a page by what's on it.
 const PAGES = [
-  { id: 'general', label: 'General', icon: SlidersHorizontal },
-  { id: 'look', label: 'Look', icon: Palette },
-  { id: 'hotkeys', label: 'Hotkeys', icon: Keyboard },
-  { id: 'zones', label: 'Zones', icon: LayoutDashboard },
-  { id: 'rules', label: 'Rules', icon: ListChecks },
-  { id: 'displays', label: 'Displays', icon: Monitor },
-  { id: 'license', label: 'Licence', icon: KeyRound },
-  { id: 'about', label: 'About', icon: Info },
+  { id: 'general', label: 'General', icon: SlidersHorizontal, color: '#8e8e93', group: 'Strider', keys: 'startup pause gap animation width presets scroll restore layout height' },
+  { id: 'windows', label: 'Windows', icon: AppWindow, color: '#0a84ff', group: 'Strider', keys: 'live strip columns focus pin move stack width float arrange control' },
+  { id: 'look', label: 'Look', icon: Palette, color: '#ff375f', group: 'Strider', keys: 'border colour color dim indicator island dots theme' },
+  { id: 'hotkeys', label: 'Hotkeys', icon: Keyboard, color: '#5e5ce6', group: 'Strider', keys: 'shortcuts keys keyboard combo overview search' },
+  { id: 'zones', label: 'Zones', icon: LayoutDashboard, color: '#30b0c7', group: 'Layout', keys: 'fancyzones grid snap drag layout priority' },
+  { id: 'rules', label: 'Rules', icon: ListChecks, color: '#ff9f0a', group: 'Layout', keys: 'apps float tile width slot exception' },
+  { id: 'displays', label: 'Displays', icon: Monitor, color: '#34c759', group: 'Layout', keys: 'monitor screen multi display' },
+  { id: 'license', label: 'Licence', icon: KeyRound, color: '#ffcc00', group: 'Account', keys: 'trial buy key activate purchase license' },
+  { id: 'about', label: 'About', icon: Info, color: '#636366', group: 'Account', keys: 'version support help email bug automation command link rescue' },
 ]
+
+/** A stable colour per app, for its little tile on the Windows page. */
+const APP_COLORS = ['#0a84ff', '#ff375f', '#30b0c7', '#ff9f0a', '#34c759', '#5e5ce6', '#bf5af2', '#ff453a', '#64d2ff', '#ac8e68']
+function appColor(exe) {
+  let h = 0
+  for (const c of exe || '?') h = (h * 31 + c.charCodeAt(0)) >>> 0
+  return APP_COLORS[h % APP_COLORS.length]
+}
+function appLetter(exe) {
+  return (exe || '?').replace(/\.exe$/i, '').charAt(0).toUpperCase()
+}
+
+if (isTauri) document.documentElement.classList.add('mica')
 
 const MODS = ['Ctrl', 'Win', 'Alt', 'Shift']
 
@@ -31,6 +51,9 @@ export default function App() {
     return PAGES.some((p) => p.id === h) ? h : 'general'
   })
   const [license, setLicense] = useState(null)
+  const [query, setQuery] = useState('')
+  const q = query.trim().toLowerCase()
+  const shown = q ? PAGES.filter((p) => `${p.label} ${p.keys}`.toLowerCase().includes(q)) : PAGES
   const [error, setError] = useState(null)
   const [status, setStatus] = useState('')
   const timer = useRef(null)
@@ -99,14 +122,27 @@ export default function App() {
           <StripMark />
           <div>
             <div className="brand-name">Strider</div>
-            <div className="brand-sub">{license && !license.allowed ? 'Trial ended' : paused ? 'Paused' : `Tiling ${report.windows} window${report.windows === 1 ? '' : 's'}`}</div>
+            <div className="brand-sub">
+              <span className={`dot ${license && !license.allowed ? 'warn' : paused ? 'off' : ''}`} aria-hidden />
+              {license && !license.allowed ? 'Trial ended' : paused ? 'Paused' : `Tiling ${report.windows} window${report.windows === 1 ? '' : 's'}`}
+            </div>
           </div>
         </div>
-        {PAGES.map((p) => (
-          <button key={p.id} className={`nav ${page === p.id ? 'on' : ''}`} onClick={() => setPage(p.id)} aria-current={page === p.id ? 'page' : undefined}>
-            {page === p.id && <motion.span layoutId="nav-pill" className="nav-pill" aria-hidden />}
-            <p.icon className="nav-icon" size={18} strokeWidth={1.75} aria-hidden /><span className="nav-label">{p.label}</span>
-          </button>
+        <label className="search">
+          <Search size={14} aria-hidden />
+          <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search" aria-label="Search settings" />
+        </label>
+        {shown.length === 0 && <div className="nav-empty">No results</div>}
+        {shown.map((p, i) => (
+          <div key={p.id} style={{ display: 'contents' }}>
+            {!query && (i === 0 || shown[i - 1].group !== p.group) && <div className="nav-group">{p.group}</div>}
+            <button className={`nav ${page === p.id ? 'on' : ''}`} onClick={() => setPage(p.id)} aria-current={page === p.id ? 'page' : undefined}>
+              {page === p.id && <motion.span layoutId="nav-pill" className="nav-pill" aria-hidden />}
+              <span className="nav-tile" style={{ background: `linear-gradient(180deg, ${p.color}, color-mix(in srgb, ${p.color} 78%, #000))` }}><p.icon strokeWidth={2.1} aria-hidden /></span>
+              <span className="nav-label">{p.label}</span>
+              {p.id === 'windows' && !paused && <span className="nav-count">{report.windows}</span>}
+            </button>
+          </div>
         ))}
         <div className="side-foot">
           {!isTauri && <div className="preview-tag">Browser preview: sample data</div>}
@@ -126,9 +162,9 @@ export default function App() {
         <motion.div
           key={page}
           className="page"
-          initial={{ opacity: 0, y: 8 }}
-          animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0, y: -4, transition: { duration: 0.09 } }}
+          initial={{ opacity: 0, y: 10, scale: 0.995 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          exit={{ opacity: 0, y: -6, transition: { duration: 0.12, ease: [0.4, 0, 1, 1] } }}
         >
         {page === 'general' && (
           <General
@@ -142,6 +178,7 @@ export default function App() {
             }}
           />
         )}
+        {page === 'windows' && <Windows paused={paused} settings={settings} update={update} setStatus={setStatus} />}
         {page === 'look' && <Look settings={settings} update={update} />}
         {page === 'hotkeys' && <Hotkeys report={report} keys={boot.keys} update={update} />}
         {page === 'zones' && <Zones settings={settings} update={update} />}
@@ -224,12 +261,174 @@ function Slider({ value, min, max, step = 1, unit, onChange, zeroLabel, label })
 }
 
 function Segmented({ value, options, onChange }) {
+  // The white "thumb" slides between options, like a macOS segmented control.
+  const id = useId()
   return (
     <div className="segmented" role="radiogroup">
       {options.map(([v, label]) => (
-        <button key={v} role="radio" aria-checked={value === v} className={value === v ? 'on' : ''} onClick={() => onChange(v)}>{label}</button>
+        <button key={v} role="radio" aria-checked={value === v} className={value === v ? 'on' : ''} onClick={() => onChange(v)}>
+          {value === v && <motion.span layoutId={`seg-${id}`} className="seg-thumb" aria-hidden />}
+          {label}
+        </button>
       ))}
     </div>
+  )
+}
+
+const WIDTHS = [[25, '¼'], [33, '⅓'], [50, '½'], [66, '⅔'], [75, '¾'], [100, 'Full']]
+
+/** The live strip: every tiled window, and controls for any one of them. */
+function Windows({ paused, settings, update, setStatus }) {
+  const [strips, setStrips] = useState(null)
+  const [sel, setSel] = useState(null)
+  const [err, setErr] = useState('')
+
+  async function refresh() {
+    try {
+      const s = await api.getStrips()
+      setStrips(s)
+      setErr('')
+    } catch (e) { setErr(String(e)) }
+  }
+  useEffect(() => {
+    refresh()
+    const t = setInterval(refresh, 1500) // keeps up with windows opening and closing
+    return () => clearInterval(t)
+  }, [])
+
+  const all = (strips ?? []).flatMap((s, si) => s.columns.flatMap((c, ci) => c.windows.map((w) => ({ ...w, si, ci, col: c, strip: s }))))
+  const picked = all.find((w) => w.id === sel) ?? null
+
+  async function op(o, value) {
+    if (!picked) return
+    try {
+      const ok = await api.windowOp(picked.id, o, value)
+      if (!ok) setStatus('That window isn\'t tiled any more')
+      setTimeout(refresh, 260) // after the glide
+    } catch (e) { setStatus(String(e)) }
+  }
+  function addRule(action, value = null) {
+    if (!picked?.exe) return
+    const rule = { app: picked.exe, action, value }
+    update({ rules: [...settings.rules.filter((r) => r.app.toLowerCase() !== picked.exe.toLowerCase()), rule] }, { now: true })
+    setStatus(`Rule added for ${picked.exe}`)
+  }
+  const rule = picked && settings.rules.find((r) => r.app.toLowerCase() === picked.exe.toLowerCase())
+
+  return (
+    <>
+      <header className="page-head">
+        <h1>Windows</h1>
+        <p>Your strip, live. Click a window to bring it to the front, then shape it here: width, pin, move, stack, or make it a rule.</p>
+      </header>
+
+      {paused && <Section title="Paused"><div className="row empty">Tiling is paused, so no windows are in the strip. Resume it on the General page.</div></Section>}
+      {err && <p className="form-error" role="alert">{err}</p>}
+
+      {!paused && strips && strips.length === 0 && <Section title="Strip"><div className="strip-empty">No displays are being tiled.</div></Section>}
+      {!paused && (strips ?? []).map((s, si) => {
+        const total = Math.max(100, s.columns.reduce((a, c) => a + c.width, 0))
+        return (
+          <section className="section" key={s.display}>
+            <div className="card">
+              <div className="display-head">
+                <Monitor size={15} aria-hidden />
+                <span className="display-name">{s.primary ? 'Main display' : s.display.replace('\\\\.\\', '')}</span>
+                <span className="mode-pill">{s.mode}</span>
+                <span className="small" style={{ marginLeft: 'auto' }}>{s.columns.length} column{s.columns.length === 1 ? '' : 's'}</span>
+              </div>
+              {s.columns.length === 0 ? <div className="strip-empty">No windows here yet.</div> : (
+                <motion.div className="strip-view" layout>
+                  {s.columns.map((c, ci) => (
+                    <motion.div
+                      layout
+                      key={c.windows.map((w) => w.id).join('-')}
+                      className={`col-view ${s.focused === ci ? 'focused' : ''}`}
+                      style={{ flex: `${c.width} 1 0`, minWidth: total > 100 ? `max(92px, ${(c.width / total) * 70}%)` : 92 }}
+                      initial={{ opacity: 0, scale: 0.94 }}
+                      animate={{ opacity: 1, scale: 1 }}
+                    >
+                      <div className="col-meta">
+                        {c.pinned && <Pin aria-label={`Pinned ${c.pinned}`} />}
+                        {c.tabbed && <PanelsTopLeft aria-label="Tabs" />}
+                        <span>{c.width}%</span>
+                      </div>
+                      {c.windows.filter((w) => !c.tabbed || w.active).map((w) => (
+                        <motion.button
+                          layout
+                          key={w.id}
+                          className={`tile-view ${sel === w.id ? 'selected' : ''} ${!w.active && c.tabbed ? 'inactive' : ''}`}
+                          onClick={() => { setSel(w.id); api.windowOp(w.id, 'focus').then(() => setTimeout(refresh, 260)).catch(() => {}) }}
+                          title={w.title}
+                          whileHover={{ y: -2 }}
+                          whileTap={{ scale: 0.97 }}
+                        >
+                          <span className="tile-app" style={{ background: appColor(w.exe) }}>{appLetter(w.exe)}</span>
+                          <span className="tile-title">{w.title || '(untitled)'}</span>
+                          <span className="tile-exe">{w.exe}</span>
+                        </motion.button>
+                      ))}
+                    </motion.div>
+                  ))}
+                </motion.div>
+              )}
+            </div>
+          </section>
+        )
+      })}
+
+      <AnimatePresence mode="popLayout">
+        {picked && !paused && (
+          <motion.section className="section" key="inspector" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 8 }}>
+            <h2>Selected window</h2>
+            <div className="card inspector">
+              <div className="insp-head">
+                <span className="tile-app" style={{ background: appColor(picked.exe) }}>{appLetter(picked.exe)}</span>
+                <div style={{ minWidth: 0, flex: 1 }}>
+                  <div className="insp-title">{picked.title || '(untitled)'}</div>
+                  <div className="insp-exe">{picked.exe} · column {picked.ci + 1} · {picked.col.width}% wide{picked.col.pinned ? ` · pinned ${picked.col.pinned}` : ''}</div>
+                </div>
+                <button className="btn" onClick={() => op('focus')}><AppWindow aria-hidden /> Bring to front</button>
+              </div>
+              <Row label="Width" sub="Share of the screen this column takes.">
+                <Segmented value={WIDTHS.find(([w]) => Math.abs(w - picked.col.width) <= 1)?.[0] ?? null} options={WIDTHS} onChange={(w) => op('width', w)} />
+              </Row>
+              <Row label="Position" sub="Move the column along the strip, or keep it at a screen edge while the rest scrolls.">
+                <div className="btn-row">
+                  <button className="btn icon" title="Move left" aria-label="Move left" onClick={() => op('move-left')}><ArrowLeft aria-hidden /></button>
+                  <button className="btn icon" title="Move right" aria-label="Move right" onClick={() => op('move-right')}><ArrowRight aria-hidden /></button>
+                  <button className={`btn ${picked.col.pinned === 'left' ? 'on' : ''}`} onClick={() => op('pin-left')}><PanelLeft aria-hidden /> Pin left</button>
+                  <button className={`btn ${picked.col.pinned === 'right' ? 'on' : ''}`} onClick={() => op('pin-right')}><PanelRight aria-hidden /> Pin right</button>
+                  <button className="btn" onClick={() => op('center')}><AlignCenter aria-hidden /> Center</button>
+                </div>
+              </Row>
+              <Row label="Stack" sub="Share a column with a neighbour, top and bottom or as tabs.">
+                <div className="btn-row">
+                  <button className="btn" onClick={() => op('stack-left')}><SquareSplitHorizontal aria-hidden /> Into left</button>
+                  <button className="btn" onClick={() => op('stack-right')}><Columns2 aria-hidden /> Into right</button>
+                  <button className="btn" disabled={picked.col.windows.length < 2} onClick={() => op('pop-out')}><Ungroup aria-hidden /> Pop out</button>
+                  <button className={`btn ${picked.col.tabbed ? 'on' : ''}`} disabled={picked.col.windows.length < 2} onClick={() => op('toggle-tabs')}><PanelsTopLeft aria-hidden /> Tabs</button>
+                </div>
+              </Row>
+              <Row label="Full width and displays">
+                <div className="btn-row">
+                  <button className={`btn ${picked.col.width >= 99 ? 'on' : ''}`} onClick={() => op('toggle-full')}><Maximize2 aria-hidden /> Full width</button>
+                  <button className="btn" disabled={(strips ?? []).length < 2} onClick={() => op('next-display')}><MonitorUp aria-hidden /> Next display</button>
+                </div>
+              </Row>
+              <Row label={`Always for ${picked.exe || 'this app'}`} sub={rule ? `Current rule: ${RULE_ACTIONS.find(([a]) => a === rule.action)?.[1] ?? rule.action}${rule.value != null ? ` (${rule.value})` : ''}` : 'Applies to windows of this app that open from now on.'}>
+                <div className="btn-row">
+                  <button className="btn" onClick={() => addRule('width', picked.col.width)}>Open at {picked.col.width}%</button>
+                  <button className="btn" onClick={() => addRule('float')}>Never tile</button>
+                  {rule && <button className="btn" onClick={() => update({ rules: settings.rules.filter((r) => r !== rule) }, { now: true })}>Remove rule</button>}
+                </div>
+              </Row>
+            </div>
+          </motion.section>
+        )}
+      </AnimatePresence>
+      {!picked && !paused && all.length > 0 && <p className="hint"><RefreshCw size={12} aria-hidden /> Updates live. Pick a window above to see its controls.</p>}
+    </>
   )
 }
 
