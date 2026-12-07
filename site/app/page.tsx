@@ -26,27 +26,6 @@ const Shield = (
 
 /** Windows gliding past on a tilted plane in the hero. Drawn twice so the loop is seamless. */
 const DEPTH = [340, 520, 300, 420, 560, 360, 480, 320];
-function Depth() {
-  const set = DEPTH.map((w, i) => (
-    <div key={i} className={`depth-win${i === 1 ? ' on' : ''}`} style={{ width: w }}>
-      <i />
-      <s />
-      <s style={{ width: `${55 + ((i * 13) % 30)}%` }} />
-      <s style={{ width: `${35 + ((i * 17) % 40)}%` }} />
-    </div>
-  ));
-  return (
-    <div className="depth" aria-hidden>
-      <div className="depth-plane">
-        <div className="depth-track">
-          {set}
-          {set}
-        </div>
-      </div>
-    </div>
-  );
-}
-
 const STEPS = [
   {
     title: 'A new window never covers another',
@@ -200,66 +179,37 @@ export default function Home() {
   return (
     <>
       <Header />
-      <main id="main">
+      <main id="main" className="home">
         <ProductSchema />
-        <section className="hero" aria-labelledby="hero-title">
+        <div className="spotlight">
           <div className="wrap">
-            <a href="/release-notes/" className="release">
-              <b>New</b> Strider 2.0 is here →
-            </a>
-            <span className="eyebrow">Scrolling window manager for Windows</span>
-            <h1 id="hero-title" className="display">
-              Strider for Windows
-            </h1>
-            <p className="lede">
-              Strider lines your windows up on one endless strip, each at a size you can actually work in. Open ten apps or forty: none of them shrinks,
-              and none sits on top of another.
-            </p>
-            <div className="cta-row">
-              <DownloadButtons />
-              <a className="btn" href="#demo">
-                Try the live demo
-              </a>
-            </div>
-            <p className="cta-note">Free 14-day trial. Windows 10 and 11.</p>
-          </div>
-          <Depth />
-        </section>
+            <section className="hero" aria-labelledby="hero-title">
+              <span className="eyebrow">Scrolling window manager for Windows</span>
+              <h1 id="hero-title" className="display">
+                Strider for Windows
+              </h1>
+              <p className="lede">
+                Strider lines your windows up on one endless strip, each at a size you can actually work in. Open ten apps or forty: none of them shrinks,
+                and none sits on top of another.
+              </p>
+              <div className="cta-row">
+                <DownloadButtons />
+                <a className="btn" href="#demo">
+                  Try the live demo
+                </a>
+              </div>
+              <p className="cta-note">Free 14-day trial. Windows 10 and 11.</p>
+            </section>
 
-        <section className="desk" id="demo" aria-labelledby="demo-title" style={{ paddingTop: 0 }}>
-          <div className="wide">
-            <h2 id="demo-title" className="sr-only">
-              Try the strip
-            </h2>
-            <div className="desk-frame">
-              <StripDemo />
-            </div>
-            <div className="chips" aria-label="Keys in the demo">
-              <span>
-                <kbd>←</kbd>
-                <kbd>→</kbd> focus
-              </span>
-              <span>
-                <kbd>Shift</kbd>
-                <kbd>←</kbd> move
-              </span>
-              <span>
-                <kbd>R</kbd> width
-              </span>
-              <span>
-                <kbd>F</kbd> full width
-              </span>
-              <span>
-                <kbd>[</kbd>
-                <kbd>]</kbd> stack
-              </span>
-              <span>
-                <kbd>B</kbd> bento
-              </span>
-              <span>
-                <kbd>Z</kbd> zones
-              </span>
-            </div>
+            <section className="desk" id="demo" aria-labelledby="demo-title">
+              <h2 id="demo-title" className="sr-only">
+                Try the strip
+              </h2>
+              <div className="desk-frame">
+                <StripDemo />
+              </div>
+            </section>
+
             <div className="trust">
               <span>{Shield} Written in Rust</span>
               <span>{Shield} No injection into other apps</span>
@@ -268,7 +218,7 @@ export default function Home() {
               <span>{Shield} Your windows always come back</span>
             </div>
           </div>
-        </section>
+        </div>
 
         <section id="how" aria-labelledby="how-title">
           <div className="wrap">
@@ -369,7 +319,7 @@ export default function Home() {
           </div>
         </section>
 
-        <section className="band" aria-labelledby="specs-title" style={{ padding: '72px 0' }}>
+        <section className="band specs-band" aria-labelledby="specs-title">
           <div className="wrap">
             <h2 id="specs-title" className="sr-only">
               Specifications
@@ -387,8 +337,10 @@ export default function Home() {
 
         <section aria-labelledby="comparison-title">
           <div className="wrap">
-            <h2 id="comparison-title">Compare Windows window managers</h2>
-            <div className="table-scroll">
+            <div className="section-head">
+              <h2 id="comparison-title">Compare Windows window managers</h2>
+            </div>
+            <div className="table-scroll" role="region" aria-label="Window manager comparison" tabIndex={0}>
               <table>
                 <thead><tr><th scope="col">App</th><th scope="col">Layout</th><th scope="col">Setup</th></tr></thead>
                 <tbody>
@@ -399,24 +351,19 @@ export default function Home() {
                 </tbody>
               </table>
             </div>
-            <ul>
+            <ul className="topic-links">
               {Object.entries(landingPages).map(([path, [title]]) => <li key={path}><a href={`/${path}/`}>{title}</a></li>)}
             </ul>
           </div>
         </section>
 
-        <section aria-labelledby="safety-title">
+        <section className="band" aria-labelledby="safety-title">
           <div className="wrap">
-            <h2 id="safety-title">Your windows and data stay yours</h2>
-            <p>Strider restores your windows when you quit and does not inject code into other apps. The desktop app does not collect telemetry. Dodo Payments handles purchases and licence checks.</p>
-            <p>Windows may show a SmartScreen prompt for the unsigned installer. Check the SHA-256 checksum from the <a href="/guide/">installation guide</a> before you run it.</p>
-          </div>
-        </section>
-
-        <section aria-labelledby="install-faq">
-          <div className="wrap">
-            <h2 id="install-faq">Installing and licensing Strider</h2>
-            {productFaq.map(([question, answer]) => <details key={question}><summary>{question}</summary><p>{answer}</p></details>)}
+            <div className="section-head">
+              <h2 id="safety-title">Your windows and data stay yours</h2>
+              <p className="lede">Strider restores your windows on quit and does not inject code into other apps or collect desktop telemetry.</p>
+            </div>
+            <p>Windows may show a SmartScreen prompt for the unsigned installer. The <a href="/guide/">installation guide</a> has the checksum.</p>
           </div>
         </section>
 
@@ -459,6 +406,12 @@ export default function Home() {
               <h2 id="faq-title">Questions, answered.</h2>
             </div>
             <div className="faq">
+              {productFaq.map(([question, answer]) => (
+                <details key={question}>
+                  <summary>{question}</summary>
+                  <div className="answer"><p>{answer}</p></div>
+                </details>
+              ))}
               {FAQ.map((f) => (
                 <details key={f.q}>
                   <summary>{f.q}</summary>
@@ -477,7 +430,7 @@ export default function Home() {
             <h2 id="get-title" className="display">
               Give your windows some room.
             </h2>
-            <p className="lede" style={{ marginTop: 22 }}>
+            <p className="lede">
               Free 14-day trial. Windows 10 and 11.
             </p>
             <div className="cta-row">

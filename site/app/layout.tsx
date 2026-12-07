@@ -3,6 +3,7 @@ import { JetBrains_Mono, Outfit } from 'next/font/google';
 import HashScroll from './components/HashScroll';
 import { DESCRIPTION, SITE_URL } from './site';
 import './globals.css';
+import './responsive.css';
 
 // Both fonts are self-hosted at build time, so visitors never contact Google.
 // Outfit: a clean geometric sans for everything. JetBrains Mono: keys and code only.
