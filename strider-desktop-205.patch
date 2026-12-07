@@ -1,0 +1,241 @@
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -11,7 +11,7 @@
+ ]
+ 
+ [workspace.package]
+-version = "2.0.4"
++version = "2.0.5"
+ edition = "2024"
+ license = "LicenseRef-Proprietary"
+ 
+--- a/Cargo.lock
++++ b/Cargo.lock
+@@ -3284,14 +3284,14 @@
+ 
+ [[package]]
+ name = "strider"
+-version = "2.0.4"
++version = "2.0.5"
+ dependencies = [
+  "strider-core",
+ ]
+ 
+ [[package]]
+ name = "strider-app"
+-version = "2.0.4"
++version = "2.0.5"
+ dependencies = [
+  "serde",
+  "serde_json",
+@@ -3305,7 +3305,7 @@
+ 
+ [[package]]
+ name = "strider-core"
+-version = "2.0.4"
++version = "2.0.5"
+ dependencies = [
+  "base64 0.23.1",
+  "hmac",
+@@ -3319,11 +3319,11 @@
+ 
+ [[package]]
+ name = "strider-layout"
+-version = "2.0.4"
++version = "2.0.5"
+ 
+ [[package]]
+ name = "strider-platform"
+-version = "2.0.4"
++version = "2.0.5"
+ dependencies = [
+  "strider-layout",
+  "windows",
+@@ -3331,7 +3331,7 @@
+ 
+ [[package]]
+ name = "strider-probe"
+-version = "2.0.4"
++version = "2.0.5"
+ dependencies = [
+  "strider-layout",
+  "strider-platform",
+@@ -3339,7 +3339,7 @@
+ 
+ [[package]]
+ name = "strider-testwin"
+-version = "2.0.4"
++version = "2.0.5"
+ dependencies = [
+  "windows",
+ ]
+--- a/README.md
++++ b/README.md
+@@ -7,7 +7,7 @@
+ instead of digging through overlapping windows. It's inspired by PaperWM,
+ niri and ChainYourMac, built natively for Windows.
+ 
+-Version **2.0.4** · Built by [Manikanta Sriram](https://manikantasriram.vercel.app/) · [Release notes](https://striderwm.vercel.app/release-notes/) · [Website and live demo](https://striderwm.vercel.app/)
++Version **2.0.5** · Built by [Manikanta Sriram](https://manikantasriram.vercel.app/) · [Release notes](https://striderwm.vercel.app/release-notes/) · [Website and live demo](https://striderwm.vercel.app/)
+ 
+ ---
+ 
+@@ -71,7 +71,7 @@
+ 
+ ## Install
+ 
+-1. Download and run [Strider_2.0.4_x64-setup.exe](https://striderwm.vercel.app/downloads/Strider_2.0.4_x64-setup.exe) for Windows x64. It installs for your account only (no admin rights) into
++1. Download and run [Strider_2.0.5_x64-setup.exe](https://striderwm.vercel.app/downloads/Strider_2.0.5_x64-setup.exe) for Windows x64. It installs for your account only (no admin rights) into
+    `%LOCALAPPDATA%\Strider\` and adds a **Strider** shortcut to the Start menu.
+ 2. Strider starts in the **tray** (bottom-right of the taskbar), and your open windows line up on the strip.
+ 3. From now on it starts with Windows automatically. Turn that off in **Settings → General → Startup** if you prefer.
+@@ -81,10 +81,10 @@
+ Requirements: Windows 10 (1809+) or Windows 11, x64. WebView2 (included in Windows 11, and installed automatically on Windows 10 if missing).
+ 
+ The first time it starts, settings opens with a one-minute tour. To upgrade from
+-2.0.3, exit Strider from the tray and run the 2.0.4 installer. Your settings stay
++2.0.3 or 2.0.4, exit Strider from the tray and run the 2.0.5 installer. Your settings stay
+ in your Windows profile.
+ 
+-To check the download, run `Get-FileHash .\Strider_2.0.4_x64-setup.exe -Algorithm SHA256` in PowerShell and compare the result with the [published SHA-256 checksum](https://striderwm.vercel.app/downloads/SHA256SUMS.txt).
++To check the download, run `Get-FileHash .\Strider_2.0.5_x64-setup.exe -Algorithm SHA256` in PowerShell and compare the result with the [published SHA-256 checksum](https://striderwm.vercel.app/downloads/SHA256SUMS.txt).
+ 
+ ### Pricing and licence
+ 
+--- a/app/package.json
++++ b/app/package.json
+@@ -1,7 +1,7 @@
+ {
+   "name": "strider-settings",
+   "private": true,
+-  "version": "2.0.4",
++  "version": "2.0.5",
+   "type": "module",
+   "scripts": {
+     "dev": "vite",
+--- a/app/package-lock.json
++++ b/app/package-lock.json
+@@ -1,12 +1,12 @@
+ {
+   "name": "strider-settings",
+-  "version": "2.0.4",
++  "version": "2.0.5",
+   "lockfileVersion": 3,
+   "requires": true,
+   "packages": {
+     "": {
+       "name": "strider-settings",
+-      "version": "2.0.4",
++      "version": "2.0.5",
+       "dependencies": {
+         "@fontsource-variable/dm-sans": "^5.3.1",
+         "@fontsource/jetbrains-mono": "^5.3.1",
+--- a/app/src-tauri/tauri.conf.json
++++ b/app/src-tauri/tauri.conf.json
+@@ -1,7 +1,7 @@
+ {
+   "$schema": "https://schema.tauri.app/config/2",
+   "productName": "Strider",
+-  "version": "2.0.4",
++  "version": "2.0.5",
+   "identifier": "app.strider.wm",
+   "build": {
+     "frontendDist": "../dist",
+--- a/app/src/api.js
++++ b/app/src/api.js
+@@ -123,7 +123,7 @@
+     defaults: Object.fromEntries(ACTIONS.map(([id, , d]) => [id, d])),
+     autostart: mockAutostart,
+     settingsPath: 'C:\\Users\\you\\AppData\\Roaming\\Strider\\settings.json',
+-    version: '2.0.4 (browser preview)',
++    version: '2.0.5 (browser preview)',
+     showTour: new URLSearchParams(location.search).has('tour'),
+     capsKeys: [['Left', 'focus left'], ['Right', 'focus right'], ['A', 'move left'], ['D', 'move right'], ['R', 'cycle width'], ['F', 'full width'], ['B', 'bento grid / pop out all'], ['U', 'undo the last layout change'], ['O', 'overview: see every window'], ['Space', 'jump search: find any window'], ['1', 'jump']],
+   }),
+--- a/crates/platform/src/registry.rs
++++ b/crates/platform/src/registry.rs
+@@ -113,7 +113,7 @@
+         true,
+     )?;
+     let executable =
+-        std::path::Path::new(&root).join(r"System32\WindowsPowerShell1.0\powershell.exe");
++        std::path::Path::new(&root).join(r"System32\WindowsPowerShell\v1.0\powershell.exe");
+     let script = r#"
+         $board = (Get-CimInstance Win32_ComputerSystemProduct).UUID
+         $cpu = ((Get-CimInstance Win32_Processor).ProcessorId | Sort-Object) -join ','
+@@ -140,3 +140,15 @@
+     (output.status.success() && fields.len() == 3 && fields.iter().any(|value| !value.is_empty()))
+         .then_some(values)
+ }
++
++#[cfg(test)]
++mod tests {
++    #[test]
++    fn machine_identity_is_available_for_licensing() {
++        assert!(super::machine_guid().is_some(), "Windows MachineGuid is unavailable");
++        assert!(
++            super::hardware_identifiers().is_some(),
++            "Windows hardware identification did not return a fingerprint"
++        );
++    }
++}
+--- a/site/app/site.ts
++++ b/site/app/site.ts
+@@ -23,7 +23,7 @@
+ export const PROVIDER_START = PAYMENT_PROVIDER || 'Our payment provider';
+ 
+ /** Direct download of the NSIS installer for Windows x64. */
+-export const APP_VERSION = '2.0.4';
++export const APP_VERSION = '2.0.5';
+ export const DOWNLOAD_URL = process.env.NEXT_PUBLIC_DOWNLOAD_URL || `/downloads/Strider_${APP_VERSION}_x64-setup.exe`;
+ 
+ /** The 30-second product video (an .mp4 in public/media). Empty = a placeholder pointing to the live demo. */
+--- a/site/app/guide/page.tsx
++++ b/site/app/guide/page.tsx
+@@ -35,7 +35,7 @@
+       </p>
+       <p>You need Windows 10 (version 1809 or later) or Windows 11 on a 64-bit PC. Everything is free for {TRIAL_DAYS} days.</p>
+ 
+-      <p>Compare the installer’s SHA-256 with the <a href="/downloads/SHA256SUMS.txt">published checksum</a>. In PowerShell, run <code>Get-FileHash .\Strider_2.0.4_x64-setup.exe -Algorithm SHA256</code>.</p>
++      <p>Compare the installer’s SHA-256 with the <a href="/downloads/SHA256SUMS.txt">published checksum</a>. In PowerShell, run <code>Get-FileHash .\Strider_2.0.5_x64-setup.exe -Algorithm SHA256</code>.</p>
+ 
+       <h2 id="strip">2. The strip</h2>
+       <p>
+--- a/site/app/release-notes/page.tsx
++++ b/site/app/release-notes/page.tsx
+@@ -8,6 +8,13 @@
+ };
+ 
+ const RELEASES: { version: string; date: string; items: string[] }[] = [
++  {
++    version: '2.0.5',
++    date: '8 December 2026',
++    items: [
++      'Restored Windows PC identification for local trials and licence activation.',
++    ],
++  },
+   {
+     version: '2.0.4',
+     date: '8 December 2026',
+--- a/site/public/llms.txt
++++ b/site/public/llms.txt
+@@ -3,7 +3,7 @@
+ > Strider is a scrolling window manager for Windows 10 (1809+) and Windows 11 x64. It arranges windows in a horizontal strip and also supports Bento Grid and custom snapping zones.
+ 
+ - [Website and pricing](https://striderwm.vercel.app/)
+-- [Download Strider 2.0.4 for Windows](https://striderwm.vercel.app/downloads/Strider_2.0.4_x64-setup.exe)
++- [Download Strider 2.0.5 for Windows](https://striderwm.vercel.app/downloads/Strider_2.0.5_x64-setup.exe)
+ - [Installer SHA-256](https://striderwm.vercel.app/downloads/SHA256SUMS.txt)
+ - [User guide](https://striderwm.vercel.app/guide/)
+ - [Keyboard shortcuts](https://striderwm.vercel.app/shortcuts/)
+--- a/site/public/llms-full.txt
++++ b/site/public/llms-full.txt
+@@ -3,7 +3,7 @@
+ > Strider is a scrolling window manager for Windows 10 (1809+) and Windows 11 x64. It arranges windows in a horizontal strip and also supports Bento Grid and custom snapping zones.
+ 
+ - [Website and pricing](https://striderwm.vercel.app/)
+-- [Download Strider 2.0.4 for Windows](https://striderwm.vercel.app/downloads/Strider_2.0.4_x64-setup.exe)
++- [Download Strider 2.0.5 for Windows](https://striderwm.vercel.app/downloads/Strider_2.0.5_x64-setup.exe)
+ - [Installer SHA-256](https://striderwm.vercel.app/downloads/SHA256SUMS.txt)
+ - [User guide](https://striderwm.vercel.app/guide/)
+ - [Keyboard shortcuts](https://striderwm.vercel.app/shortcuts/)
