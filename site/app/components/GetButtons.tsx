@@ -1,4 +1,4 @@
-import { CHECKOUT_URL, DOWNLOAD_URL } from '../site';
+import { CHECKOUT_URL } from '../site';
 import LaunchPrice from './LaunchPrice';
 
 const DownIcon = (
@@ -26,10 +26,10 @@ function Maybe({ href, className, children, label }: { href: string; className: 
 export function DownloadButtons({ size = '' }: { size?: string }) {
   return (
     <>
-      <Maybe href={DOWNLOAD_URL} className={`btn btn-primary ${size}`} label="Download Strider for Windows">
+      <Maybe href={CHECKOUT_URL} className={`btn btn-primary ${size}`} label="Download Strider for Windows">
         {DownIcon}
         <span>
-          Download<span className="long"> for Windows</span>
+          Buy &amp; download<span className="long"> for Windows</span>
         </span>
       </Maybe>
     </>
