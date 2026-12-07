@@ -5,11 +5,14 @@ export const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'https://striderwm.v
 
 export const SUPPORT_EMAIL = process.env.NEXT_PUBLIC_SUPPORT_EMAIL || 'strider.support@gmail.com';
 
-/**
- * Checkout link for the Strider licence (from your payment provider's product page).
- * Leave empty and every Buy button shows "Coming soon".
- */
-export const CHECKOUT_URL = process.env.NEXT_PUBLIC_CHECKOUT_URL || '';
+// Match the desktop product and preserve the licence return page.
+// An empty override pauses sales. Sandbox links only work outside production.
+const liveCheckout = 'https://checkout.dodopayments.com/buy/pdt_0NtYUZ44jYkBJ6uHroCaf?quantity=1&redirect_url=https%3A%2F%2Fstriderwm.vercel.app%2Fthanks%2F';
+const override = process.env.NEXT_PUBLIC_CHECKOUT_URL;
+export const CHECKOUT_URL =
+  process.env.NODE_ENV === 'production' && override?.startsWith('https://test.checkout.dodopayments.com/')
+    ? liveCheckout
+    : override ?? liveCheckout;
 
 /**
  * The company that sells the licence for you (the merchant of record), e.g. 'Dodo Payments'.
