@@ -1,5 +1,4 @@
 import type { Metadata } from 'next';
-import Link from 'next/link';
 import { LegalPage } from '../components/Chrome';
 import { AUTHOR, AUTHOR_URL, SUPPORT_EMAIL, TRIAL_DAYS } from '../site';
 
@@ -39,7 +38,7 @@ export default function About() {
         </li>
         <li>
           <strong>Your data stays on your PC.</strong> No analytics, no telemetry, no account. The app only goes online to check a licence key. See the{' '}
-          <Link href="/privacy/">privacy policy</Link>.
+          <a href="/privacy/">privacy policy</a>.
         </li>
         <li>
           <strong>Useful on the first run.</strong> Install it and your windows line up. Every setting is a switch in a settings window, and every
@@ -57,7 +56,7 @@ export default function About() {
       <p>
         Strider is free for {TRIAL_DAYS} days with every feature. After that, one payment buys a licence for one PC, with free updates for every
         version 2 release. There is no subscription, and if it is not for you, you get a full refund within 14 days. Details are on the{' '}
-        <Link href="/terms/">terms and refunds</Link> page.
+        <a href="/terms/">terms and refunds</a> page.
       </p>
 
       <h2>What is next</h2>
@@ -68,7 +67,7 @@ export default function About() {
       </ul>
       <p>
         Ideas are welcome: tell us what would make Strider better at {' '}
-        <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>. Every release is listed in the <Link href="/release-notes/">release notes</Link>.
+        <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>. Every release is listed in the <a href="/release-notes/">release notes</a>.
       </p>
 
       <h2>Who makes it</h2>

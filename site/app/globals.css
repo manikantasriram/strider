@@ -1126,6 +1126,7 @@ section {
 }
 .foot ul a {
   color: var(--sub);
+  text-decoration: none;
 }
 .foot ul a:hover {
   color: var(--ink);

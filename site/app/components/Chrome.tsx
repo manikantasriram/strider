@@ -1,4 +1,3 @@
-import Link from 'next/link';
 import ThemeToggle from './ThemeToggle';
 import ScrollShadow from './ScrollShadow';
 import { AUTHOR, AUTHOR_URL, SUPPORT_EMAIL } from '../site';
@@ -19,16 +18,16 @@ export function Header() {
     <header className="top" id="top">
       <ScrollShadow />
       <div className="wrap top-in">
-        <Link href="/" className="brand" aria-label="Strider home">
+        <a href="/" className="brand" aria-label="Strider home">
           <Logo />
           Strider
-        </Link>
+        </a>
         <nav className="nav" aria-label="Main">
           <a href="/#how">How it works</a>
           <a href="/#features">Features</a>
           <a href="/#shortcuts">Shortcuts</a>
           <a href="/#pricing">Pricing</a>
-          <Link href="/guide/">Guide</Link>
+          <a href="/guide/">Guide</a>
           <a href="/#faq">FAQ</a>
         </nav>
         <div className="top-actions">
@@ -77,10 +76,10 @@ export function Footer() {
       <div className="wrap">
         <div className="foot-grid">
           <div className="foot-brand">
-            <Link href="/" className="brand" aria-label="Strider home">
+            <a href="/" className="brand" aria-label="Strider home">
               <Logo />
               Strider
-            </Link>
+            </a>
             <p>A scrolling window manager for Windows 10 and 11. Every window side by side, at a size you can work in.</p>
           </div>
           {FOOT.map((col) => (
@@ -89,9 +88,9 @@ export function Footer() {
               <ul>
                 {col.links.map(([label, href]) => (
                   <li key={href}>
-                    {/* Links to a section of the home page are plain links, so the browser
-                        scrolls to the section; in-app navigation would leave you at the top. */}
-                    {href.includes('#') ? <a href={href}>{label}</a> : <Link href={href}>{label}</Link>}
+                    {/* Plain links: the browser loads each page itself (and scrolls to a
+                        section), so a click always lands, even on a tab opened before a deploy. */}
+                    <a href={href}>{label}</a>
                   </li>
                 ))}
               </ul>

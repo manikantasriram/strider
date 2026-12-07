@@ -1,5 +1,4 @@
 import type { Metadata } from 'next';
-import Link from 'next/link';
 import { LegalPage } from '../components/Chrome';
 import { SUPPORT_EMAIL } from '../site';
 
@@ -18,7 +17,7 @@ export default function Support() {
       intro={
         <>
           Email {mail} and the developer will reply, usually within a day. Most questions are answered below or in the{' '}
-          <Link href="/guide/">user guide</Link>.
+          <a href="/guide/">user guide</a>.
         </>
       }
     >
@@ -66,7 +65,7 @@ export default function Support() {
         <li>Your licence key is in the receipt email from the checkout. Paste it into Settings → Licence and press Activate.</li>
         <li>A licence is for one PC at a time. To move it, press Deactivate on the old PC first, or email us and we will free it.</li>
         <li>
-          Refunds: email {mail} within 14 days of buying. See <Link href="/terms/">terms and refunds</Link>.
+          Refunds: email {mail} within 14 days of buying. See <a href="/terms/">terms and refunds</a>.
         </li>
       </ul>
 

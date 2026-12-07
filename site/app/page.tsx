@@ -1,4 +1,3 @@
-import Link from 'next/link';
 import { Footer, Header } from './components/Chrome';
 import StripDemo from './components/StripDemo';
 import Versus from './components/Versus';
@@ -172,7 +171,7 @@ const FAQ: { q: string; a: React.ReactNode }[] = [
     a: (
       <p>
         No. Strider has no analytics or tracking. The only time it goes online is to check a licence key, and then it sends only the key and a device
-        name. The <Link href="/privacy/">privacy policy</Link> has the details.
+        name. The <a href="/privacy/">privacy policy</a> has the details.
       </p>
     ),
   },
@@ -181,7 +180,7 @@ const FAQ: { q: string; a: React.ReactNode }[] = [
     a: (
       <p>
         Yes. If Strider is not right for you, email <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a> within 14 days of buying for a full refund.
-        See <Link href="/terms/">terms and refunds</Link>.
+        See <a href="/terms/">terms and refunds</a>.
       </p>
     ),
   },
@@ -203,9 +202,9 @@ export default function Home() {
       <main id="main">
         <section className="hero" aria-labelledby="hero-title">
           <div className="wrap">
-            <Link href="/release-notes/" className="release">
+            <a href="/release-notes/" className="release">
               <b>New</b> Strider 2.0 is here →
-            </Link>
+            </a>
             <span className="eyebrow">Scrolling window manager for Windows</span>
             <h1 id="hero-title" className="display">
               Every window gets room to breathe.
@@ -362,7 +361,7 @@ export default function Home() {
               ))}
             </div>
             <p className="caps-note">
-              Every shortcut, with its Ctrl+Alt version, is on the <Link href="/shortcuts/">shortcuts page</Link>. In the app, hold CapsLock for a
+              Every shortcut, with its Ctrl+Alt version, is on the <a href="/shortcuts/">shortcuts page</a>. In the app, hold CapsLock for a
               second to see them all on screen.
             </p>
           </div>

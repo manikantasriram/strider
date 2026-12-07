@@ -1,5 +1,4 @@
 import type { Metadata } from 'next';
-import Link from 'next/link';
 import { LegalPage } from '../components/Chrome';
 import { AUTHOR, PROVIDER, PROVIDER_START, SUPPORT_EMAIL } from '../site';
 
@@ -89,7 +88,7 @@ export default function Privacy() {
         never see or store your card details.
       </p>
       <p>
-        After paying you return to our <Link href="/thanks/">thank-you page</Link> with your licence key in the address. The page shows the key in
+        After paying you return to our <a href="/thanks/">thank-you page</a> with your licence key in the address. The page shows the key in
         your browser, then removes it from the address. It is not sent to us or to anyone else from that page.
       </p>
 

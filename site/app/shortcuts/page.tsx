@@ -1,5 +1,4 @@
 import type { Metadata } from 'next';
-import Link from 'next/link';
 import { LegalPage } from '../components/Chrome';
 import Keys from '../components/Keys';
 import { SHORTCUT_GROUPS } from '../shortcuts-data';

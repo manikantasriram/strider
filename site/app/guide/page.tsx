@@ -1,5 +1,4 @@
 import type { Metadata } from 'next';
-import Link from 'next/link';
 import { LegalPage } from '../components/Chrome';
 import { SUPPORT_EMAIL, TRIAL_DAYS } from '../site';
 
@@ -83,7 +82,7 @@ export default function Guide() {
         <li><strong>Focus mode</strong> (<code>CapsLock+/</code>): centre the window at a comfortable width and dim the rest.</li>
       </ul>
       <p>
-        Hold CapsLock for a second to see every shortcut on screen. The full list is on the <Link href="/shortcuts/">shortcuts page</Link>.
+        Hold CapsLock for a second to see every shortcut on screen. The full list is on the <a href="/shortcuts/">shortcuts page</a>.
       </p>
 
       <h2 id="settings">7. Settings</h2>
