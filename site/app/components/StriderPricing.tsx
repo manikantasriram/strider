@@ -16,11 +16,11 @@ export default function StriderPricing() {
           <article className="card tier" key={name}>
             <h3>{name}</h3>
             <p>{seats === 1 ? '1 PC' : `${seats} PCs`} · one-time licence · 2.x updates</p>
-            <p>{href ? launchActive ? `$${launch} launch · $${regular} regular` : `$${regular} regular` : `Planned pricing: $${launch} launch · $${regular} regular`}</p>
+            <p className="tier-price">{href ? launchActive ? `$${launch} launch · $${regular} regular` : `$${regular} regular` : `Planned pricing: $${launch} launch · $${regular} regular`}</p>
             {href ? (
               <a className="btn btn-primary" href={href}>Buy {name}</a>
             ) : (
-              <p>Checkout coming soon.</p>
+              <p className="tier-unavailable">Checkout coming soon</p>
             )}
           </article>
         ))}

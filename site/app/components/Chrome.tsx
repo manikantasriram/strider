@@ -13,6 +13,19 @@ export function Logo() {
   );
 }
 
+const NAV = [
+  ['How it works', '/#how'],
+  ['Features', '/#features'],
+  ['Shortcuts', '/#shortcuts'],
+  ['Pricing', '/#pricing'],
+  ['Guide', '/guide/'],
+  ['FAQ', '/#faq'],
+] as const;
+
+function NavLinks() {
+  return NAV.map(([label, href]) => <a href={href} key={href}>{label}</a>);
+}
+
 export function Header() {
   return (
     <header className="top" id="top">
@@ -23,18 +36,21 @@ export function Header() {
           Strider
         </a>
         <nav className="nav" aria-label="Main">
-          <a href="/#how">How it works</a>
-          <a href="/#features">Features</a>
-          <a href="/#shortcuts">Shortcuts</a>
-          <a href="/#pricing">Pricing</a>
-          <a href="/guide/">Guide</a>
-          <a href="/#faq">FAQ</a>
+          <NavLinks />
         </nav>
         <div className="top-actions">
           <ThemeToggle />
           <a className="btn btn-primary btn-small" href="/#pricing">
             Get Strider
           </a>
+          <details className="mobile-menu">
+            <summary className="menu-trigger" aria-label="Open navigation">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
+                <path d="M4 6h16M4 12h16M4 18h16" />
+              </svg>
+            </summary>
+            <nav className="menu-links" aria-label="Main"><NavLinks /></nav>
+          </details>
         </div>
       </div>
     </header>

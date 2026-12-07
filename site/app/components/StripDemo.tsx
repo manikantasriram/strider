@@ -857,26 +857,35 @@ export default function StripDemo() {
         {s.say || 'Seven windows on one strip. Drag, swipe, scroll sideways, or use the keys.'}
       </p>
 
-      <div className="tools" role="toolbar" aria-label="Demo controls">
-        {TOOLS.map((grp) => (
-          <div className="tgroup" key={grp.group} role="group" aria-label={grp.group}>
-            <span className="tlabel">{grp.group}</span>
-            <div className="tbtns">
-              {grp.items.map((it) => (
-                <button key={it.c} type="button" onClick={() => cmd(it.c)} aria-keyshortcuts={it.keys ? ariaKeys(it.keys) : undefined}>
-                  {it.label}
-                  {it.keys && <kbd>{it.keys}</kbd>}
-                </button>
-              ))}
-              {grp.group === 'Windows' && (
-                <button type="button" onClick={() => dispatch({ t: 'reset' })}>
-                  Reset demo
-                </button>
-              )}
-            </div>
-          </div>
-        ))}
+      <div className="demo-quick tbtns" role="group" aria-label="Quick demo controls">
+        <button type="button" onClick={() => cmd('focusLeft')}>Focus left</button>
+        <button type="button" onClick={() => cmd('focusRight')}>Focus right</button>
+        <button type="button" onClick={() => cmd('bento')}>Bento</button>
+        <button type="button" onClick={() => cmd('zones')}>Zones</button>
       </div>
+      <details className="demo-more">
+        <summary>All demo controls</summary>
+        <div className="tools" role="toolbar" aria-label="Demo controls">
+          {TOOLS.map((grp) => (
+            <div className="tgroup" key={grp.group} role="group" aria-label={grp.group}>
+              <span className="tlabel">{grp.group}</span>
+              <div className="tbtns">
+                {grp.items.map((it) => (
+                  <button key={it.c} type="button" onClick={() => cmd(it.c)} aria-keyshortcuts={it.keys ? ariaKeys(it.keys) : undefined}>
+                    {it.label}
+                    {it.keys && <kbd>{it.keys}</kbd>}
+                  </button>
+                ))}
+                {grp.group === 'Windows' && (
+                  <button type="button" onClick={() => dispatch({ t: 'reset' })}>
+                    Reset demo
+                  </button>
+                )}
+              </div>
+            </div>
+          ))}
+        </div>
+      </details>
     </div>
   );
 }
