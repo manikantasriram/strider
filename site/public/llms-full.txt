@@ -3,7 +3,7 @@
 > Strider is a scrolling window manager for Windows 10 (1809+) and Windows 11 x64. It arranges windows in a horizontal strip and also supports Bento Grid and custom snapping zones.
 
 - [Website and pricing](https://striderwm.vercel.app/)
-- [Download Strider 2.0.4 for Windows](https://striderwm.vercel.app/downloads/Strider_2.0.4_x64-setup.exe)
+- [Download Strider 2.0.5 for Windows](https://striderwm.vercel.app/downloads/Strider_2.0.5_x64-setup.exe)
 - [Installer SHA-256](https://striderwm.vercel.app/downloads/SHA256SUMS.txt)
 - [User guide](https://striderwm.vercel.app/guide/)
 - [Keyboard shortcuts](https://striderwm.vercel.app/shortcuts/)

@@ -9,6 +9,13 @@ export const metadata: Metadata = {
 
 const RELEASES: { version: string; date: string; items: string[] }[] = [
   {
+    version: '2.0.5',
+    date: '8 December 2026',
+    items: [
+      'Restored Windows PC identification for local trials and licence activation.',
+    ],
+  },
+  {
     version: '2.0.4',
     date: '8 December 2026',
     items: [
