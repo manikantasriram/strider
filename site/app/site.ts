@@ -5,11 +5,14 @@ export const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'https://striderwm.v
 
 export const SUPPORT_EMAIL = process.env.NEXT_PUBLIC_SUPPORT_EMAIL || 'strider.support@gmail.com';
 
-/**
- * Checkout link for the Strider licence (from your payment provider's product page).
- * Leave empty and every Buy button shows "Coming soon".
- */
-export const CHECKOUT_URL = process.env.NEXT_PUBLIC_CHECKOUT_URL || '';
+// Match the desktop product and preserve the licence return page.
+// An empty override pauses sales. Sandbox links only work outside production.
+const liveCheckout = 'https://checkout.dodopayments.com/buy/pdt_0NtYUZ44jYkBJ6uHroCaf?quantity=1&redirect_url=https%3A%2F%2Fstriderwm.vercel.app%2Fthanks%2F';
+const override = process.env.NEXT_PUBLIC_CHECKOUT_URL;
+export const CHECKOUT_URL =
+  process.env.NODE_ENV === 'production' && override?.startsWith('https://test.checkout.dodopayments.com/')
+    ? liveCheckout
+    : override ?? liveCheckout;
 
 /**
  * The company that sells the licence for you (the merchant of record), e.g. 'Dodo Payments'.
@@ -19,8 +22,9 @@ export const PAYMENT_PROVIDER = process.env.NEXT_PUBLIC_PAYMENT_PROVIDER || 'Dod
 export const PROVIDER = PAYMENT_PROVIDER || 'our payment provider';
 export const PROVIDER_START = PAYMENT_PROVIDER || 'Our payment provider';
 
-/** Direct download of the NSIS installer (e.g. a GitHub release asset). Empty = "Coming soon". */
-export const DOWNLOAD_URL = process.env.NEXT_PUBLIC_DOWNLOAD_URL || '';
+/** Direct download of the NSIS installer for Windows x64. */
+export const DOWNLOAD_URL = process.env.NEXT_PUBLIC_DOWNLOAD_URL ||
+  'https://github.com/manikantasriram/strider/releases/download/v2.0.2/Strider_2.0.2_x64-setup.exe';
 
 /** The 30-second product video (an .mp4 in public/media). Empty = a placeholder pointing to the live demo. */
 export const VIDEO_SRC = process.env.NEXT_PUBLIC_VIDEO_SRC || '';
