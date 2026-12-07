@@ -60,7 +60,10 @@ const RELEASES: { version: string; date: string; items: string[] }[] = [
 
 export default function ReleaseNotes() {
   return (
-    <LegalPage title="Release notes" intro="Every version of Strider and what it changed. Updates within version 2 are free for every licence.">
+    <LegalPage
+      title="Release notes"
+      intro="Strider launched on 7 December 2026. Every version and what it changed is below; updates within version 2 are free for every licence."
+    >
       <div style={{ marginTop: 48 }}>
         {RELEASES.map((r) => (
           <article className="release-entry" key={r.version} id={`v${r.version}`}>

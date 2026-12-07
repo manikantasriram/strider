@@ -205,7 +205,7 @@ let mockLic = { state: 'trial', daysLeft: 9 }
 function mockLicense() {
   return {
     status: mockLic, allowed: mockLic.state === 'trial' || mockLic.state === 'licensed',
-    price: '$19', launchPrice: '$12', launchNote: 'Launch price for the first 500 buyers or two weeks',
+    price: '$19', launchPrice: '$12', launchNote: 'Launch price for the first 500 buyers or until 21 December 2026',
     supportEmail: 'strider.support@gmail.com', trialDays: 14, provider: 'mock',
   }
 }

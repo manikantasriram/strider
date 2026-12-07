@@ -38,7 +38,7 @@ export const PRICE = 19;
 export const LAUNCH_PRICE = 12;
 export const LAUNCH_BUYERS = 500;
 /** Last day of the launch price (inclusive, ISO date). After this day the site shows the full price. */
-export const LAUNCH_ENDS = process.env.NEXT_PUBLIC_LAUNCH_ENDS || '2026-12-24';
+export const LAUNCH_ENDS = process.env.NEXT_PUBLIC_LAUNCH_ENDS || '2026-12-21';
 export const TRIAL_DAYS = 14;
 
 export const AUTHOR = 'Manikanta Sriram';

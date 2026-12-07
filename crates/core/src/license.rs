@@ -75,7 +75,7 @@ impl Default for LicenseConfig {
             checkout_url: "https://striderwm.vercel.app/".into(),
             price: "$19".into(),
             launch_price: "$12".into(),
-            launch_note: "Launch price for the first 500 buyers or until 24 December 2026".into(),
+            launch_note: "Launch price for the first 500 buyers or until 21 December 2026".into(),
         }
     }
 }

@@ -85,7 +85,7 @@ The first time it starts, settings opens with a one-minute tour.
 ### Pricing and licence
 
 - **14 days free**, with every feature.
-- Then a **one-time licence: $19** ($12 launch price for the first 500 buyers or two weeks). No subscription; free 2.x updates.
+- Then a **one-time licence: $19** ($12 launch price from launch day, 7 December 2026, for the first 500 buyers or until 21 December 2026). No subscription; free 2.x updates.
 - Buy from the link in **Settings → Licence**, then paste the key from your receipt email there. Payments and keys are handled by [Dodo Payments](https://dodopayments.com).
 - The licence is checked online about once a day and keeps working **offline for 14 days** after the last check.
 - To move it to another PC, press **Deactivate** in Settings → Licence on the old one first.
