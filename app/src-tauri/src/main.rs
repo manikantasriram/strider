@@ -30,7 +30,7 @@ struct StriderApp {
     paused: Mutex<bool>,
     pause_item: MenuItem<Wry>,
     license: Mutex<License>,
-    /// The trial is over (or the licence needs a check): tiling stays
+    /// Activation is required (or the licence needs a check): tiling stays
     /// paused until a key is entered.
     locked: Mutex<bool>,
     license_item: MenuItem<Wry>,
@@ -80,16 +80,9 @@ fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
 fn license_labels(state: &LicenseState) -> (String, String) {
     let v = env!("CARGO_PKG_VERSION");
     match state {
-        LicenseState::Trial { days_left } => (
-            format!(
-                "Buy Strider ({days_left} day{} of trial left)…",
-                if *days_left == 1 { "" } else { "s" }
-            ),
-            format!("Strider {v} · trial, {days_left} day(s) left"),
-        ),
         LicenseState::Expired => (
             "Buy Strider / enter licence key…".into(),
-            format!("Strider {v} · trial ended"),
+            format!("Strider {v} · activation required"),
         ),
         LicenseState::CheckOverdue { .. } => (
             "Licence needs a check…".into(),
@@ -357,7 +350,7 @@ fn set_autostart(app: AppHandle, enabled: bool) -> Result<bool, String> {
 }
 
 /// Pause or resume; returns whether Strider is paused afterwards. Resuming
-/// is refused while the trial is over: the licence page opens instead.
+/// is refused while activation is required: the licence page opens instead.
 fn set_pause_state(app: &AppHandle, paused: bool) -> bool {
     let state = app.state::<StriderApp>();
     if !paused && *lock(&state.locked) {
@@ -727,7 +720,7 @@ fn main() {
             let mut opts = Options::default();
             settings.apply_to(&mut opts);
             opts.only_exe = only_from_args();
-            // Trial over: start without touching any window.
+            // Activation required: start without touching any window.
             let license = License::load();
             let allowed = license.state().allows_tiling();
             opts.start_paused = !allowed;
@@ -795,7 +788,7 @@ fn main() {
                 pause_item,
                 license: Mutex::new(license),
                 // Not locked yet: the first watch tick locks it (and opens
-                // the licence page) if the trial is over.
+                // the licence page) if activation is required.
                 locked: Mutex::new(false),
                 license_item,
             });
