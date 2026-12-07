@@ -190,7 +190,7 @@ const FAQ: { q: string; a: React.ReactNode }[] = [
     a: (
       <p>
         Yes. Every shortcut is also a command you can run from a script, a launcher or a <code>strider://</code> link, for example{' '}
-        <code>strider-app.exe --cmd bento</code>. The <Link href="/guide/#automation">guide</Link> lists them.
+        <code>strider-app.exe --cmd bento</code>. The <a href="/guide/#automation">guide</a> lists them.
       </p>
     ),
   },

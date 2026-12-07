@@ -89,7 +89,9 @@ export function Footer() {
               <ul>
                 {col.links.map(([label, href]) => (
                   <li key={href}>
-                    <Link href={href}>{label}</Link>
+                    {/* Links to a section of the home page are plain links, so the browser
+                        scrolls to the section; in-app navigation would leave you at the top. */}
+                    {href.includes('#') ? <a href={href}>{label}</a> : <Link href={href}>{label}</Link>}
                   </li>
                 ))}
               </ul>

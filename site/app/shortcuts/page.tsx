@@ -53,7 +53,7 @@ export default function Shortcuts() {
         <li>If another app already uses a Ctrl+Alt combination, Strider tells you and keeps your previous choice.</li>
         <li>Hold CapsLock (or Ctrl+Alt) for a second to see every shortcut on screen.</li>
         <li>
-          Every action can also be run from a script or a <code>strider://</code> link. See <Link href="/guide/#automation">automation</Link> in the
+          Every action can also be run from a script or a <code>strider://</code> link. See <a href="/guide/#automation">automation</a> in the
           guide.
         </li>
       </ul>
