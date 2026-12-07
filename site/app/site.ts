@@ -23,20 +23,11 @@ export const PROVIDER = PAYMENT_PROVIDER || 'our payment provider';
 export const PROVIDER_START = PAYMENT_PROVIDER || 'Our payment provider';
 
 /** Direct download of the NSIS installer for Windows x64. */
-export const DOWNLOAD_URL = process.env.NEXT_PUBLIC_DOWNLOAD_URL ||
-  'https://github.com/manikantasriram/strider/releases/download/v2.0.2/Strider_2.0.2_x64-setup.exe';
+export const DOWNLOAD_URL = process.env.NEXT_PUBLIC_DOWNLOAD_URL || '/downloads/Strider_2.0.3_x64-setup.exe';
 
 /** The 30-second product video (an .mp4 in public/media). Empty = a placeholder pointing to the live demo. */
 export const VIDEO_SRC = process.env.NEXT_PUBLIC_VIDEO_SRC || '';
 export const VIDEO_POSTER = process.env.NEXT_PUBLIC_VIDEO_POSTER || '';
-
-/**
- * Vercel Web Analytics (cookieless page-view counts) and Speed Insights (real-world loading speed).
- * On by default; set NEXT_PUBLIC_ANALYTICS=0 to turn both off. Each must also be enabled once in the
- * Vercel dashboard (project striderwm: Analytics tab and Speed Insights tab); until then the scripts
- * only log a 404 in the browser console and collect nothing.
- */
-export const ANALYTICS = process.env.NEXT_PUBLIC_ANALYTICS !== '0';
 
 export const PRICE = 19;
 export const LAUNCH_PRICE = 12;
@@ -51,4 +42,4 @@ export const REPO_URL = 'https://github.com/manikantasriram/strider';
 
 export const TAGLINE = 'All your windows side by side. Nothing ever shrinks.';
 export const DESCRIPTION =
-  'Strider is a scrolling window manager for Windows 10 and 11. Your windows sit side by side on one endless strip, each at a useful size, and you glide along it with the keyboard, mouse wheel or touchpad.';
+  'Strider is a scrolling and tiling window manager for Windows 10 and 11. Arrange windows in a horizontal strip, Bento Grid or custom zones. Try every feature free for 14 days.';

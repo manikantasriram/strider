@@ -7,7 +7,7 @@ size. You move along the strip with the keyboard, mouse wheel or touchpad
 instead of digging through overlapping windows. It's inspired by PaperWM,
 niri and ChainYourMac, built natively for Windows.
 
-Version **2.0.2** · Built by [Manikanta Sriram](https://manikantasriram.vercel.app/) · [What's new in 2.0](docs/release-notes-2.0.md)
+Version **2.0.3** · Built by [Manikanta Sriram](https://manikantasriram.vercel.app/) · [What's new in 2.0](docs/release-notes-2.0.md)
 
 ---
 
@@ -71,7 +71,7 @@ Version **2.0.2** · Built by [Manikanta Sriram](https://manikantasriram.vercel.
 
 ## Install
 
-1. Run `Strider_2.0.2_x64-setup.exe` (or any newer version). It installs for your account only (no admin rights) into
+1. Download and run [Strider_2.0.3_x64-setup.exe](https://striderwm.vercel.app/downloads/Strider_2.0.3_x64-setup.exe) (or any newer version). It installs for your account only (no admin rights) into
    `%LOCALAPPDATA%\Strider\` and adds a **Strider** shortcut to the Start menu.
 2. Strider starts in the **tray** (bottom-right of the taskbar), and your open windows line up on the strip.
 3. From now on it starts with Windows automatically. Turn that off in **Settings → General → Startup** if you prefer.
@@ -85,7 +85,7 @@ The first time it starts, settings opens with a one-minute tour.
 ### Pricing and licence
 
 - **14 days free**, with every feature.
-- Then a **one-time licence: $19** ($12 launch price from launch day, 7 December 2026, for the first 500 buyers or until 21 December 2026). No subscription; free 2.x updates.
+- Personal (one PC) is a **one-time licence: $19** ($12 launch price from launch day, 7 December 2026, for the first 500 buyers or until 21 December 2026). No subscription; free 2.x updates.
 - Buy from the link in **Settings → Licence**, then paste the key from your receipt email there. Payments and keys are handled by [Dodo Payments](https://dodopayments.com).
 - The licence is checked online about once a day and keeps working **offline for 14 days** after the last check.
 - To move it to another PC, press **Deactivate** in Settings → Licence on the old one first.
@@ -95,6 +95,10 @@ The first time it starts, settings opens with a one-minute tour.
 ### Microsoft Store build (not used for now)
 
 `pwsh packaging/build-msix.ps1` packs an MSIX from a release build (`cd app; npx tauri build`). The package is a full-trust desktop app that starts with Windows through a declared `StartupTask` (not the registry Run key). Before submitting, replace `YourPublisher.Strider`, the `CN=0000...` publisher and `Your Publisher Name` in `packaging/msix/AppxManifest.xml` with your Partner Center identity; the Store signs the package.
+
+### Package managers
+
+Release manifests are in [packaging/winget](packaging/winget) and [packaging/scoop](packaging/scoop). After the WinGet community source accepts the submission, use `winget install --id ManikantaSriram.Strider -e`. To install from a local copy of the Scoop manifest, run `scoop install ./packaging/scoop/strider.json`. The website provides a direct download and checksum.
 
 ## Daily use
 
@@ -232,17 +236,14 @@ Strider is paid software with a free trial. The rules, step by step:
    - it opens the Licence page.
    Entering a key starts it again at once.
 
-**Protection against tampering** (it keeps honest people honest; the source is public, so it isn't meant to stop a determined attacker):
-- The licence state lives in `%APPDATA%\Strider\license.json`, signed with an HMAC keyed to this PC's Windows machine ID. Editing the file, or copying it to another PC, is noticed and treated as no licence.
-- The trial start is also stored, signed, in the registry (`HKCU\Software\Strider`), so deleting the file doesn't restart the trial.
-- Turning the clock back doesn't extend the trial: Strider's sense of "now" never goes below the latest time it has seen.
+**Licence integrity.** Strider binds its licence record to the PC and keeps signed trial markers in more than one location. It pauses window management when the record fails validation. The 14-day trial begins at first launch.
 
 **For the developer:** the store settings are compiled in from [`config/license.json`](config/license.json):
 
 | Field | Meaning |
 |---|---|
-| `provider` | `"dodo"` for real sales, `"mock"` for testing. **Now `"dodo"`** (product `pdt_0NtXqQHHMpW1e3OpoZt4v`). |
-| `dodo.environment` | `"live"` or `"test"` (Dodo's sandbox). **Now `"test"`** while the Dodo account is being verified; switch to `"live"` (and the checkout link to `checkout.dodopayments.com`) to start selling. |
+| `provider` | Dodo Payments for release builds. Debug builds also support a mock provider. |
+| `dodo.environment` | `"live"` for production. Test builds require the matching sandbox product. |
 | `dodo.product_id` | The Dodo product id. Must be filled in before launch. |
 | `checkout_url` | The page the Buy button opens: Dodo's checkout for the product, with `redirect_url` set to the website's `/thanks/` page, which shows the buyer their key and how to activate it. |
 | `price`, `launch_price`, `launch_note` | Text shown on the Licence page. |
@@ -439,7 +440,15 @@ Every change is tested at three levels before it ships.
 - **Multiple displays** are implemented and code-reviewed, but tested on one display only, so display profiles are marked beta.
 - **Touchpad swipes** are experimental and off by default (see the feature table).
 - **Not built yet:** thumbnail-proxy window animation (judged too risky for 2.0), auto-updates.
-- **Before the paid launch:** Dodo approves the account, then the store switches from test to live (`config/license.json` and the website's `NEXT_PUBLIC_CHECKOUT_URL`); the Partner Center identity for the Store; and a code-signing certificate for the direct download.
+- **Windows distribution:** Microsoft Store submission needs a Partner Center identity. The downloadable installer is unsigned.
+
+## Website, search and launch
+
+The static Next.js site in `site/` includes crawlable comparison and feature pages, an XML sitemap, robots directives, social previews, product and FAQ structured data, and `llms.txt` summaries. Set `NEXT_PUBLIC_GSC_VERIFICATION` for Google Search Console ownership verification.
+
+Personal is the configured Dodo product. Pro Duo (2 PCs, $19 launch / $29 regular) and Team (5 PCs, $69 launch / $99 regular) are displayed as planned until their checkout URLs, amounts and activation entitlements are configured. Regional estimates are enabled per country using `STRIDER_PPP_RATE_<COUNTRY>` and optional `STRIDER_PPP_COUPON_<COUNTRY>`. Configure real discount codes in Dodo before advertising them.
+
+The [launch kit](docs/launch/launch-kit.md) and [X posts](docs/launch/x-posts.md) are ready for review.
 
 ## License
 

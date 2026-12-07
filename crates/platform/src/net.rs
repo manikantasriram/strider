@@ -4,10 +4,11 @@
 use std::ffi::c_void;
 
 use windows::Win32::Networking::WinHttp::{
-    INTERNET_DEFAULT_HTTPS_PORT, WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, WINHTTP_FLAG_SECURE,
-    WINHTTP_QUERY_FLAG_NUMBER, WINHTTP_QUERY_STATUS_CODE, WinHttpCloseHandle, WinHttpConnect,
-    WinHttpOpen, WinHttpOpenRequest, WinHttpQueryHeaders, WinHttpReadData, WinHttpReceiveResponse,
-    WinHttpSendRequest, WinHttpSetTimeouts,
+    INTERNET_DEFAULT_HTTPS_PORT, WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, WINHTTP_DISABLE_REDIRECTS,
+    WINHTTP_FLAG_SECURE, WINHTTP_OPTION_DISABLE_FEATURE, WINHTTP_QUERY_FLAG_NUMBER,
+    WINHTTP_QUERY_STATUS_CODE, WinHttpCloseHandle, WinHttpConnect, WinHttpOpen, WinHttpOpenRequest,
+    WinHttpQueryHeaders, WinHttpReadData, WinHttpReceiveResponse, WinHttpSendRequest,
+    WinHttpSetOption, WinHttpSetTimeouts,
 };
 use windows::core::{HSTRING, PCWSTR};
 
@@ -73,6 +74,13 @@ pub fn post(
         if request.0.is_null() {
             return Err(offline());
         }
+        let disabled = WINHTTP_DISABLE_REDIRECTS;
+        WinHttpSetOption(
+            Some(request.0),
+            WINHTTP_OPTION_DISABLE_FEATURE,
+            Some(&disabled.to_ne_bytes()),
+        )
+        .map_err(|_| offline())?;
         let headers: Vec<u16> =
             format!("Accept: application/json\r\nContent-Type: {content_type}\r\n")
                 .encode_utf16()
@@ -104,23 +112,25 @@ pub fn post(
         let mut buf = [0u8; 8192];
         loop {
             let mut read = 0u32;
-            if WinHttpReadData(
+            WinHttpReadData(
                 request.0,
                 buf.as_mut_ptr() as *mut c_void,
                 buf.len() as u32,
                 &mut read,
             )
-            .is_err()
-                || read == 0
-            {
+            .map_err(|_| offline())?;
+            if read == 0 {
                 break;
             }
             out.extend_from_slice(&buf[..read as usize]);
             if out.len() > 1 << 20 {
-                break; // a licence reply is a few hundred bytes
+                return Err("The licence response was too large.".into());
             }
         }
-        Ok((status as u16, String::from_utf8_lossy(&out).into_owned()))
+        Ok((
+            status as u16,
+            String::from_utf8(out).map_err(|_| offline())?,
+        ))
     }
 }
 

@@ -1,0 +1,37 @@
+# Strider
+
+> Strider is a scrolling window manager for Windows 10 (1809+) and Windows 11 x64. It arranges windows in a horizontal strip and also supports Bento Grid and custom snapping zones.
+
+- [Website and pricing](https://striderwm.vercel.app/)
+- [Download Strider 2.0.3 for Windows](https://striderwm.vercel.app/downloads/Strider_2.0.3_x64-setup.exe)
+- [Installer SHA-256](https://striderwm.vercel.app/downloads/SHA256SUMS.txt)
+- [User guide](https://striderwm.vercel.app/guide/)
+- [Keyboard shortcuts](https://striderwm.vercel.app/shortcuts/)
+- [Privacy](https://striderwm.vercel.app/privacy/)
+
+Open windows keep their selected widths while the strip grows. Strider uses Rust and documented Win32 APIs, with a Tauri settings window. It does not inject DLLs or collect desktop telemetry. Strider restores windows when it quits.
+
+The installer starts a full-featured 14-day trial on first launch. After 14 days, window management pauses until a valid licence is activated. Personal is a one-time licence for one PC with 2.x updates. It is $12 during the launch offer and $19 regular. Pro Duo and Team are planned for two and five PCs. Check the site for availability.
+
+Activate a key in Settings → Licence. Use Deactivate on the old PC before moving a Personal key. Dodo Payments handles checkout and key issuance.
+
+WinGet and Scoop manifests are prepared with the release. The default WinGet source needs to accept the package before the package ID can be installed directly.
+
+## Window management
+
+- Scrolling strip: per monitor and virtual desktop, with selected window widths and horizontal navigation.
+- [Bento Grid](https://striderwm.vercel.app/features/bento-grid/): fit all open windows on screen, choose Grid, Focus or Columns, and resize neighbouring tiles together.
+- Zones: custom layouts for fixed snapping regions.
+- [CapsLock shortcuts](https://striderwm.vercel.app/features/capslock-shortcuts/): arrows move focus, WASD moves a window, B toggles Bento Grid, O opens Overview and Space opens window search.
+- Dot Island displays the current window and its neighbours. Save layouts and write per-app float, pin and width rules in Settings.
+
+## Comparisons
+
+- [PaperWM for Windows users](https://striderwm.vercel.app/vs/paperwm-for-windows/)
+- [A niri alternative for Windows](https://striderwm.vercel.app/vs/niri-for-windows/)
+- [A FancyZones alternative](https://striderwm.vercel.app/vs/fancyzones-alternative/)
+- [Strider, GlazeWM and komorebi](https://striderwm.vercel.app/vs/glazewm-komorebi/)
+
+## Installation and support
+
+Download the NSIS installer, verify its SHA-256 and run it. The installer is unsigned and Windows may show SmartScreen. Open Settings from the tray and select Licence for activation. To uninstall, use Installed Apps in Windows Settings. For support, email strider.support@gmail.com.

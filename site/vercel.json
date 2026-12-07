@@ -3,5 +3,86 @@
   "framework": "nextjs",
   "installCommand": "unset npm_config_cache_dir NPM_CONFIG_CACHE_DIR && npm ci",
   "buildCommand": "unset npm_config_cache_dir NPM_CONFIG_CACHE_DIR && npm run build",
-  "ignoreCommand": "git diff --quiet HEAD^ HEAD -- ."
+  "ignoreCommand": "git diff --quiet HEAD^ HEAD -- .",
+  "rewrites": [
+    {
+      "source": "/pricing-region",
+      "has": [
+        {
+          "type": "header",
+          "key": "x-vercel-ip-country",
+          "value": "IN"
+        }
+      ],
+      "destination": "/geo-pricing/in"
+    },
+    {
+      "source": "/pricing-region",
+      "has": [
+        {
+          "type": "header",
+          "key": "x-vercel-ip-country",
+          "value": "BR"
+        }
+      ],
+      "destination": "/geo-pricing/br"
+    },
+    {
+      "source": "/pricing-region",
+      "has": [
+        {
+          "type": "header",
+          "key": "x-vercel-ip-country",
+          "value": "ID"
+        }
+      ],
+      "destination": "/geo-pricing/id"
+    },
+    {
+      "source": "/pricing-region",
+      "has": [
+        {
+          "type": "header",
+          "key": "x-vercel-ip-country",
+          "value": "PH"
+        }
+      ],
+      "destination": "/geo-pricing/ph"
+    },
+    {
+      "source": "/pricing-region",
+      "has": [
+        {
+          "type": "header",
+          "key": "x-vercel-ip-country",
+          "value": "MX"
+        }
+      ],
+      "destination": "/geo-pricing/mx"
+    },
+    {
+      "source": "/pricing-region",
+      "destination": "/pricing-default.json"
+    }
+  ],
+  "headers": [
+    {
+      "source": "/pricing-region",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "private, no-store"
+        }
+      ]
+    },
+    {
+      "source": "/downloads/:installer*",
+      "headers": [
+        {
+          "key": "Content-Disposition",
+          "value": "attachment"
+        }
+      ]
+    }
+  ]
 }

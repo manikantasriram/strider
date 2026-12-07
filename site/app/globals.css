@@ -1254,3 +1254,9 @@ section {
   margin-top: 14px;
   color: var(--sub);
 }
+
+.tier-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: 1rem; }
+.tier { padding: 1.5rem; }
+.table-scroll { overflow-x: auto; }
+.table-scroll table { border-collapse: collapse; width: 100%; }
+.table-scroll :is(th, td) { border-bottom: 1px solid currentColor; padding: .65rem; text-align: left; }

@@ -1,13 +1,10 @@
 import type { MetadataRoute } from 'next';
+import { landingPages } from './landing-pages';
 import { SITE_URL } from './site';
 
 export const dynamic = 'force-static';
 
 export default function sitemap(): MetadataRoute.Sitemap {
-  const now = new Date('2026-12-06');
-  return [
-    { url: `${SITE_URL}/`, lastModified: now, changeFrequency: 'weekly', priority: 1 },
-    { url: `${SITE_URL}/privacy/`, lastModified: now, changeFrequency: 'yearly', priority: 0.3 },
-    { url: `${SITE_URL}/terms/`, lastModified: now, changeFrequency: 'yearly', priority: 0.3 },
-  ];
+  const pages = ['', 'about', 'guide', 'shortcuts', 'support', 'release-notes', 'privacy', 'terms', ...Object.keys(landingPages)];
+  return pages.map(path => ({ url: new URL(path ? `/${path}/` : '/', SITE_URL).toString() }));
 }

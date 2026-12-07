@@ -100,3 +100,43 @@ pub fn write_user(name: &str, value: &str) -> bool {
         .is_ok()
     }
 }
+
+/// Normalize the board UUID, CPU ID, and Windows system disk serial. Some
+/// firmware leaves a field blank; keep its position in the fingerprint.
+pub fn hardware_identifiers() -> Option<String> {
+    use std::os::windows::process::CommandExt;
+    use std::process::Command;
+    let root = get_sz(
+        HKEY_LOCAL_MACHINE,
+        r"SOFTWARE\Microsoft\Windows NT\CurrentVersion",
+        "SystemRoot",
+        true,
+    )?;
+    let executable =
+        std::path::Path::new(&root).join(r"System32\WindowsPowerShell1.0\powershell.exe");
+    let script = r#"
+        $board = (Get-CimInstance Win32_ComputerSystemProduct).UUID
+        $cpu = ((Get-CimInstance Win32_Processor).ProcessorId | Sort-Object) -join ','
+        $letter = (Get-CimInstance Win32_OperatingSystem).SystemDrive.TrimEnd(':')
+        $disk = (Get-Partition -DriveLetter $letter | Get-Disk).SerialNumber
+        [Console]::WriteLine(([string]$board).Trim() + "|" + ([string]$cpu).Trim() + "|" + ([string]$disk).Trim())
+    "#;
+    let output = Command::new(executable)
+        .args([
+            "-NoLogo",
+            "-NoProfile",
+            "-NonInteractive",
+            "-Command",
+            script,
+        ])
+        .creation_flags(0x08000000) // CREATE_NO_WINDOW
+        .output()
+        .ok()?;
+    let values = String::from_utf8(output.stdout)
+        .ok()?
+        .trim()
+        .to_ascii_lowercase();
+    let fields: Vec<_> = values.split('|').collect();
+    (output.status.success() && fields.len() == 3 && fields.iter().any(|value| !value.is_empty()))
+        .then_some(values)
+}
