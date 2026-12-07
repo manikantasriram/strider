@@ -20,12 +20,17 @@ Version **2.0.0** · Built by [Manikanta Sriram](https://manikantasriram.vercel.
 5. [Settings](#settings)
 6. [Automation](#automation)
 7. [Safety: your windows always come back](#safety-your-windows-always-come-back)
-8. [How it works](#how-it-works)
-9. [Project layout](#project-layout)
-10. [Build from source](#build-from-source)
-11. [Testing](#testing)
-12. [Known limits and roadmap](#known-limits-and-roadmap)
-13. [License](#license)
+8. [How licensing works](#how-licensing-works)
+9. [Privacy: what leaves your PC](#privacy-what-leaves-your-pc)
+10. [Troubleshooting](#troubleshooting)
+11. [How it works](#how-it-works)
+12. [Project layout](#project-layout)
+13. [Build from source](#build-from-source)
+14. [Releasing](#releasing)
+15. [Testing](#testing)
+16. [Version history](#version-history)
+17. [Known limits and roadmap](#known-limits-and-roadmap)
+18. [License](#license)
 
 ---
 
@@ -55,7 +60,7 @@ Version **2.0.0** · Built by [Manikanta Sriram](https://manikantasriram.vercel.
 | **Focus mode** | `CapsLock+/` / `Ctrl+Alt+Shift+F` centres the window at a comfortable width and dims everything else; again to leave. |
 | **Windows page** | A live picture of every strip in settings: click a window to bring it forward, then set its width, pin, move, stack, or make a rule for its app. |
 | **Keymap presets** | One click for Default, Vim (`H J K L`), niri-style or PaperWM-style shortcuts. |
-| **Touchpad swipes** (experimental) | Three- and four-finger swipes on a precision touchpad: pan the strip, overview, move windows, bento. |
+| **Touchpad swipes** (experimental, off by default) | Three- and four-finger swipes on a precision touchpad: pan the strip, overview, move windows, bento. Parked for 2.0: it needs Windows' own three- and four-finger swipes set to "Nothing", and it hasn't had a final hardware test. Two-finger scrolling with `Ctrl+Alt` held works everywhere. |
 | **Floating** | Dialogs, tool windows and pop-ups float on top automatically. Any window can be floated out of the strip and back. |
 | **Per-app rules** | Make an app always float, always open at a set width, take a fixed slot, or open pinned left or right. |
 | **Keep original height** | Optionally let windows keep the height they opened with instead of filling the screen top to bottom. |
@@ -212,6 +217,60 @@ Strider never leaves a window stranded:
   ```
 - **Frozen apps:** Strider never waits on a hung app, never gives one keyboard focus, and keeps its place until it recovers.
 
+## How licensing works
+
+Strider is paid software with a free trial. The rules, step by step:
+
+1. **Trial (days 1–14).** The first time Strider runs, it records the start of a 14-day trial. Every feature works during the trial; nothing is held back.
+2. **Buying.** Settings → Licence has a **Buy** button that opens the Dodo Payments checkout in your browser. After paying, Dodo emails you a licence key.
+3. **Activating.** Paste the key into Settings → Licence and press **Activate**. Strider sends the key and your PC's name (so you can tell your PCs apart in the Dodo customer portal) to Dodo. Dodo returns an *instance id* for this PC, which Strider keeps.
+4. **Daily check.** About once a day Strider asks Dodo whether the key is still valid (not refunded or revoked). If the PC is offline, the licence keeps working for **14 days after the last successful check**, so travelling or a dead network never locks you out.
+5. **Moving to a new PC.** Press **Deactivate** on the old PC. That frees the activation, and the key can then be used on the new PC.
+6. **When the trial ends without a licence**, Strider **does not hold your windows hostage**:
+   - it puts every window back exactly where it was before Strider arranged it;
+   - it stops arranging windows but stays in the tray;
+   - it opens the Licence page.
+   Entering a key starts it again at once.
+
+**Protection against tampering** (it keeps honest people honest; the source is public, so it isn't meant to stop a determined attacker):
+- The licence state lives in `%APPDATA%\Strider\license.json`, signed with an HMAC keyed to this PC's Windows machine ID. Editing the file, or copying it to another PC, is noticed and treated as no licence.
+- The trial start is also stored, signed, in the registry (`HKCU\Software\Strider`), so deleting the file doesn't restart the trial.
+- Turning the clock back doesn't extend the trial: Strider's sense of "now" never goes below the latest time it has seen.
+
+**For the developer:** the store settings are compiled in from [`config/license.json`](config/license.json):
+
+| Field | Meaning |
+|---|---|
+| `provider` | `"dodo"` for real sales, `"mock"` for testing. **It is `"mock"` until the Dodo product exists.** |
+| `dodo.environment` | `"live"` or `"test"` (Dodo's sandbox). |
+| `dodo.product_id` | The Dodo product id. Must be filled in before launch. |
+| `checkout_url` | The page the Buy button opens. |
+| `price`, `launch_price`, `launch_note` | Text shown on the Licence page. |
+
+With the mock provider, keys starting `STRIDER-TEST-VALID-` activate, `STRIDER-TEST-LIMIT` reports the activation limit and `STRIDER-TEST-REVOKED` reports a revoked key. Debug builds also accept `--license` commands and a fake clock (`STRIDER_FAKE_NOW`) for testing. Release builds have neither.
+
+## Privacy: what leaves your PC
+
+- **Nothing about your windows ever leaves your PC.** Titles, apps, layouts and settings stay in local files.
+- The **only** network traffic is the licence:
+  - activation sends your key and your PC's name;
+  - the daily check and deactivation send your key and the instance id.
+  All of it goes to Dodo Payments over HTTPS.
+- Strider has no analytics, telemetry, ads or crash uploads. A bug report is a draft email that you send yourself.
+
+## Troubleshooting
+
+| Problem | What to do |
+|---|---|
+| A window disappeared | Tray → *Bring back off-screen windows*, or run `strider-app.exe --rescue`. Quitting Strider also puts every window back. |
+| A shortcut does nothing | Settings → Hotkeys shows any shortcut another app has taken. Pick another, or use the CapsLock version of it. |
+| I need Caps Lock as it was | Use `Shift+CapsLock`, or turn the CapsLock key off in Settings → Hotkeys. |
+| An app won't sit in the strip properly | Settings → Rules: make it always float, or give it a fixed width. |
+| A game or video moved | It shouldn't: true fullscreen is left alone. If an app fakes fullscreen, add a "float" rule for it. |
+| Strider stopped arranging windows | Check the tray menu isn't on *Paused*, and that Settings → Licence shows an active trial or licence. |
+| Touchpad swipes don't work | They're experimental: turn them on in Settings → General, and set Windows' three- and four-finger swipes to "Nothing" (Windows Settings → Bluetooth & devices → Touchpad). |
+| Anything else | Settings → About → *Report a bug*, or email **strider.support@gmail.com**. |
+
 ## How it works
 
 Strider is a Rust program that uses documented Windows APIs only. It has no DLL injection and no hooks inside other apps.
@@ -248,8 +307,23 @@ The full design lives in [docs/DESIGN.md](docs/DESIGN.md).
 | `crates/strider` | `strider.exe`, a terminal front end (handy for development and testing). |
 | `crates/testwin` | `strider-testwin.exe N`: plain coloured windows for safe testing (can simulate a frozen app or a minimum width). |
 | `crates/probe` | Developer tool: list windows with Strider's verdict, watch window events, list monitors. |
-| `app/` | The tray app and settings window (Tauri 2, React 19, Vite, Motion). |
-| `docs/` | Design document and the animation spike notes. |
+| `app/` | The tray app and settings window (Tauri 2, React 19, Vite, Motion). `app/src-tauri` is the Rust side (tray, licence enforcement, commands the UI calls); `app/src` is the React UI (`App.jsx` pages, `api.js` bridge with a mock for browser development, `styles.css`). |
+| `config/license.json` | Store settings compiled into the app (see [How licensing works](#how-licensing-works)). |
+| `packaging/` | `build-msix.ps1` and `msix/AppxManifest.xml` for the Microsoft Store package. |
+| `docs/DESIGN.md` | The full architecture and design decisions. |
+| `docs/release-notes-2.0.md` | What's new, fixed and measured in 2.0. |
+| `docs/test-log-2.0.md` | Every 2.0 test round, case by case, with the fix for every failure. |
+| `docs/spike-animation.md` | Notes from the animation-timing experiment. |
+
+Inside `crates/core/src`, the main files are `wm.rs` (actions, events, every command), `settings.rs` (settings file and defaults), `license.rs` (trial and licence), `layouts.rs` (saved layouts), `session.rs` (restore after restart), `anim.rs` (window motion) and `rescue.rs` (bringing back off-screen windows). Inside `crates/platform/src`, the main files are:
+- `input.rs`: the CapsLock layer and the mouse hook;
+- `host.rs`: the hidden message window;
+- `island.rs`: the dot island;
+- `overview.rs`, `search.rs`, `cheatsheet.rs` and `toast.rs`: the overview, jump search, shortcut sheet and notices;
+- `overlay.rs` and `zone_overlay.rs`: the focus border, dimming and zones;
+- `touchpad.rs`: raw touchpad input;
+- `net.rs`: HTTPS for the licence;
+- `package.rs`: the MSIX startup task.
 
 ## Build from source
 
@@ -289,9 +363,23 @@ Work on the settings UI alone in a browser, with sample data, at http://localhos
 cd app; npm run dev
 ```
 
+## Releasing
+
+1. Bump the version in three places: `Cargo.toml` (workspace), `app/src-tauri/tauri.conf.json` and `app/package.json`.
+2. Run the gates: `cargo fmt --all -- --check`, `cargo clippy --workspace --all-targets --all-features -- -D warnings`, `cargo test --workspace --exclude strider-app`.
+3. Build the installer: `cd app; npx tauri build` → `target\release\bundle\nsis\Strider_<version>_x64-setup.exe`. It installs silently with `/S`.
+4. Build the Store package: `pwsh packaging/build-msix.ps1` → `target\msix\Strider_<version>_x64.msix`.
+5. Before the first paid release:
+   - set `provider` to `"dodo"` and fill in `product_id` and `checkout_url` in `config/license.json`;
+   - put your Partner Center identity into `packaging/msix/AppxManifest.xml`;
+   - sign the installer with a code-signing certificate, or Windows SmartScreen warns people who download it. The Store signs the MSIX itself.
+6. Update this README, the release notes and the test log in the same commit as the change.
+
 ## Testing
 
-- **Unit tests:** 100 tests across the layout engine, settings (including hostile or broken files), session matching, animation curves, the bento grid, live grid resizing and the dot island's drawing, springs and hit-testing.
+Every change is tested at three levels before it ships.
+
+- **Unit tests:** 153 tests across the layout engine, settings (including hostile or broken files), session matching, animation curves, the bento grid, live grid resizing and the dot island's drawing, springs and hit-testing.
 
   ```powershell
   cargo test --workspace --exclude strider-app
@@ -313,16 +401,44 @@ cd app; npm run dev
   - display-change and resume recovery, frozen apps, stubborn apps, drag resize and move, crash rescue;
   - every settings page, per-app rules, automation, single instance and WebView2 clean-up.
 
-  Version 1.2.0 adds bento layouts, reflow, fullscreen, stubborn-stack and tab tear-off checks, plus 9 zone checks (zones on/off, Priority sizes, focus/move between zones, shared zones, new windows, layout cycling, Shift+drag snapping, drag without Shift, bento from zones): 73 end-to-end checks in all.
+  Versions 1.1 and 1.2 added bento layouts, reflow, fullscreen, stubborn-stack and tab tear-off checks, plus 9 zone checks.
+
+  Version 2.0 adds suites for:
+  - the CapsLock layer, undo, focus mode, attention and keymap presets;
+  - saved layouts;
+  - licensing (trial, expiry, clock rollback, tampering, activation, offline grace);
+  - stress (600 actions in a row with no memory or handle growth);
+  - the busy cursor.
+
+  That makes **15 suites and 139 checks** on release binaries, plus the licence suite on debug builds.
+- **Real-window test:** 11 checks run with the installed app on real open windows (Chrome and others), covering:
+  - bento and pop out;
+  - CapsLock keys and undo;
+  - the overview;
+  - maximize and restore with no stale border;
+  - the cursor while switching windows.
+- **Results for 2.0.0:** the final release round passed 139/139, and the real-window test passed 11/11. Every round, every failure and its fix is in [docs/test-log-2.0.md](docs/test-log-2.0.md).
+- **Performance (release, six windows, 60 Hz):**
+  - 0 % CPU at idle;
+  - 0.8 % of the PC while windows glide;
+  - 19 MB of memory;
+  - 0 late frames out of 456.
+
+## Version history
+
+| Version | Date | Highlights |
+|---|---|---|
+| **2.0.0** | 6 December 2026 | First paid release: 14-day trial and a one-time licence; CapsLock two-key shortcuts; overview, jump search, shortcut sheet; undo; saved layouts and display profiles; focus mode; attention alerts; keymap presets; macOS-style settings app with a live Windows page; MSIX for the Microsoft Store. Fixes: bento hiding a stubborn window, busy cursor, stale focus border on maximize, Win-augmented hotkeys sticking. Full notes: [release-notes-2.0.md](docs/release-notes-2.0.md). |
+| 1.2.0 | 2 December 2026 | Zones (FancyZones-style): Priority, Main + side, columns, rows and custom grids, with Shift+drag snapping. |
+| 1.1.0 | 2 December 2026 | Bento Focus and Columns layouts, grid reflow, fullscreen windows left alone, stubborn-app tabs, tab tear-off. |
+| 1.0.0 | 30 November 2026 | First release: the strip, widths, stacks and tabs, bento grid with live resizing, pinning, dot island, focus border and dimming, per-app rules, session restore, settings app. |
 
 ## Known limits and roadmap
 
-- Tested on a single monitor. Multi-display behaviour is implemented and code-reviewed but not yet tested on real multi-monitor hardware.
-- Raw 3- and 4-finger touchpad gestures aren't supported yet (Ctrl+Alt + two-finger scroll works).
-- **Planned:**
-  - an overview mode (zoom out to see the whole strip);
-  - jump-to-window search, an on-screen shortcut sheet, undo, and saved layouts;
-  - auto-updates and a signed installer.
+- **Multiple displays** are implemented and code-reviewed, but tested on one display only, so display profiles are marked beta.
+- **Touchpad swipes** are experimental and off by default (see the feature table).
+- **Not built yet:** thumbnail-proxy window animation (judged too risky for 2.0), auto-updates.
+- **Before the paid launch:** the live Dodo product id, the Partner Center identity for the Store, and a code-signing certificate.
 
 ## License
 
