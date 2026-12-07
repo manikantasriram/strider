@@ -1,4 +1,4 @@
-//! Licensing: every feature free for a 14-day trial, then a one-time licence.
+//! Licensing: a paid licence is required from first launch.
 //!
 //! - The store (Dodo Payments, or a mock for testing) and its product id
 //!   live in `config/license.json`, compiled in.
@@ -24,7 +24,7 @@ use strider_platform::{net, registry};
 
 pub const PRODUCT_NAME: &str = "Strider";
 pub const SUPPORT_EMAIL: &str = "strider.support@gmail.com";
-pub const TRIAL_DAYS: i64 = 14;
+pub const TRIAL_DAYS: i64 = 0;
 /// A licence works offline this long after its last successful check.
 pub(crate) const GRACE_DAYS: i64 = 14;
 /// Re-check a licence online this often.
@@ -128,10 +128,7 @@ struct Envelope {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 #[serde(tag = "state", rename_all = "camelCase")]
 pub enum LicenseState {
-    /// Trial running, `days_left` whole or part days to go.
-    #[serde(rename_all = "camelCase")]
-    Trial { days_left: i64 },
-    /// Trial over and no licence.
+    /// No active licence.
     Expired,
     /// Licensed. `offline_days_left` counts down while checks can't reach
     /// the server.
@@ -148,10 +145,7 @@ pub enum LicenseState {
 impl LicenseState {
     /// May Strider arrange windows?
     pub fn allows_tiling(&self) -> bool {
-        matches!(
-            self,
-            LicenseState::Trial { .. } | LicenseState::Licensed { .. }
-        )
+        matches!(self, LicenseState::Licensed { .. })
     }
 }
 
@@ -179,17 +173,7 @@ pub(crate) fn evaluate(rec: &Record, now: i64, tampered: bool) -> LicenseState {
             LicenseState::CheckOverdue { key_hint: hint }
         };
     }
-    if tampered {
-        return LicenseState::Expired;
-    }
-    let left = TRIAL_DAYS * DAY - (now - rec.trial_start);
-    if left > 0 {
-        LicenseState::Trial {
-            days_left: (left + DAY - 1) / DAY,
-        }
-    } else {
-        LicenseState::Expired
-    }
+    LicenseState::Expired
 }
 
 fn signing_key() -> Vec<u8> {
@@ -678,33 +662,16 @@ mod tests {
     }
 
     #[test]
-    fn a_fresh_trial_has_fourteen_days_and_counts_down() {
-        assert_eq!(
-            evaluate(&rec(), T0, false),
-            LicenseState::Trial { days_left: 14 }
-        );
-        assert_eq!(
-            evaluate(&rec(), T0 + 3 * DAY + 60, false),
-            LicenseState::Trial { days_left: 11 }
-        );
-        assert_eq!(
-            evaluate(&rec(), T0 + 14 * DAY - 1, false),
-            LicenseState::Trial { days_left: 1 }
-        );
+    fn unlicensed_installs_never_tile() {
+        for now in [T0 - DAY, T0, T0 + DAY, T0 + DAY * 30] {
+            let state = evaluate(&rec(), now, false);
+            assert_eq!(state, LicenseState::Expired);
+            assert!(!state.allows_tiling());
+        }
     }
 
     #[test]
-    fn the_trial_ends_after_fourteen_days() {
-        assert_eq!(
-            evaluate(&rec(), T0 + 14 * DAY, false),
-            LicenseState::Expired
-        );
-        assert!(!LicenseState::Expired.allows_tiling());
-        assert!(LicenseState::Trial { days_left: 2 }.allows_tiling());
-    }
-
-    #[test]
-    fn turning_the_clock_back_does_not_extend_the_trial() {
+    fn rolling_back_the_clock_does_not_unlock_tiling() {
         let mut r = rec();
         r.last_seen = T0 + 20 * DAY; // Strider already saw day 20
         assert_eq!(evaluate(&r, T0 + DAY, false), LicenseState::Expired);
@@ -740,10 +707,11 @@ mod tests {
     }
 
     #[test]
-    fn a_revoked_key_falls_back_to_the_trial_clock() {
+    fn a_revoked_key_cannot_tile() {
         let mut r = rec();
         r.key = Some("ABCD-EFGH-IJKL-WXYZ".into());
         r.revoked = true;
+        assert_eq!(evaluate(&r, T0, false), LicenseState::Expired);
         assert_eq!(evaluate(&r, T0 + 30 * DAY, false), LicenseState::Expired);
     }
 
