@@ -113,7 +113,7 @@ pub fn hardware_identifiers() -> Option<String> {
         true,
     )?;
     let executable =
-        std::path::Path::new(&root).join(r"System32\WindowsPowerShell1.0\powershell.exe");
+        std::path::Path::new(&root).join(r"System32\WindowsPowerShell\v1.0\powershell.exe");
     let script = r#"
         $board = (Get-CimInstance Win32_ComputerSystemProduct).UUID
         $cpu = ((Get-CimInstance Win32_Processor).ProcessorId | Sort-Object) -join ','
@@ -139,4 +139,16 @@ pub fn hardware_identifiers() -> Option<String> {
     let fields: Vec<_> = values.split('|').collect();
     (output.status.success() && fields.len() == 3 && fields.iter().any(|value| !value.is_empty()))
         .then_some(values)
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn machine_identity_is_available_for_licensing() {
+        assert!(super::machine_guid().is_some(), "Windows MachineGuid is unavailable");
+        assert!(
+            super::hardware_identifiers().is_some(),
+            "Windows hardware identification did not return a fingerprint"
+        );
+    }
 }

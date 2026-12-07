@@ -1,0 +1,99 @@
+name: Validate and package Strider 2.0.5
+on:
+  push:
+    branches: [develop]
+    paths: [.github/workflows/stage-desktop-release.yml]
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - name: Preserve repository line endings
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Apply the installer fix
+        run: |
+          git apply --index strider-desktop-205.patch
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          git diff --cached --check
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: cargo test --locked -p strider-core -p strider-layout -p strider-platform
+      - run: npm ci
+        working-directory: app
+      - run: npm run tauri -- build
+        working-directory: app
+      - name: Smoke-test the Windows tray app
+        run: |
+          $exe = (Resolve-Path target/release/strider-app.exe).Path
+          $app = Start-Process -FilePath $exe -ArgumentList '--only strider-testwin.exe --settings' -PassThru
+          try {
+            if ($app.WaitForExit(8000)) { throw "Strider exited during startup ($($app.ExitCode))." }
+            Write-Host 'Strider remained running after launching with its settings window.'
+          } finally {
+            if (!$app.HasExited) { Stop-Process -Id $app.Id }
+          }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: strider-installer
+          path: target/release/bundle/nsis/Strider_2.0.5_x64-setup.exe
+          if-no-files-found: error
+  prepare-release:
+    needs: windows
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: strider-installer
+          path: site/public/downloads
+      - name: Verify artifact and update download manifests
+        shell: bash
+        run: |
+          git apply --check strider-desktop-205.patch
+          git apply --index strider-desktop-205.patch
+          git rm strider-desktop-205.patch
+          python - <<'PY'
+          from pathlib import Path
+          import hashlib
+          import json
+          import re
+
+          root = Path("site/public/downloads")
+          exe = root / "Strider_2.0.5_x64-setup.exe"
+          binary = exe.read_bytes()
+          if not binary.startswith(b"MZ") or len(binary) < 500_000:
+              raise ValueError("Expected a Windows NSIS executable")
+          digest = hashlib.sha256(binary).hexdigest()
+          checksums = root / "SHA256SUMS.txt"
+          entries = [line for line in checksums.read_text().splitlines() if not line.endswith(exe.name)]
+          checksums.write_text(f"{digest}  {exe.name}\n" + "\n".join(entries) + "\n")
+          for path in Path("packaging/winget").glob("*.yaml"):
+              payload = path.read_text().replace("2.0.4", "2.0.5")
+              path.write_text(re.sub(r"InstallerSha256: [0-9A-Fa-f]+", f"InstallerSha256: {digest.upper()}", payload))
+          scoop = Path("packaging/scoop/strider.json")
+          manifest = json.loads(scoop.read_text())
+          manifest["version"] = "2.0.5"
+          installer = manifest["architecture"]["64bit"]
+          installer.update(url=f"https://striderwm.vercel.app/downloads/{exe.name}", hash=digest)
+          scoop.write_text(json.dumps(manifest, indent=2) + "\n")
+          print(f"Installer SHA-256 {digest}")
+          PY
+          git add packaging/winget packaging/scoop site/public/downloads
+          git diff --cached --check
+      - name: Commit the approved build to develop
+        shell: bash
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'Package Strider 2.0.5 with fixed Windows PC identification'
+          git push origin HEAD:refs/heads/develop
