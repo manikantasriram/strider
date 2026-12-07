@@ -1,8 +1,5 @@
 name: Windows installer
 on:
-  push:
-    branches: [strider-live-dodo]
-    paths: ['.github/workflows/windows-release.yml', 'app/**', 'crates/**', 'config/license.json']
   workflow_dispatch:
 permissions:
   contents: read
@@ -16,32 +13,13 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Check live product
-        run: |
-          $cfg = Get-Content config/license.json -Raw | ConvertFrom-Json
-          if ($cfg.dodo.environment -ne 'live' -or $cfg.dodo.product_id -cne 'pdt_0NtYUZ44jYkBJ6uHroCaf') { throw 'Unexpected licence configuration' }
+      - run: cargo test --locked -p strider-core -p strider-layout
       - run: npm ci
         working-directory: app
       - run: npm run tauri -- build
         working-directory: app
       - uses: actions/upload-artifact@v4
         with:
-          name: installer
-          path: target/release/bundle/nsis/Strider_2.0.2_x64-setup.exe
+          name: strider-windows-installer
+          path: target/release/bundle/nsis/*_x64-setup.exe
           if-no-files-found: error
-  publish:
-    needs: build
-    if: github.ref == 'refs/heads/strider-live-dodo'
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/download-artifact@v4
-        with:
-          name: installer
-      - name: Publish Windows installer and checksum
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          sha256sum Strider_2.0.2_x64-setup.exe > SHA256SUMS.txt
-          gh release create v2.0.2 Strider_2.0.2_x64-setup.exe SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title 'Strider 2.0.2 for Windows' --notes 'Windows 10/11 x64. Includes a 14-day trial and live Dodo licence activation. This installer is unsigned. Verify its SHA-256 checksum before installing.'

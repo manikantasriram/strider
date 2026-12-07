@@ -1,4 +1,4 @@
-import { DESCRIPTION, DOWNLOAD_URL, LAUNCH_ENDS, LAUNCH_PRICE, PRICE, SITE_URL } from '../site';
+import { APP_VERSION, DESCRIPTION, DOWNLOAD_URL, LAUNCH_ENDS, LAUNCH_PRICE, PRICE, SITE_URL } from '../site';
 
 export const productFaq = [
   ['How do I install Strider?', 'Download the Windows x64 installer and run it on Windows 10 (1809 or later) or Windows 11. Strider opens from the system tray.'],
@@ -18,7 +18,7 @@ export default function ProductSchema() {
       name: 'Strider',
       operatingSystem: 'Windows 10, Windows 11 (x64)',
       applicationCategory: 'UtilitiesApplication',
-      softwareVersion: '2.0.3',
+      softwareVersion: APP_VERSION,
       description: DESCRIPTION,
       url: SITE_URL,
       downloadUrl: new URL(DOWNLOAD_URL, SITE_URL).toString(),

@@ -23,7 +23,8 @@ export const PROVIDER = PAYMENT_PROVIDER || 'our payment provider';
 export const PROVIDER_START = PAYMENT_PROVIDER || 'Our payment provider';
 
 /** Direct download of the NSIS installer for Windows x64. */
-export const DOWNLOAD_URL = process.env.NEXT_PUBLIC_DOWNLOAD_URL || '/downloads/Strider_2.0.3_x64-setup.exe';
+export const APP_VERSION = '2.0.4';
+export const DOWNLOAD_URL = process.env.NEXT_PUBLIC_DOWNLOAD_URL || `/downloads/Strider_${APP_VERSION}_x64-setup.exe`;
 
 /** The 30-second product video (an .mp4 in public/media). Empty = a placeholder pointing to the live demo. */
 export const VIDEO_SRC = process.env.NEXT_PUBLIC_VIDEO_SRC || '';
