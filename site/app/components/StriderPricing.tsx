@@ -11,16 +11,24 @@ export default function StriderPricing() {
   const launchActive = Date.now() <= Date.parse(`${LAUNCH_ENDS}T23:59:59Z`);
   return (
     <>
-      <div className="tier-grid">
+      <div className="tier-grid pricing-options">
         {tiers.map(({ name, seats, launch, regular, href }) => (
           <article className="card tier" key={name}>
             <h3>{name}</h3>
             <p>{seats === 1 ? '1 PC' : `${seats} PCs`} · one-time licence · 2.x updates</p>
-            <p className="tier-price">{href ? launchActive ? `$${launch} launch · $${regular} regular` : `$${regular} regular` : `Planned pricing: $${launch} launch · $${regular} regular`}</p>
             {href ? (
-              <a className="btn btn-primary" href={href}>Buy {name}</a>
+              <>
+                <p className="published-price">
+                  <strong>${launchActive ? launch : regular}</strong> <span>USD</span>
+                </p>
+                <p>{launchActive ? `Launch price · $${regular} regular` : 'One-time payment'}</p>
+                <a className="btn btn-primary" href={href}>Buy {name} licence</a>
+              </>
             ) : (
-              <p className="tier-unavailable">Checkout coming soon</p>
+              <>
+                <p className="tier-price">Planned pricing · ${launch} launch / ${regular} regular</p>
+                <p className="tier-unavailable">Checkout coming soon</p>
+              </>
             )}
           </article>
         ))}

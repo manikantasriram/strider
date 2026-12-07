@@ -40,8 +40,8 @@ export function Header() {
         </nav>
         <div className="top-actions">
           <ThemeToggle />
-          <a className="btn btn-primary btn-small" href="/#get">
-            Download
+          <a className="btn btn-primary btn-small" href="/#pricing">
+            Buy Strider
           </a>
           <details className="mobile-menu">
             <summary className="menu-trigger" aria-label="Open navigation">

@@ -26,7 +26,7 @@ function WindowBar({ title }: { title: string }) {
   );
 }
 
-export default function HeroScene() {
+export default function HeroScene({ view }: { view: string }) {
   const hostRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
@@ -71,7 +71,7 @@ export default function HeroScene() {
     };
   }, []);
   return (
-    <div ref={hostRef} className="hero-scene" aria-hidden="true" onPointerMove={tint} onPointerLeave={reset}>
+    <div ref={hostRef} className="hero-scene" data-view={view} aria-hidden="true" onPointerMove={tint} onPointerLeave={reset}>
       <div className="scene-glow" />
       <div className="scene-floor" />
       <canvas className="hero-webgl" ref={canvasRef} />

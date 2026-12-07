@@ -10,13 +10,12 @@ const palette = {
 
 type Panel = 'Editor' | 'Terminal' | 'Browser' | 'Dock';
 
-function windowTexture(type: Panel, width: number, height: number) {
+function windowTexture(type: Panel, width: number, height: number, focused: boolean) {
   const canvas = document.createElement('canvas');
   canvas.width = width;
   canvas.height = height;
   const ctx = canvas.getContext('2d')!;
   const center = (point: number) => Math.round(point * height);
-  const focused = type === 'Browser';
   function rect(x: number, y: number, w: number, h: number, color: string) {
     ctx.fillStyle = color;
     ctx.fillRect(x * width, y * height, w * width, h * height);
@@ -98,19 +97,26 @@ export function mountHeroRenderer(host: HTMLDivElement, canvas: HTMLCanvasElemen
   const side = new MeshBasicMaterial({ color: '#223557' });
   disposables.push(side);
   function addPanel(type: Panel, w: number, h: number, x: number, y: number, z: number) {
-    const texture = windowTexture(type, 640, Math.round(640 * h / w));
+    const height = Math.round(640 * h / w);
+    const texture = windowTexture(type, 640, height, false);
+    const focus = type === 'Dock' ? texture : windowTexture(type, 640, height, true);
     const front = new MeshBasicMaterial({ map: texture, transparent: type === 'Dock' });
     const geometry = type === 'Dock' ? new PlaneGeometry(w, h) : new BoxGeometry(w, h, .10);
     const panel = new Mesh(geometry, type === 'Dock' ? front : [side, side, side, side, front, side]);
     panel.position.set(x, y, z);
     disposables.push(texture, front, geometry);
+    if (focus !== texture) disposables.push(focus);
     workspace.add(panel);
-    return panel;
+    return { panel, front, texture, focus, x, y, z };
   }
-  addPanel('Editor', 4.5, 3.3, -1.35, .68, -.25).rotation.y = -.05;
-  addPanel('Terminal', 2.85, 2.5, 1.82, .67, .12).rotation.y = .06;
-  const browser = addPanel('Browser', 4.7, 2.9, .56, -.25, .82);
-  const dock = addPanel('Dock', 1.91, .45, .6, -2.08, 1.13);
+  const panels = {
+    editor: addPanel('Editor', 4.35, 3.05, -3.65, .11, .06),
+    browser: addPanel('Browser', 4.62, 2.9, 0, .04, .06),
+    terminal: addPanel('Terminal', 4.05, 2.7, 3.56, .10, .06),
+  };
+  const dock = addPanel('Dock', 1.91, .45, 0, -2.13, .28);
+  const frameColor = { editor: 0, browser: 1, terminal: 2 };
+  let lastView: keyof typeof panels | undefined;
 
   const pointer = { x: 0, y: 0 };
   let frame = 0;
@@ -122,8 +128,22 @@ export function mountHeroRenderer(host: HTMLDivElement, canvas: HTMLCanvasElemen
     const time = ms / 1000;
     workspace.rotation.y += (-.28 + pointer.x * .14 - workspace.rotation.y) * .09;
     workspace.rotation.x += (.16 - pointer.y * .13 - workspace.rotation.x) * .09;
-    browser.position.y = -.25 + Math.sin(time * 1.2) * .08;
-    dock.position.y = -2.08 + Math.sin(time * 1.2 - .8) * .045;
+    const requested = host.dataset.view as keyof typeof panels | undefined;
+    const view = requested && Object.hasOwn(panels, requested) ? requested : 'editor';
+    const active = panels[view];
+    const trackPosition = -active.x;
+    if (!lastView) workspace.position.x = trackPosition;
+    workspace.position.x += (trackPosition - workspace.position.x) * .075;
+    for (const [key, window] of Object.entries(panels)) {
+      const focused = key === view;
+      const depth = focused ? 1.28 : window.z;
+      window.panel.position.z += (depth - window.panel.position.z) * .085;
+      window.panel.position.y = window.y + (focused ? Math.sin(time * 1.15) * .045 : 0);
+      if (lastView !== view) window.front.map = focused ? window.focus : window.texture;
+    }
+    dock.panel.position.x = -workspace.position.x;
+    dock.panel.position.y = -2.13 + Math.sin(time * 1.15 + frameColor[view]) * .035;
+    lastView = view;
     renderer.render(scene, camera);
     host.dataset.webgl = 'true';
     frame = requestAnimationFrame(render);
