@@ -16,7 +16,7 @@ export const metadata: Metadata = {
   title: { default: title, template: '%s | Strider' },
   description: DESCRIPTION,
   applicationName: 'Strider',
-  verification: { google: process.env.NEXT_PUBLIC_GSC_VERIFICATION },
+  verification: { google: process.env.NEXT_PUBLIC_GSC_VERIFICATION || "fUTZGYZEQnm_M990WsXkmx_NhukeEbEzxTjY2Hjwcmk" },
   authors: [{ name: 'Manikanta Sriram', url: 'https://manikantasriram.vercel.app/' }],
   alternates: { canonical: '/' },
   openGraph: { type: 'website', url: '/', siteName: 'Strider', title, description: DESCRIPTION, locale: 'en_US' },
