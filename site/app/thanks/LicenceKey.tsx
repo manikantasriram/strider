@@ -14,6 +14,9 @@ export function LicenceKey() {
     const q = new URLSearchParams(window.location.search);
     const keys = (q.get('license_key') || '').split(',').map((k) => k.trim()).filter(Boolean);
     setResult({ status: q.get('status') || '', keys });
+    // Take the key out of the address bar, history and anything that reads
+    // the URL later; it stays only in this page's memory.
+    window.history.replaceState(null, '', window.location.pathname);
   }, []);
 
   if (!result) return null;

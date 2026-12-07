@@ -68,7 +68,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         </a>
         {children}
         {/* Vercel Web Analytics: cookieless page-view counts; no personal data */}
-        {ANALYTICS && <Analytics />}
+        {ANALYTICS && <SiteAnalytics />}
       </body>
     </html>
   );
