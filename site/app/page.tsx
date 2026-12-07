@@ -184,30 +184,30 @@ export default function Home() {
         <div className="spotlight">
           <div className="wrap">
             <section className="hero" aria-labelledby="hero-title">
-            <span className="eyebrow">Scrolling window manager for Windows</span>
-            <h1 id="hero-title" className="display">
-              Strider for Windows
-            </h1>
-            <p className="lede">
-              Strider lines your windows up on one endless strip, each at a size you can actually work in. Open ten apps or forty: none of them shrinks,
-              and none sits on top of another.
-            </p>
-            <div className="cta-row">
-              <DownloadButtons />
-              <a className="btn" href="#demo">
-                Try the live demo
-              </a>
-            </div>
-            <p className="cta-note">Free 14-day trial. Windows 10 and 11.</p>
+              <span className="eyebrow">Scrolling window manager for Windows</span>
+              <h1 id="hero-title" className="display">
+                Strider for Windows
+              </h1>
+              <p className="lede">
+                Strider lines your windows up on one endless strip, each at a size you can actually work in. Open ten apps or forty: none of them shrinks,
+                and none sits on top of another.
+              </p>
+              <div className="cta-row">
+                <DownloadButtons />
+                <a className="btn" href="#demo">
+                  Try the live demo
+                </a>
+              </div>
+              <p className="cta-note">Free 14-day trial. Windows 10 and 11.</p>
             </section>
 
             <section className="desk" id="demo" aria-labelledby="demo-title">
-            <h2 id="demo-title" className="sr-only">
-              Try the strip
-            </h2>
-            <div className="desk-frame">
-              <StripDemo />
-            </div>
+              <h2 id="demo-title" className="sr-only">
+                Try the strip
+              </h2>
+              <div className="desk-frame">
+                <StripDemo />
+              </div>
             </section>
 
             <div className="trust">
@@ -407,7 +407,10 @@ export default function Home() {
             </div>
             <div className="faq">
               {productFaq.map(([question, answer]) => (
-                <details key={question}><summary>{question}</summary><div className="answer"><p>{answer}</p></div></details>
+                <details key={question}>
+                  <summary>{question}</summary>
+                  <div className="answer"><p>{answer}</p></div>
+                </details>
               ))}
               {FAQ.map((f) => (
                 <details key={f.q}>
@@ -427,7 +430,7 @@ export default function Home() {
             <h2 id="get-title" className="display">
               Give your windows some room.
             </h2>
-            <p className="lede" style={{ marginTop: 22 }}>
+            <p className="lede">
               Free 14-day trial. Windows 10 and 11.
             </p>
             <div className="cta-row">
