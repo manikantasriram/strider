@@ -1,6 +1,7 @@
 import ProductSchema, { productFaq } from './components/ProductSchema';
 import { Footer, Header } from './components/Chrome';
 import StripDemo from './components/StripDemo';
+import HeroScene from './components/HeroScene';
 import Versus from './components/Versus';
 import Keys from './components/Keys';
 import TourVideo from './components/TourVideo';
@@ -24,7 +25,6 @@ const Shield = (
   </svg>
 );
 
-/** Windows gliding past on a tilted plane in the hero. Drawn twice so the loop is seamless. */
 const DEPTH = [340, 520, 300, 420, 560, 360, 480, 320];
 const STEPS = [
   {
@@ -186,11 +186,10 @@ export default function Home() {
             <section className="hero" aria-labelledby="hero-title">
               <span className="eyebrow">Scrolling window manager for Windows</span>
               <h1 id="hero-title" className="display">
-                Strider for Windows
+                Strider <span className="hero-os">for Windows</span>
               </h1>
               <p className="lede">
-                Strider lines your windows up on one endless strip, each at a size you can actually work in. Open ten apps or forty: none of them shrinks,
-                and none sits on top of another.
+                Line up your apps on one continuous strip. Scroll across your workspace while every window keeps the width you set.
               </p>
               <div className="cta-row">
                 <DownloadButtons />
@@ -201,14 +200,7 @@ export default function Home() {
               <p className="cta-note">Free 14-day trial. Windows 10 and 11.</p>
             </section>
 
-            <section className="desk" id="demo" aria-labelledby="demo-title">
-              <h2 id="demo-title" className="sr-only">
-                Try the strip
-              </h2>
-              <div className="desk-frame">
-                <StripDemo />
-              </div>
-            </section>
+            <HeroScene />
 
             <div className="trust">
               <span>{Shield} Written in Rust</span>
@@ -219,6 +211,18 @@ export default function Home() {
             </div>
           </div>
         </div>
+
+        <section className="demo-section" id="demo" aria-labelledby="demo-title">
+          <div className="wrap">
+            <div className="section-head">
+              <h2 id="demo-title">Try the scrolling workspace</h2>
+              <p className="lede">Drag a window or switch to Bento Grid to try a different layout.</p>
+            </div>
+            <div className="desk-frame">
+              <StripDemo />
+            </div>
+          </div>
+        </section>
 
         <section id="how" aria-labelledby="how-title">
           <div className="wrap">
