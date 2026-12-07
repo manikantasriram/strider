@@ -1710,3 +1710,42 @@ It stays open until it is caught in `crash.log`.
 | LIVE09 | Maximizing a real window: no stale focus border on top of it | border overlays: 0; chrome.exe maximized: True | PASS |
 | LIVE10 | Restoring it puts it back in its column | chrome.exe: 1359x996 | PASS |
 | LIVE11 | Switching windows 6 times: the cursor never turns into the busy / spinning cursor | 227 samples; busy cursor seen: 0 | PASS |
+
+## Round 14: licence suite after switching the shipped store to Dodo (suite pinned to the mock store)
+
+Build: debug. Suites run in order, test windows only. **18 passed, 0 failed.**
+
+| Id | Suite | Check | Actual | Result | Fix / note |
+|---|---|---|---|---|---|
+| L01 | lic | Fresh install: a 14-day trial starts | {"state":"trial","daysLeft":14} | PASS |  |
+| L02 | lic | Mid-trial (day 7): 7 days left | {"state":"trial","daysLeft":7} | PASS |  |
+| L03 | lic | Day 15: the trial has ended | {"state":"expired"} | PASS |  |
+| L04 | lic | Turning the clock back to day 3 doesn't bring the trial back | {"state":"expired"} | PASS |  |
+| L05 | lic | Editing license.json by hand ends the trial (signature check) | {"state":"expired"} | PASS |  |
+| L06 | lic | Deleting license.json doesn't restart the trial (the registry remembers) | day 2: {"state":"trial","daysLeft":12}; day 15: {"state":"expired"} | PASS |  |
+| L07 | lic | An unknown key is turned down with a clear message; the trial is untouched | error: That licence key wasn't recognised. Check it and try again. / {"state":"trial","daysLeft":14} | PASS |  |
+| L08 | lic | A key at its activation limit explains how to free a PC | error: This key is already active on its maximum number of PCs. Deactivate it on another PC (Settings → Licence) or contact support. | PASS |  |
+| L09 | lic | A valid key activates: licensed, only the last 4 characters shown | {"state":"licensed","keyHint":"•••• WXYZ","offlineDaysLeft":14} | PASS |  |
+| L10 | lic | Offline for 10 days after the last check: still licensed, 4 days of grace left | {"state":"licensed","keyHint":"•••• WXYZ","offlineDaysLeft":4} | PASS |  |
+| L11 | lic | No check for 30 days: the licence needs a check (tiling pauses) | {"state":"checkOverdue","keyHint":"•••• WXYZ"} | PASS |  |
+| L12 | lic | Checking online again makes it licensed again | {"state":"licensed","keyHint":"•••• WXYZ","offlineDaysLeft":14} | PASS |  |
+| L13 | lic | Offline check: no crash, still waiting for a check | {"state":"checkOverdue","keyHint":"•••• WXYZ"} | PASS |  |
+| L14 | lic | Activating while offline says so plainly | error: Couldn't reach the licence server. Check your internet connection and try again. | PASS |  |
+| L15 | lic | Deactivate frees this PC and goes back to the trial clock | {"state":"expired"} | PASS |  |
+| L16 | lic | A refunded/disabled key is noticed at the next check (back to the trial clock) | {"state":"trial","daysLeft":12} | PASS |  |
+| L17 | lic | Expired at start: Strider starts paused and moves no window | started paused: True; windows unchanged: True | PASS |  |
+| L18 | lic | Mid-trial: Strider tiles as normal | log: [ 0.05s] 3 windows in 1 strip(s) | PASS |  |
+
+## Dodo Payments connection (2.0.2)
+
+| Check | Actual | Result |
+|---|---|---|
+| The shipped config names Dodo, product `pdt_0NtXqQHHMpW1e3OpoZt4v`, and a checkout on Dodo's test host that returns to `/thanks/` | unit test `the_shipped_store_is_dodo_with_its_own_checkout` | PASS |
+| The product opens in Dodo's test checkout with a licence key attached | "Strider: Scrolling Window Manager for Windows", USD 12.00 tax included, entitlement: License Key, Test Mode | PASS |
+| A real call to `test.dodopayments.com/licenses/activate` with an unknown key | "That licence key wasn't recognised. Check it and try again." | PASS |
+| A fresh install starts in the trial | `{"state":"trial","daysLeft":14}` | PASS |
+| Debug-only `STRIDER_LICENSE_PROVIDER=mock` still reaches the mock store (used by the licence suite) | `STRIDER-TEST-VALID-1` activates | PASS |
+| The installed app no longer contains `strider.app/buy` and does contain Dodo's test host | searched the installed exe | PASS |
+| The website builds with the new `/thanks/` page, and privacy names Dodo Payments | `out/thanks/index.html` present; privacy page names Dodo | PASS |
+
+Not yet tested: a full test purchase (checkout with Dodo's test card, the key arriving on `/thanks/`, activation and deactivation in the app). It needs the owner's go-ahead to submit Dodo's checkout form.

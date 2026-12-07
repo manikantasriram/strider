@@ -7,7 +7,7 @@ size. You move along the strip with the keyboard, mouse wheel or touchpad
 instead of digging through overlapping windows. It's inspired by PaperWM,
 niri and ChainYourMac, built natively for Windows.
 
-Version **2.0.1** · Built by [Manikanta Sriram](https://manikantasriram.vercel.app/) · [What's new in 2.0](docs/release-notes-2.0.md)
+Version **2.0.2** · Built by [Manikanta Sriram](https://manikantasriram.vercel.app/) · [What's new in 2.0](docs/release-notes-2.0.md)
 
 ---
 
@@ -71,7 +71,7 @@ Version **2.0.1** · Built by [Manikanta Sriram](https://manikantasriram.vercel.
 
 ## Install
 
-1. Run `Strider_2.0.1_x64-setup.exe` (or any newer version). It installs for your account only (no admin rights) into
+1. Run `Strider_2.0.2_x64-setup.exe` (or any newer version). It installs for your account only (no admin rights) into
    `%LOCALAPPDATA%\Strider\` and adds a **Strider** shortcut to the Start menu.
 2. Strider starts in the **tray** (bottom-right of the taskbar), and your open windows line up on the strip.
 3. From now on it starts with Windows automatically. Turn that off in **Settings → General → Startup** if you prefer.
@@ -92,7 +92,7 @@ The first time it starts, settings opens with a one-minute tour.
 - When the trial ends, Strider puts every window back where it was, keeps its tray icon, and opens the Licence page.
 - Help: **strider.support@gmail.com**.
 
-### Microsoft Store build
+### Microsoft Store build (not used for now)
 
 `pwsh packaging/build-msix.ps1` packs an MSIX from a release build (`cd app; npx tauri build`). The package is a full-trust desktop app that starts with Windows through a declared `StartupTask` (not the registry Run key). Before submitting, replace `YourPublisher.Strider`, the `CN=0000...` publisher and `Your Publisher Name` in `packaging/msix/AppxManifest.xml` with your Partner Center identity; the Store signs the package.
 
@@ -223,7 +223,7 @@ Strider is paid software with a free trial. The rules, step by step:
 
 1. **Trial (days 1–14).** The first time Strider runs, it records the start of a 14-day trial. Every feature works during the trial; nothing is held back.
 2. **Buying.** Settings → Licence has a **Buy** button that opens the Dodo Payments checkout in your browser. After paying, Dodo emails you a licence key.
-3. **Activating.** Paste the key into Settings → Licence and press **Activate**. Strider sends the key and your PC's name (so you can tell your PCs apart in the Dodo customer portal) to Dodo. Dodo returns an *instance id* for this PC, which Strider keeps.
+3. **Activating.** Paste the key into Settings → Licence and press **Activate**. Strider sends the key and your PC's name (so you can tell your PCs apart in the Dodo customer portal) to Dodo. Dodo returns an *instance id* for this PC, which Strider keeps. A licence works on **one PC at a time**.
 4. **Daily check.** About once a day Strider asks Dodo whether the key is still valid (not refunded or revoked). If the PC is offline, the licence keeps working for **14 days after the last successful check**, so travelling or a dead network never locks you out.
 5. **Moving to a new PC.** Press **Deactivate** on the old PC. That frees the activation, and the key can then be used on the new PC.
 6. **When the trial ends without a licence**, Strider **does not hold your windows hostage**:
@@ -241,13 +241,13 @@ Strider is paid software with a free trial. The rules, step by step:
 
 | Field | Meaning |
 |---|---|
-| `provider` | `"dodo"` for real sales, `"mock"` for testing. **It is `"mock"` until the Dodo product exists.** |
-| `dodo.environment` | `"live"` or `"test"` (Dodo's sandbox). |
+| `provider` | `"dodo"` for real sales, `"mock"` for testing. **Now `"dodo"`** (product `pdt_0NtXqQHHMpW1e3OpoZt4v`). |
+| `dodo.environment` | `"live"` or `"test"` (Dodo's sandbox). **Now `"test"`** while the Dodo account is being verified; switch to `"live"` (and the checkout link to `checkout.dodopayments.com`) to start selling. |
 | `dodo.product_id` | The Dodo product id. Must be filled in before launch. |
-| `checkout_url` | The page the Buy button opens. |
+| `checkout_url` | The page the Buy button opens: Dodo's checkout for the product, with `redirect_url` set to the website's `/thanks/` page, which shows the buyer their key and how to activate it. |
 | `price`, `launch_price`, `launch_note` | Text shown on the Licence page. |
 
-With the mock provider, keys starting `STRIDER-TEST-VALID-` activate, `STRIDER-TEST-LIMIT` reports the activation limit and `STRIDER-TEST-REVOKED` reports a revoked key. Debug builds also accept `--license` commands and a fake clock (`STRIDER_FAKE_NOW`) for testing. Release builds have neither.
+Debug builds can switch back to the mock store with the environment variable `STRIDER_LICENSE_PROVIDER=mock` (the licence test suite does this); release builds ignore it. With the mock provider, keys starting `STRIDER-TEST-VALID-` activate, `STRIDER-TEST-LIMIT` reports the activation limit and `STRIDER-TEST-REVOKED` reports a revoked key. Debug builds also accept `--license` commands and a fake clock (`STRIDER_FAKE_NOW`) for testing. Release builds have neither.
 
 ## Privacy: what leaves your PC
 
@@ -368,10 +368,10 @@ cd app; npm run dev
 1. Bump the version in three places: `Cargo.toml` (workspace), `app/src-tauri/tauri.conf.json` and `app/package.json`.
 2. Run the gates: `cargo fmt --all -- --check`, `cargo clippy --workspace --all-targets --all-features -- -D warnings`, `cargo test --workspace --exclude strider-app`.
 3. Build the installer: `cd app; npx tauri build` → `target\release\bundle\nsis\Strider_<version>_x64-setup.exe`. It installs silently with `/S`.
-4. Build the Store package: `pwsh packaging/build-msix.ps1` → `target\msix\Strider_<version>_x64.msix`.
+4. (Later, not used for now) Build the Store package: `pwsh packaging/build-msix.ps1` → `target\msix\Strider_<version>_x64.msix`.
 5. Before the first paid release:
    - set `provider` to `"dodo"` and fill in `product_id` and `checkout_url` in `config/license.json`;
-   - put your Partner Center identity into `packaging/msix/AppxManifest.xml`;
+   - (only when the Store is used) put your Partner Center identity into `packaging/msix/AppxManifest.xml`;
    - sign the installer with a code-signing certificate, or Windows SmartScreen warns people who download it. The Store signs the MSIX itself.
 6. Update this README, the release notes and the test log in the same commit as the change.
 
@@ -428,7 +428,7 @@ Every change is tested at three levels before it ships.
 
 | Version | Date | Highlights |
 |---|---|---|
-| **2.0.1** | 7 December 2026 | Code clean-up, no change in behaviour. Removed code nothing used (`Combo::with_ctrl`, `Island::body_rect`, and a `checkoutUrl` value sent to the settings window that it never read; the Buy button asks the app to open the checkout instead). Items in `strider-core` that were marked public but unreachable from outside the crate are now `pub(crate)`, so the compiler reports them if they ever become unused. Two needless path qualifications removed in the test-window tool. **New: a crash log.** If Strider ever crashes, the message, thread and a backtrace are written to `%APPDATA%\Strider\crash.log` (before, a release build had no console, so the message was lost); the crash handler now starts first thing, before any window is touched. Package metadata corrected: the licence field now says proprietary, matching the `LICENSE` file (it wrongly said MIT), and three crate descriptions no longer mention old development milestones. Every gate (fmt, clippy with warnings as errors, 153 unit tests), the full release audit (139/139 after one test fix), the licence suite (18/18), 8 back-to-back restarts and the live test on real windows (11/11) were rerun. |
+| **2.0.2** | 7 December 2026 | **Connected to Dodo Payments** (test mode while the account is verified), with **one PC per licence**: the app checks keys with Dodo's licence API and the Buy button opens Dodo's checkout for the Strider product. After paying, buyers land on the new website page `/thanks/`, which shows their key (read from the address bar in the browser only, never sent anywhere) and how to activate it. The Buy button no longer points at `strider.app`, a domain Strider doesn't own. The website now names Dodo Payments as the seller on its pricing, privacy and terms pages. Tested: a real call to Dodo's test server (an unknown key gets the friendly "not recognised" message), 154 unit tests including one that checks the shipped store settings, and the licence suite (18/18). | Code clean-up, no change in behaviour. Removed code nothing used (`Combo::with_ctrl`, `Island::body_rect`, and a `checkoutUrl` value sent to the settings window that it never read; the Buy button asks the app to open the checkout instead). Items in `strider-core` that were marked public but unreachable from outside the crate are now `pub(crate)`, so the compiler reports them if they ever become unused. Two needless path qualifications removed in the test-window tool. **New: a crash log.** If Strider ever crashes, the message, thread and a backtrace are written to `%APPDATA%\Strider\crash.log` (before, a release build had no console, so the message was lost); the crash handler now starts first thing, before any window is touched. Package metadata corrected: the licence field now says proprietary, matching the `LICENSE` file (it wrongly said MIT), and three crate descriptions no longer mention old development milestones. Every gate (fmt, clippy with warnings as errors, 153 unit tests), the full release audit (139/139 after one test fix), the licence suite (18/18), 8 back-to-back restarts and the live test on real windows (11/11) were rerun. |
 | **2.0.0** | 6 December 2026 | First paid release: 14-day trial and a one-time licence; CapsLock two-key shortcuts; overview, jump search, shortcut sheet; undo; saved layouts and display profiles; focus mode; attention alerts; keymap presets; macOS-style settings app with a live Windows page; MSIX for the Microsoft Store. Fixes: bento hiding a stubborn window, busy cursor, stale focus border on maximize, Win-augmented hotkeys sticking. Full notes: [release-notes-2.0.md](docs/release-notes-2.0.md). |
 | 1.2.0 | 2 December 2026 | Zones (FancyZones-style): Priority, Main + side, columns, rows and custom grids, with Shift+drag snapping. |
 | 1.1.0 | 2 December 2026 | Bento Focus and Columns layouts, grid reflow, fullscreen windows left alone, stubborn-app tabs, tab tear-off. |
@@ -439,7 +439,7 @@ Every change is tested at three levels before it ships.
 - **Multiple displays** are implemented and code-reviewed, but tested on one display only, so display profiles are marked beta.
 - **Touchpad swipes** are experimental and off by default (see the feature table).
 - **Not built yet:** thumbnail-proxy window animation (judged too risky for 2.0), auto-updates.
-- **Before the paid launch:** the live Dodo product id, the Partner Center identity for the Store, and a code-signing certificate.
+- **Before the paid launch:** Dodo approves the account, then the store switches from test to live (`config/license.json` and the website's `NEXT_PUBLIC_CHECKOUT_URL`); the Partner Center identity for the Store; and a code-signing certificate for the direct download.
 
 ## License
 

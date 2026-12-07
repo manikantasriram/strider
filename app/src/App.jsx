@@ -1115,7 +1115,7 @@ function About({ boot, report, setStatus }) {
         <Row label="Action names" sub="As listed on the Hotkeys page, e.g. focus-left, width-up, bento, pop-out-all, next-display." />
       </Section>
       <Section title="Help">
-        <Row label="Contact support" sub={<>Questions, licence help or a bug: <span className="mono small">strider.support@gmail.com</span></>}>
+        <Row label="Contact support" sub={<>Questions, licence help or a bug: <a className="mono small" href="mailto:strider.support@gmail.com" onClick={(e) => { e.preventDefault(); api.openSupport('feedback').catch((err) => setStatus(String(err))) }}>strider.support@gmail.com</a></>}>
           <button className="btn" onClick={() => api.openSupport('feedback').catch((err) => setStatus(String(err)))}><Mail size={15} aria-hidden /> Email</button>
         </Row>
         <Row label="Report a bug" sub="Opens an email with Strider's version filled in.">
@@ -1189,7 +1189,7 @@ function License({ license, setLicense, setStatus }) {
       </div>
 
       {s.state !== 'licensed' && (
-        <Section title="Buy Strider" hint="One licence, yours to keep, with free updates for 2.x.">
+        <Section title="Buy Strider" hint="One licence for one PC, yours to keep, with free updates for every version 2 release.">
           <Row label={<><span className="price-now">{license.launchPrice}</span> <span className="price-was">{license.price}</span></>} sub={license.launchNote}>
             <button className="btn primary" onClick={() => api.openCheckout().catch((e) => setErr(String(e)))}>Buy Strider</button>
           </Row>
@@ -1221,7 +1221,7 @@ function License({ license, setLicense, setStatus }) {
       )}
 
       <Section title="Help">
-        <Row label="Licence trouble?" sub={<>Email <span className="mono small">{license.supportEmail}</span>, usually answered within a day.</>}>
+        <Row label="Licence trouble?" sub={<>Email <a className="mono small" href={`mailto:${license.supportEmail}`} onClick={(e) => { e.preventDefault(); api.openSupport('licence').catch((err) => setErr(String(err))) }}>{license.supportEmail}</a>, usually answered within a day.</>}>
           <button className="btn" onClick={() => api.openSupport('licence').catch((e) => setErr(String(e)))}><Mail size={15} aria-hidden /> Email</button>
         </Row>
       </Section>

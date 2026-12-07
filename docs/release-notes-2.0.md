@@ -1,5 +1,10 @@
 # Strider 2.0
 
+## 2.0.2 (7 December 2026)
+
+- **Licences through Dodo Payments.** The Buy button opens Dodo's checkout; after paying you land on a page with your key and how to activate it. Keys are checked with Dodo (test mode until the store opens).
+- The Buy button no longer opens strider.app, a site Strider doesn't own.
+
 ## 2.0.1 (7 December 2026)
 
 A maintenance release with no change in what Strider does.

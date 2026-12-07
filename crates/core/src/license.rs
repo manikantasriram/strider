@@ -71,18 +71,28 @@ impl Default for LicenseConfig {
         LicenseConfig {
             provider: "mock".into(),
             dodo: DodoConfig::default(),
-            checkout_url: "https://strider.app/buy".into(),
+            // The website (never a domain Strider doesn't own).
+            checkout_url: "https://striderwm.vercel.app/".into(),
             price: "$19".into(),
             launch_price: "$12".into(),
-            launch_note: "Launch price for the first 500 buyers or two weeks".into(),
+            launch_note: "Launch price for the first 500 buyers or until 24 December 2026".into(),
         }
     }
 }
 
 impl LicenseConfig {
     /// The compiled-in config (falls back to mock if it can't be read).
+    /// Debug builds let the licence tests pick the store with
+    /// `STRIDER_LICENSE_PROVIDER` (e.g. `mock`); release builds ignore it.
     pub fn current() -> LicenseConfig {
-        serde_json::from_str(include_str!("../../../config/license.json")).unwrap_or_default()
+        let mut c: LicenseConfig =
+            serde_json::from_str(include_str!("../../../config/license.json")).unwrap_or_default();
+        if cfg!(debug_assertions)
+            && let Ok(p) = std::env::var("STRIDER_LICENSE_PROVIDER")
+        {
+            c.provider = p;
+        }
+        c
     }
 
     pub fn is_mock(&self) -> bool {
@@ -487,7 +497,7 @@ fn offline_forced() -> bool {
 fn friendly(msg: &str) -> String {
     let m = msg.to_lowercase();
     if m.contains("activation limit") || m.contains("limit reached") {
-        "This key is already active on its maximum number of PCs. Deactivate it on another PC (Settings → Licence) or contact support.".into()
+        "This key is already active on another PC (its maximum). Deactivate it there first (Settings → Licence) or contact support.".into()
     } else if m.contains("not found") {
         "That licence key wasn't recognised. Check it and try again.".into()
     } else if m.contains("expired") {
@@ -788,5 +798,31 @@ mod tests {
         let c = LicenseConfig::current();
         assert_eq!(c.price, "$19");
         assert_eq!(c.launch_price, "$12");
+    }
+
+    #[test]
+    fn the_shipped_store_is_dodo_with_its_own_checkout() {
+        let c: LicenseConfig =
+            serde_json::from_str(include_str!("../../../config/license.json")).unwrap();
+        assert_eq!(c.provider, "dodo");
+        let id = c.dodo.product_id.as_deref().unwrap_or("");
+        assert!(id.starts_with("pdt_"), "product id: {id}");
+        assert!(matches!(c.dodo.environment.as_str(), "test" | "live"));
+        // The Buy button opens this product on Dodo's checkout, in the same
+        // mode as the licence checks, and comes back to the thank-you page.
+        let host = if c.dodo.environment == "test" {
+            "https://test.checkout.dodopayments.com/buy/"
+        } else {
+            "https://checkout.dodopayments.com/buy/"
+        };
+        assert!(
+            c.checkout_url.starts_with(&format!("{host}{id}")),
+            "{}",
+            c.checkout_url
+        );
+        assert!(
+            c.checkout_url
+                .contains("redirect_url=https%3A%2F%2Fstriderwm.vercel.app%2Fthanks%2F")
+        );
     }
 }

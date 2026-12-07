@@ -1,0 +1,76 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+import { SUPPORT_EMAIL } from '../site';
+
+type Result = { status: string; keys: string[] } | null;
+
+/** Reads the checkout's reply from the address bar and shows the key(s). */
+export function LicenceKey() {
+  const [result, setResult] = useState<Result>(null);
+  const [copied, setCopied] = useState('');
+
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search);
+    const keys = (q.get('license_key') || '').split(',').map((k) => k.trim()).filter(Boolean);
+    setResult({ status: q.get('status') || '', keys });
+  }, []);
+
+  if (!result) return null;
+
+  if (result.status && result.status !== 'succeeded') {
+    return (
+      <>
+        <h1>The payment didn&rsquo;t go through</h1>
+        <p>
+          Nothing was charged. You can try again from Strider (Settings, then Licence, then Buy), or email{' '}
+          <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a> if it keeps failing.
+        </p>
+      </>
+    );
+  }
+
+  const copy = async (k: string) => {
+    try {
+      await navigator.clipboard.writeText(k);
+      setCopied(k);
+    } catch {
+      setCopied('');
+    }
+  };
+
+  return (
+    <>
+      <h1>Thank you for buying Strider</h1>
+      {result.keys.length > 0 ? (
+        <>
+          <p style={{ marginTop: 24 }}>Your licence key{result.keys.length > 1 ? 's' : ''}:</p>
+          {result.keys.map((k) => (
+            <p key={k} style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
+              <code style={{ fontSize: '1.15em', padding: '8px 12px', userSelect: 'all' }}>{k}</code>
+              <button type="button" className="btn btn-quiet" onClick={() => copy(k)}>
+                {copied === k ? 'Copied' : 'Copy'}
+              </button>
+            </p>
+          ))}
+          <p>It has also been emailed to you with your receipt.</p>
+        </>
+      ) : (
+        <p style={{ marginTop: 24 }}>Your licence key is on its way to your email with your receipt.</p>
+      )}
+
+      <h2>Activate it</h2>
+      <ol>
+        <li>Click the Strider icon in the tray (bottom-right of the taskbar) to open its settings.</li>
+        <li>Open the <strong>Licence</strong> page.</li>
+        <li>Paste the key and press <strong>Activate</strong>.</li>
+      </ol>
+      <p>
+        The key works on one PC at a time. To move it to a new PC, press <strong>Deactivate</strong> on the old one first.
+      </p>
+      <p>
+        Questions or a refund within 14 days: <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>.
+      </p>
+    </>
+  );
+}

@@ -1,11 +1,11 @@
 {
-  "provider": "mock",
+  "provider": "dodo",
   "dodo": {
-    "environment": "live",
-    "product_id": null
+    "environment": "test",
+    "product_id": "pdt_0NtXqQHHMpW1e3OpoZt4v"
   },
-  "checkout_url": "https://strider.app/buy",
+  "checkout_url": "https://test.checkout.dodopayments.com/buy/pdt_0NtXqQHHMpW1e3OpoZt4v?quantity=1&redirect_url=https%3A%2F%2Fstriderwm.vercel.app%2Fthanks%2F",
   "price": "$19",
   "launch_price": "$12",
-  "launch_note": "Launch price for the first 500 buyers or two weeks"
+  "launch_note": "Launch price for the first 500 buyers or until 24 December 2026"
 }

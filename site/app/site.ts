@@ -15,12 +15,9 @@ export const CHECKOUT_URL = process.env.NEXT_PUBLIC_CHECKOUT_URL || '';
  * The company that sells the licence for you (the merchant of record), e.g. 'Dodo Payments'.
  * Shown on the pricing section, privacy policy and terms. Empty = "our payment provider".
  */
-export const PAYMENT_PROVIDER = process.env.NEXT_PUBLIC_PAYMENT_PROVIDER || '';
+export const PAYMENT_PROVIDER = process.env.NEXT_PUBLIC_PAYMENT_PROVIDER || 'Dodo Payments';
 export const PROVIDER = PAYMENT_PROVIDER || 'our payment provider';
 export const PROVIDER_START = PAYMENT_PROVIDER || 'Our payment provider';
-
-/** Microsoft Store page, e.g. https://apps.microsoft.com/detail/9XXXXXXXXXXX. Empty = "Coming soon". */
-export const STORE_URL = process.env.NEXT_PUBLIC_STORE_URL || '';
 
 /** Direct download of the NSIS installer (e.g. a GitHub release asset). Empty = "Coming soon". */
 export const DOWNLOAD_URL = process.env.NEXT_PUBLIC_DOWNLOAD_URL || '';
@@ -42,7 +39,6 @@ export const LAUNCH_BUYERS = 500;
 /** Last day of the launch price (inclusive, ISO date). After this day the site shows the full price. */
 export const LAUNCH_ENDS = process.env.NEXT_PUBLIC_LAUNCH_ENDS || '2026-12-24';
 export const TRIAL_DAYS = 14;
-export const DEVICES_PER_LICENCE = 2;
 
 export const AUTHOR = 'Manikanta Sriram';
 export const AUTHOR_URL = 'https://manikantasriram.vercel.app/';

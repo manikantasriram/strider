@@ -1,10 +1,10 @@
 import type { Metadata } from 'next';
 import { LegalPage } from '../components/Chrome';
-import { AUTHOR, DEVICES_PER_LICENCE, PROVIDER, SUPPORT_EMAIL, TRIAL_DAYS } from '../site';
+import { AUTHOR, PROVIDER, SUPPORT_EMAIL, TRIAL_DAYS } from '../site';
 
 export const metadata: Metadata = {
   title: 'Terms and refunds',
-  description: 'The Strider licence terms and refund policy: a free trial, a one-time licence for two PCs, and refunds within 14 days.',
+  description: 'The Strider licence terms and refund policy: a free trial, a one-time licence for one PC, and refunds within 14 days.',
   alternates: { canonical: '/terms/' },
 };
 
@@ -20,7 +20,7 @@ export default function Terms() {
 
       <h2>Your licence</h2>
       <ul>
-        <li>A licence is a one-time purchase. It is personal and lets you use Strider on up to {DEVICES_PER_LICENCE} PCs that you use.</li>
+        <li>A licence is a one-time purchase. It is personal and lets you use Strider on one PC at a time. You can move it to another PC by deactivating it on the first.</li>
         <li>You can move a licence to a new PC by deactivating it on an old one, or by asking support to free the slot.</li>
         <li>You may not resell, share publicly or redistribute licence keys, or try to get around the licence check.</li>
         <li>
@@ -43,7 +43,7 @@ export default function Terms() {
       </p>
 
       <h2>Updates and support</h2>
-      <p>Bug fixes and updates are delivered through the Microsoft Store or as new downloads from this site. Support is by email, from the developer.</p>
+      <p>Bug fixes and updates are delivered as new downloads from this site. Support is by email, from the developer.</p>
 
       <h2>No warranty</h2>
       <p>

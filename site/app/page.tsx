@@ -3,7 +3,7 @@ import StripDemo from './components/StripDemo';
 import { BentoArt, StacksArt, StripArt, WidthsArt, ZonesArt, icons } from './components/Diagrams';
 import { BuyButton, DownloadButtons } from './components/GetButtons';
 import LaunchPrice, { LaunchNote } from './components/LaunchPrice';
-import { PROVIDER, DEVICES_PER_LICENCE, LAUNCH_BUYERS, SUPPORT_EMAIL, TAGLINE, TRIAL_DAYS, VIDEO_POSTER, VIDEO_SRC } from './site';
+import { PROVIDER, LAUNCH_BUYERS, SUPPORT_EMAIL, TAGLINE, TRIAL_DAYS, VIDEO_POSTER, VIDEO_SRC } from './site';
 
 const Check = (
   <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
@@ -126,16 +126,7 @@ const FAQ: { q: string; a: React.ReactNode }[] = [
   },
   {
     q: 'How many PCs can I use one licence on?',
-    a: <p>Two of your own PCs. If you replace a PC, deactivate the old one in Strider’s settings, or email support and we will free the slot.</p>,
-  },
-  {
-    q: 'Microsoft Store or direct download?',
-    a: (
-      <p>
-        It is the same app. The Store version installs and updates through the Microsoft Store and is signed by Microsoft. The direct download is a
-        standard installer that needs no admin rights. A licence works with either.
-      </p>
-    ),
+    a: <p>One PC at a time. If you get a new PC, deactivate Strider on the old one in its settings and activate it on the new one, or email support and we will free it for you.</p>,
   },
   {
     q: 'What do I need to run it?',
@@ -158,7 +149,7 @@ const FAQ: { q: string; a: React.ReactNode }[] = [
     q: 'Can I get a refund?',
     a: (
       <p>
-        Yes. If Strider is not right for you, email {SUPPORT_EMAIL} within 14 days of buying for a full refund. See <a href="/terms/">terms and refunds</a>.
+        Yes. If Strider is not right for you, email <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a> within 14 days of buying for a full refund. See <a href="/terms/">terms and refunds</a>.
       </p>
     ),
   },
@@ -377,7 +368,7 @@ export default function Home() {
             </div>
             <p className="fine">
               Based on each project’s public documentation in December 2026. FancyZones is part of Microsoft PowerToys; komorebi is by LGUG2Z; Mac
-              examples include Paneru, OmniWM and Chain Your Mac. Names belong to their owners. Spotted something out of date? Email {SUPPORT_EMAIL}.
+              examples include Paneru, OmniWM and Chain Your Mac. Names belong to their owners. Spotted something out of date? Email <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>.
             </p>
           </div>
         </section>
@@ -411,11 +402,11 @@ export default function Home() {
                   </li>
                   <li>
                     {Check}
-                    <span>Use it on {DEVICES_PER_LICENCE} of your PCs.</span>
+                    <span>For one PC at a time. Move it to a new PC whenever you like.</span>
                   </li>
                   <li>
                     {Check}
-                    <span>Works with the Microsoft Store version and the direct download.</span>
+                    <span>Free updates for every version 2 release.</span>
                   </li>
                   <li>
                     {Check}

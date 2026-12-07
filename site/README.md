@@ -3,7 +3,7 @@
 Marketing site for Strider (Next.js static export, plain CSS, light/dark, Vercel Web Analytics).
 
 - **Launch settings** are all in [`app/site.ts`](app/site.ts): checkout link (Buy buttons say "Coming soon" until it is set),
-  Microsoft Store link, direct download link, the product video, prices and the launch end date.
+  the download link, the product video, prices and the launch end date.
   Each can also be set as a Vercel environment variable with the same `NEXT_PUBLIC_…` name.
 - **Interactive demo:** [`app/components/StripDemo.tsx`](app/components/StripDemo.tsx), a small model of the strip,
   bento and zones with the real shortcuts.
