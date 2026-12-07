@@ -1,6 +1,6 @@
 [package]
 name = "strider"
-description = "Strider window manager (terminal version until the M5 settings app)."
+description = "Strider in a terminal: the window manager without the tray app, for development and testing."
 version.workspace = true
 edition.workspace = true
 license.workspace = true

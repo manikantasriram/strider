@@ -206,7 +206,7 @@ function mockLicense() {
   return {
     status: mockLic, allowed: mockLic.state === 'trial' || mockLic.state === 'licensed',
     price: '$19', launchPrice: '$12', launchNote: 'Launch price for the first 500 buyers or two weeks',
-    checkoutUrl: 'https://strider.app/buy', supportEmail: 'strider.support@gmail.com', trialDays: 14, provider: 'mock',
+    supportEmail: 'strider.support@gmail.com', trialDays: 14, provider: 'mock',
   }
 }
 

@@ -21,7 +21,7 @@ pub enum AnimMode {
 /// Fast start with a long, soft landing (exponential ease-out, scaled so it
 /// lands exactly on 1). Feels like a spring without the overshoot, and a
 /// retarget mid-flight continues at speed instead of restarting slowly.
-pub fn ease_out_expo(t: f32) -> f32 {
+pub(crate) fn ease_out_expo(t: f32) -> f32 {
     let t = t.clamp(0.0, 1.0);
     if t >= 1.0 {
         return 1.0;
@@ -30,13 +30,13 @@ pub fn ease_out_expo(t: f32) -> f32 {
     (1.0 - (-K * t).exp()) / (1.0 - (-K).exp())
 }
 
-pub fn lerp(a: i32, b: i32, e: f32) -> i32 {
+pub(crate) fn lerp(a: i32, b: i32, e: f32) -> i32 {
     a + ((b - a) as f32 * e).round() as i32
 }
 
 /// One window sliding from `from` to `to` (virtual, unclipped rects).
 #[derive(Clone, Copy, Debug)]
-pub struct WinAnim {
+pub(crate) struct WinAnim {
     pub win: WinId,
     pub from: Rect,
     pub to: Rect,
@@ -50,7 +50,7 @@ pub struct WinAnim {
 }
 
 impl WinAnim {
-    pub fn new(win: WinId, from: Rect, to: Rect, end: Rect, insets: Insets) -> Self {
+    pub(crate) fn new(win: WinId, from: Rect, to: Rect, end: Rect, insets: Insets) -> Self {
         let size = (from.w.max(to.w), from.h.max(to.h));
         Self {
             win,
@@ -63,7 +63,7 @@ impl WinAnim {
     }
 
     /// Top-left of the raw window rect at eased progress `e`.
-    pub fn raw_pos(&self, e: f32) -> (i32, i32) {
+    pub(crate) fn raw_pos(&self, e: f32) -> (i32, i32) {
         (
             lerp(self.from.x, self.to.x, e) - self.insets.left,
             lerp(self.from.y, self.to.y, e) - self.insets.top,
@@ -71,35 +71,35 @@ impl WinAnim {
     }
 
     /// True if the window needs resizing before it starts sliding.
-    pub fn grows(&self) -> bool {
+    pub(crate) fn grows(&self) -> bool {
         self.size != (self.from.w, self.from.h)
     }
 }
 
 /// Frame timing for one animation, for the spike numbers.
 #[derive(Default)]
-pub struct Stats {
+pub(crate) struct Stats {
     ticks: Vec<Instant>,
     move_time: Vec<Duration>,
     windows: usize,
 }
 
 impl Stats {
-    pub fn start(windows: usize) -> Self {
+    pub(crate) fn start(windows: usize) -> Self {
         Self {
             windows,
             ..Default::default()
         }
     }
 
-    pub fn frame(&mut self, at: Instant, spent_moving: Duration) {
+    pub(crate) fn frame(&mut self, at: Instant, spent_moving: Duration) {
         self.ticks.push(at);
         self.move_time.push(spent_moving);
     }
 
     /// e.g. `11 frames for 3 windows · interval median 16.6 ms, max 33.4 ms ·
     /// 1 late (>1.5× median) · moving: avg 0.31 ms, max 0.90 ms`.
-    pub fn summary(&self) -> String {
+    pub(crate) fn summary(&self) -> String {
         let mut iv: Vec<f64> = self
             .ticks
             .windows(2)

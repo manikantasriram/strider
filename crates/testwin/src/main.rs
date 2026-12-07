@@ -60,11 +60,9 @@ const COLOURS: [u32; 6] = [
 unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
     if msg == WM_TIMER && wp.0 == FLASH_TIMER {
         // `--flash-after`: flash the taskbar button, like an app with news.
-        let _ =
-            unsafe { windows::Win32::UI::WindowsAndMessaging::KillTimer(Some(hwnd), FLASH_TIMER) };
+        let _ = unsafe { KillTimer(Some(hwnd), FLASH_TIMER) };
         let info = windows::Win32::UI::WindowsAndMessaging::FLASHWINFO {
-            cbSize: std::mem::size_of::<windows::Win32::UI::WindowsAndMessaging::FLASHWINFO>()
-                as u32,
+            cbSize: size_of::<windows::Win32::UI::WindowsAndMessaging::FLASHWINFO>() as u32,
             hwnd,
             dwFlags: windows::Win32::UI::WindowsAndMessaging::FLASHW_TRAY,
             uCount: 3,

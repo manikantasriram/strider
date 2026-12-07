@@ -46,7 +46,7 @@ pub struct SavedTile {
 
 /// A window that is open now, as seen at startup.
 #[derive(Clone, Debug, PartialEq)]
-pub struct LiveWin {
+pub(crate) struct LiveWin {
     pub hwnd: isize,
     pub exe: String,
     pub class: String,
@@ -89,7 +89,7 @@ impl Session {
 /// One matching rule: does this saved tile describe this live window?
 type MatchPass<'a> = &'a dyn Fn(&SavedTile, &LiveWin) -> bool;
 
-pub fn match_windows(saved: &[SavedTile], live: &[LiveWin]) -> Vec<Option<usize>> {
+pub(crate) fn match_windows(saved: &[SavedTile], live: &[LiveWin]) -> Vec<Option<usize>> {
     let mut used = vec![false; live.len()];
     let mut out = vec![None; saved.len()];
     let passes: [MatchPass; 3] = [

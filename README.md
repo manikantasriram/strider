@@ -7,7 +7,7 @@ size. You move along the strip with the keyboard, mouse wheel or touchpad
 instead of digging through overlapping windows. It's inspired by PaperWM,
 niri and ChainYourMac, built natively for Windows.
 
-Version **2.0.0** · Built by [Manikanta Sriram](https://manikantasriram.vercel.app/) · [What's new in 2.0](docs/release-notes-2.0.md)
+Version **2.0.1** · Built by [Manikanta Sriram](https://manikantasriram.vercel.app/) · [What's new in 2.0](docs/release-notes-2.0.md)
 
 ---
 
@@ -71,7 +71,7 @@ Version **2.0.0** · Built by [Manikanta Sriram](https://manikantasriram.vercel.
 
 ## Install
 
-1. Run `Strider_2.0.0_x64-setup.exe`. It installs for your account only (no admin rights) into
+1. Run `Strider_2.0.1_x64-setup.exe` (or any newer version). It installs for your account only (no admin rights) into
    `%LOCALAPPDATA%\Strider\` and adds a **Strider** shortcut to the Start menu.
 2. Strider starts in the **tray** (bottom-right of the taskbar), and your open windows line up on the strip.
 3. From now on it starts with Windows automatically. Turn that off in **Settings → General → Startup** if you prefer.
@@ -269,7 +269,7 @@ With the mock provider, keys starting `STRIDER-TEST-VALID-` activate, `STRIDER-T
 | A game or video moved | It shouldn't: true fullscreen is left alone. If an app fakes fullscreen, add a "float" rule for it. |
 | Strider stopped arranging windows | Check the tray menu isn't on *Paused*, and that Settings → Licence shows an active trial or licence. |
 | Touchpad swipes don't work | They're experimental: turn them on in Settings → General, and set Windows' three- and four-finger swipes to "Nothing" (Windows Settings → Bluetooth & devices → Touchpad). |
-| Anything else | Settings → About → *Report a bug*, or email **strider.support@gmail.com**. |
+| Strider closed by itself | Start it again from the Start menu; your windows were put back first. Then send `%APPDATA%\Strider\crash.log` to support: it says exactly where it happened. | Settings → About → *Report a bug*, or email **strider.support@gmail.com**. |
 
 ## How it works
 
@@ -417,7 +417,7 @@ Every change is tested at three levels before it ships.
   - the overview;
   - maximize and restore with no stale border;
   - the cursor while switching windows.
-- **Results for 2.0.0:** the final release round passed 139/139, and the real-window test passed 11/11. Every round, every failure and its fix is in [docs/test-log-2.0.md](docs/test-log-2.0.md).
+- **Results for 2.0.1:** the release round passed 139/139 (round 13.2 after a cursor-test fix for touch input), the licence suite 18/18, and the real-window test 11/11. 2.0.0 had the same results. Every round, every failure and its fix is in [docs/test-log-2.0.md](docs/test-log-2.0.md).
 - **Performance (release, six windows, 60 Hz):**
   - 0 % CPU at idle;
   - 0.8 % of the PC while windows glide;
@@ -428,6 +428,7 @@ Every change is tested at three levels before it ships.
 
 | Version | Date | Highlights |
 |---|---|---|
+| **2.0.1** | 7 December 2026 | Code clean-up, no change in behaviour. Removed code nothing used (`Combo::with_ctrl`, `Island::body_rect`, and a `checkoutUrl` value sent to the settings window that it never read; the Buy button asks the app to open the checkout instead). Items in `strider-core` that were marked public but unreachable from outside the crate are now `pub(crate)`, so the compiler reports them if they ever become unused. Two needless path qualifications removed in the test-window tool. **New: a crash log.** If Strider ever crashes, the message, thread and a backtrace are written to `%APPDATA%\Strider\crash.log` (before, a release build had no console, so the message was lost); the crash handler now starts first thing, before any window is touched. Package metadata corrected: the licence field now says proprietary, matching the `LICENSE` file (it wrongly said MIT), and three crate descriptions no longer mention old development milestones. Every gate (fmt, clippy with warnings as errors, 153 unit tests), the full release audit (139/139 after one test fix), the licence suite (18/18), 8 back-to-back restarts and the live test on real windows (11/11) were rerun. |
 | **2.0.0** | 6 December 2026 | First paid release: 14-day trial and a one-time licence; CapsLock two-key shortcuts; overview, jump search, shortcut sheet; undo; saved layouts and display profiles; focus mode; attention alerts; keymap presets; macOS-style settings app with a live Windows page; MSIX for the Microsoft Store. Fixes: bento hiding a stubborn window, busy cursor, stale focus border on maximize, Win-augmented hotkeys sticking. Full notes: [release-notes-2.0.md](docs/release-notes-2.0.md). |
 | 1.2.0 | 2 December 2026 | Zones (FancyZones-style): Priority, Main + side, columns, rows and custom grids, with Shift+drag snapping. |
 | 1.1.0 | 2 December 2026 | Bento Focus and Columns layouts, grid reflow, fullscreen windows left alone, stubborn-app tabs, tab tear-off. |

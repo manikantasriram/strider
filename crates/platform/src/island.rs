@@ -339,11 +339,6 @@ impl Island {
         p.x >= r.x && p.x < r.right() && p.y >= r.y && p.y < r.bottom()
     }
 
-    /// Screen rect of the island body (where the dots are).
-    pub fn body_rect(&self) -> Option<Rect> {
-        self.visible.then_some(self.body)
-    }
-
     /// Fade out, then hide.
     pub fn hide(&mut self) {
         if let Some(h) = self.hwnd {

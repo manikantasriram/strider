@@ -63,14 +63,41 @@ fn feed(input: Input) {
     BUSY.with(|b| b.set(false));
 }
 
-/// On a panic, put windows back before the process dies.
+/// On a panic, put windows back before the process dies, and record what
+/// happened in `crash.log` next to the settings (release builds have no
+/// console, so without it the message would be lost).
 fn install_panic_hook() {
     let previous = std::panic::take_hook();
     std::panic::set_hook(Box::new(move |info| {
         let n = rescue::restore_all();
         eprintln!("Strider crashed; restored {n} windows.");
+        write_crash_log(info);
         previous(info);
     }));
+}
+
+/// Appends one entry to `crash.log`. Best effort: a failure here must not
+/// stop the windows being restored or the process ending.
+fn write_crash_log(info: &std::panic::PanicHookInfo<'_>) {
+    use std::io::Write;
+    let path = settings::Settings::path().with_file_name("crash.log");
+    let when = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs());
+    let thread = std::thread::current();
+    let entry = format!(
+        "unix time {when}, Strider {}, thread {}: {info}\n{}\n\n",
+        env!("CARGO_PKG_VERSION"),
+        thread.name().unwrap_or("unnamed"),
+        std::backtrace::Backtrace::force_capture(),
+    );
+    if let Ok(mut f) = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(path)
+    {
+        let _ = f.write_all(entry.as_bytes());
+    }
 }
 
 /// The shared loop behind [`run`] and [`spawn`].
@@ -79,6 +106,7 @@ fn run_inner(
     commands: Option<Receiver<Command>>,
     ready: Option<SyncSender<Result<QuitHandle, String>>>,
 ) -> Result<(), String> {
+    install_panic_hook();
     dpi::set_per_monitor_v2();
     // COM for the virtual-desktop manager, on this (the core) thread.
     strider_platform::vdesk::init_com();
@@ -93,7 +121,6 @@ fn run_inner(
     strider_platform::input::set_scroll_enabled(opts.scroll_pan);
     strider_platform::input::start_scroll_hook(host.frame_target());
     console::install_ctrl_handler(quit);
-    install_panic_hook();
 
     let mut wm = Wm::new(opts, host)?;
     wm.register_hotkeys();

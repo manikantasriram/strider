@@ -1,6 +1,6 @@
 [package]
 name = "strider-app"
-description = "Strider: tray icon + settings window around the window-manager core (M5)."
+description = "Strider: tray icon and settings window around the window-manager core."
 version.workspace = true
 edition.workspace = true
 license.workspace = true

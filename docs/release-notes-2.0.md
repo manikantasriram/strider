@@ -1,5 +1,15 @@
 # Strider 2.0
 
+## 2.0.1 (7 December 2026)
+
+A maintenance release with no change in what Strider does.
+
+- **Crash log.** If Strider ever crashes, it writes what happened to `%APPDATA%\Strider\crash.log`, after putting your windows back. Send that file to strider.support@gmail.com.
+- **Code clean-up.** Removed code that nothing used and tightened what each part of the code can reach, so the compiler flags dead code from now on. Corrected the package metadata: the licence field now says proprietary, matching the LICENSE file.
+- **Tested** on the release build (139/139), the licence suite (18/18), 8 back-to-back restarts and the owner's own windows (11/11). Details in [test-log-2.0.md](test-log-2.0.md).
+
+## 2.0.0
+
 Strider 2.0 is the first paid release: everything below is free for 14 days,
 then a one-time licence ($19, $12 at launch) keeps it going. No subscription.
 

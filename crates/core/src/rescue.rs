@@ -34,17 +34,17 @@ fn originals() -> MutexGuard<'static, HashMap<WinId, Original>> {
 }
 
 /// Remember where a window was before Strider first touched it.
-pub fn remember(win: WinId, rect: Rect, maximized: bool) {
+pub(crate) fn remember(win: WinId, rect: Rect, maximized: bool) {
     originals()
         .entry(win)
         .or_insert(Original { rect, maximized });
 }
 
-pub fn is_known(win: WinId) -> bool {
+pub(crate) fn is_known(win: WinId) -> bool {
     originals().contains_key(&win)
 }
 
-pub fn forget(win: WinId) {
+pub(crate) fn forget(win: WinId) {
     originals().remove(&win);
 }
 
@@ -71,7 +71,7 @@ fn safe_spot(r: Rect, monitors: &[Rect], work: Rect) -> Rect {
 
 /// Put one window back where it was before Strider and stop tracking it
 /// (used when Strider is turned off for that window's display).
-pub fn restore_one(win: WinId) -> bool {
+pub(crate) fn restore_one(win: WinId) -> bool {
     let Some(orig) = originals().remove(&win) else {
         return false;
     };
@@ -85,7 +85,7 @@ pub fn restore_one(win: WinId) -> bool {
 }
 
 /// Put every adopted window back where it was. Returns how many.
-pub fn restore_all() -> usize {
+pub(crate) fn restore_all() -> usize {
     let (monitors, work) = monitor_rects();
     let list: Vec<(WinId, Original)> = originals().iter().map(|(k, v)| (*k, *v)).collect();
     let mut restored = 0;

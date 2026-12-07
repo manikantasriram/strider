@@ -44,7 +44,6 @@ struct LicensePayload {
     price: String,
     launch_price: String,
     launch_note: String,
-    checkout_url: String,
     support_email: &'static str,
     trial_days: i64,
     /// "mock" until a real store is set up in config/license.json.
@@ -63,7 +62,6 @@ fn license_payload(l: &License) -> LicensePayload {
         price: l.config.price.clone(),
         launch_price: l.config.launch_price.clone(),
         launch_note: l.config.launch_note.clone(),
-        checkout_url: l.config.checkout_url.clone(),
         support_email: SUPPORT_EMAIL,
         trial_days: TRIAL_DAYS,
         provider: if l.config.is_mock() {

@@ -704,7 +704,7 @@ pub fn combo_name(m: Mods, key: &str) -> String {
     parts.join("+")
 }
 
-pub const SETTLE_TIMER: usize = 1;
+pub(crate) const SETTLE_TIMER: usize = 1;
 const INDICATOR_TIMER: usize = 2;
 const RECOVER_TIMER: usize = 3;
 const SESSION_TIMER: usize = 4;
@@ -723,13 +723,13 @@ const CHEAT_TIMER: usize = 10;
 const CHEAT_MS: u32 = 900;
 const SETTLE_MS: u32 = 250;
 
-pub enum Input {
+pub(crate) enum Input {
     Win(WinEvent),
     Host(HostMsg),
 }
 
 /// One strip: a display on one virtual desktop.
-pub struct Screen {
+pub(crate) struct Screen {
     pub monitor: MonitorInfo,
     pub desktop: u128,
     pub area: Area,
@@ -737,7 +737,7 @@ pub struct Screen {
     pub strip: Strip,
 }
 
-pub struct Wm {
+pub(crate) struct Wm {
     opts: Options,
     monitors: Vec<MonitorInfo>,
     monitor_rects: Vec<Rect>,
@@ -847,7 +847,7 @@ fn close(a: &Rect, b: &Rect) -> bool {
 }
 
 impl Wm {
-    pub fn new(opts: Options, host: Host) -> Result<Wm, String> {
+    pub(crate) fn new(opts: Options, host: Host) -> Result<Wm, String> {
         let monitors = monitor::monitors();
         if monitors.is_empty() {
             return Err("no monitors found".into());
@@ -924,15 +924,15 @@ impl Wm {
         );
     }
 
-    pub fn set_hooks(&mut self, hooks: Hooks) {
+    pub(crate) fn set_hooks(&mut self, hooks: Hooks) {
         self.hooks = Some(hooks);
     }
 
-    pub fn set_commands(&mut self, rx: Receiver<Command>) {
+    pub(crate) fn set_commands(&mut self, rx: Receiver<Command>) {
         self.commands = Some(rx);
     }
 
-    pub fn hotkey_statuses(&self) -> &[HotkeyStatus] {
+    pub(crate) fn hotkey_statuses(&self) -> &[HotkeyStatus] {
         &self.hotkeys
     }
 
@@ -1056,7 +1056,7 @@ impl Wm {
     /// - With saved hotkeys, use them exactly. If one is taken, keep that
     ///   action's previous combo and report the conflict, so the settings
     ///   app can show it and not save it.
-    pub fn register_hotkeys(&mut self) {
+    pub(crate) fn register_hotkeys(&mut self) {
         let previous: HashMap<&'static str, String> = self
             .hotkeys
             .iter()
@@ -1193,7 +1193,7 @@ impl Wm {
     /// Adopt the windows already open: restore the saved session if there is
     /// one, then add the rest left to right.
     /// The first start: tile now, or wait paused if asked to.
-    pub fn begin(&mut self) {
+    pub(crate) fn begin(&mut self) {
         // The setup at start isn't a change: profiles apply only when it changes.
         self.display_setup = display_profile_name(&self.monitors);
         if self.opts.start_paused {
@@ -1204,7 +1204,7 @@ impl Wm {
         }
     }
 
-    pub fn start(&mut self) {
+    pub(crate) fn start(&mut self) {
         for m in &self.monitors {
             self.log(format!(
                 "display {}{}: {}x{} at {}% · work area {}x{}{}",
@@ -1524,7 +1524,7 @@ impl Wm {
 
     // -------------------------------------------------------------- inputs
 
-    pub fn handle(&mut self, input: Input) {
+    pub(crate) fn handle(&mut self, input: Input) {
         if self.quitting {
             return;
         }
@@ -4166,7 +4166,7 @@ impl Wm {
 
     /// Quit cleanly: stop listening, save the layout, put every window back,
     /// end the loop.
-    pub fn shutdown(&mut self) {
+    pub(crate) fn shutdown(&mut self) {
         if self.quitting {
             return;
         }
@@ -4515,7 +4515,7 @@ pub const CAPS_LAYER: &[(u32, &str, Action)] = &[
 ];
 
 /// The action for CapsLock + `vk`, if any.
-pub fn caps_action(vk: u32) -> Option<Action> {
+pub(crate) fn caps_action(vk: u32) -> Option<Action> {
     CAPS_LAYER
         .iter()
         .find(|(k, _, _)| *k == vk)
@@ -4599,7 +4599,7 @@ struct FocusModeSaved {
 
 /// The saved-layout name for this display setup: its screen sizes, e.g.
 /// "display profile 1920x1080" or "display profile 2560x1440 + 1920x1080".
-pub fn display_profile_name(monitors: &[MonitorInfo]) -> String {
+pub(crate) fn display_profile_name(monitors: &[MonitorInfo]) -> String {
     let mut sizes: Vec<String> = monitors
         .iter()
         .map(|m| format!("{}x{}", m.rect.w, m.rect.h))

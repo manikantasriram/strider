@@ -26,9 +26,9 @@ pub const PRODUCT_NAME: &str = "Strider";
 pub const SUPPORT_EMAIL: &str = "strider.support@gmail.com";
 pub const TRIAL_DAYS: i64 = 14;
 /// A licence works offline this long after its last successful check.
-pub const GRACE_DAYS: i64 = 14;
+pub(crate) const GRACE_DAYS: i64 = 14;
 /// Re-check a licence online this often.
-pub const REVALIDATE_SECS: i64 = 24 * 3600;
+pub(crate) const REVALIDATE_SECS: i64 = 24 * 3600;
 const DAY: i64 = 24 * 3600;
 /// Mixed into the signing key. Public (the repo is public): the machine ID
 /// is what makes a copied file fail.
@@ -146,7 +146,7 @@ impl LicenseState {
 }
 
 /// `ABCD-...-WXYZ` -> `•••• WXYZ`.
-pub fn key_hint(key: &str) -> String {
+pub(crate) fn key_hint(key: &str) -> String {
     let chars: Vec<char> = key.chars().collect();
     let tail: String = chars[chars.len().saturating_sub(4)..].iter().collect();
     format!("•••• {tail}")
@@ -154,7 +154,7 @@ pub fn key_hint(key: &str) -> String {
 
 /// The pure decision: where does `rec` stand at `now`? `tampered` means the
 /// signature didn't match (edited or copied): no trial left then.
-pub fn evaluate(rec: &Record, now: i64, tampered: bool) -> LicenseState {
+pub(crate) fn evaluate(rec: &Record, now: i64, tampered: bool) -> LicenseState {
     let now = now.max(rec.last_seen);
     if let Some(key) = rec.key.as_deref().filter(|_| !rec.revoked) {
         let hint = key_hint(key);
@@ -422,7 +422,7 @@ fn machine_name() -> String {
 
 /// Why a licence call failed.
 #[derive(Debug, PartialEq, Eq)]
-pub enum CallError {
+pub(crate) enum CallError {
     Offline,
     Rejected(String),
 }
@@ -441,7 +441,7 @@ impl CallError {
 
 /// A licence store. Dodo Payments today; another store (Gumroad, ...) is
 /// one more implementation and one more name in `config/license.json`.
-pub trait Provider {
+pub(crate) trait Provider {
     /// Activate `key` for this PC (`name`); returns the activation's id.
     fn activate(&self, key: &str, name: &str) -> Result<String, CallError>;
     /// Is `key` (and this PC's activation) still good?
@@ -451,7 +451,7 @@ pub trait Provider {
 }
 
 /// The provider `config/license.json` names (anything unknown is the mock).
-pub fn provider(cfg: &LicenseConfig) -> Box<dyn Provider> {
+pub(crate) fn provider(cfg: &LicenseConfig) -> Box<dyn Provider> {
     match cfg.provider.as_str() {
         "dodo" => Box::new(Dodo {
             host: if cfg.dodo.environment == "test" {

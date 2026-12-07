@@ -1,6 +1,6 @@
 [package]
 name = "strider-probe"
-description = "M0 dev tool: list windows with Strider's tile/float verdict, and watch window events live."
+description = "Developer tool: list windows with Strider's tile/float verdict, and watch window events live."
 version.workspace = true
 edition.workspace = true
 license.workspace = true

@@ -87,7 +87,7 @@ pub struct Settings {
 }
 
 /// Current settings format (see `settings_version`).
-pub const SETTINGS_VERSION: u32 = 2;
+pub(crate) const SETTINGS_VERSION: u32 = 2;
 
 /// User-tunable look of the strip indicator (the dot island). All DIPs.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -138,7 +138,7 @@ impl IndicatorStyle {
 }
 
 /// "#RRGGBB" -> 0xRRGGBB, or `fallback` if unreadable.
-pub fn parse_color_or(s: &str, fallback: u32) -> u32 {
+pub(crate) fn parse_color_or(s: &str, fallback: u32) -> u32 {
     u32::from_str_radix(s.trim().trim_start_matches('#'), 16)
         .ok()
         .filter(|v| *v <= 0xFFFFFF)
@@ -201,7 +201,7 @@ impl Default for Settings {
 }
 
 /// 33 % and 66 % mean exactly 1/3 and 2/3, so three thirds tile perfectly.
-pub fn percent_to_fraction(p: u32) -> f32 {
+pub(crate) fn percent_to_fraction(p: u32) -> f32 {
     match p {
         33 => 1.0 / 3.0,
         66 | 67 => 2.0 / 3.0,
@@ -210,7 +210,7 @@ pub fn percent_to_fraction(p: u32) -> f32 {
 }
 
 /// "#RRGGBB" -> 0xRRGGBB (amber if unreadable).
-pub fn parse_color(s: &str) -> u32 {
+pub(crate) fn parse_color(s: &str) -> u32 {
     u32::from_str_radix(s.trim().trim_start_matches('#'), 16)
         .ok()
         .filter(|v| *v <= 0xFFFFFF)
@@ -451,16 +451,6 @@ impl Combo {
     /// The canonical text form, e.g. `Ctrl+Win+Alt+Left`.
     pub fn name(&self) -> String {
         crate::wm::combo_name(self.mods, &self.key_name())
-    }
-
-    pub fn with_ctrl(self) -> Combo {
-        Combo {
-            mods: Mods {
-                ctrl: true,
-                ..self.mods
-            },
-            ..self
-        }
     }
 }
 
