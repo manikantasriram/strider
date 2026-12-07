@@ -168,7 +168,7 @@ export default function App() {
   return (
     <MotionConfig transition={SPRING} reducedMotion="user">
     <div className="shell">
-      <nav className="side">
+      <nav className="side" aria-label="Strider settings">
         <div className="brand">
           <StripMark />
           <div>
@@ -198,14 +198,14 @@ export default function App() {
         <div className="side-foot">
           {!isTauri && <div className="preview-tag">Browser preview: sample data</div>}
           <div className="side-version">Strider {boot.version}</div>
-          <div className={`save-status ${error ? 'bad' : ''}`}>{error ?? status}</div>
+          <div className={`save-status ${error ? 'bad' : ''}`} role="status">{error ?? status}</div>
         </div>
       </nav>
 
       <main className="content">
         {license && !license.allowed && page !== 'license' && (
           <div className="banner" role="alert">
-            <span>{license.status.state === 'expired' ? 'Your free trial has ended, so tiling is paused and your windows are back where they were.' : 'Strider needs to check your licence, so tiling is paused.'}</span>
+            <span>{license.status.state === 'expired' ? 'Your trial has ended. Activate a licence to resume tiling.' : 'Strider needs to check your licence, so tiling is paused.'}</span>
             <button className="btn primary" onClick={() => setPage('license')}>{license.status.state === 'expired' ? 'Buy or enter key' : 'Check licence'}</button>
           </div>
         )}
@@ -287,7 +287,7 @@ function Tour({ license, setPage, onDone }) {
 function Skeleton() {
   return (
     <div className="shell" aria-busy="true" aria-label="Loading settings">
-      <nav className="side">
+      <nav className="side" aria-label="Strider settings">
         <div className="sk sk-brand" />
         {PAGES.map((p) => <div key={p.id} className="sk sk-nav" />)}
       </nav>

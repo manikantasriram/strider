@@ -3,32 +3,32 @@
    spring motion. Light and dark follow the system. */
 
 :root {
-  --win: #ececee;
-  --side: rgba(236, 236, 238, .72);
-  --content: #f5f5f7;
+  --win: #edf2fb;
+  --side: #e7eefbf2;
+  --content: #f6f8fd;
   --card: #ffffff;
-  --card-line: rgba(0, 0, 0, .075);
-  --sep: rgba(0, 0, 0, .07);
-  --text: #1d1d1f;
-  --sub: #6e6e73;
-  --faint: #a1a1a6;
-  --accent: #0a7cff;
+  --card-line: #dce5f4;
+  --sep: #dce5f4;
+  --text: #182540;
+  --sub: #40526f;
+  --faint: #4b5e7c;
+  --accent: #2358b5;
   --accent-ink: #ffffff;
-  --accent-soft: rgba(10, 124, 255, .12);
+  --accent-soft: #2358b51f;
   --fill: rgba(120, 120, 128, .12);
   --fill-strong: rgba(120, 120, 128, .2);
   --chip: #ffffff;
   --seg: #ffffff;
   --chip-line: rgba(0, 0, 0, .12);
-  --good: #1f9d47;
+  --good: #17703b;
   --good-bg: rgba(52, 199, 89, .14);
   --warn: #a05a00;
   --warn-bg: rgba(255, 159, 10, .16);
   --bad: #d70015;
   --bad-bg: rgba(255, 59, 48, .12);
   --track: rgba(120, 120, 128, .28);
-  --shadow: 0 1px 2px rgba(0, 0, 0, .06), 0 0 0 .5px rgba(0, 0, 0, .06);
-  --shadow-up: 0 8px 28px rgba(0, 0, 0, .12), 0 0 0 .5px rgba(0, 0, 0, .08);
+  --shadow: 0 1px 2px #1729570a, 0 0 0 1px #dce5f4;
+  --shadow-up: 0 12px 32px #1729571f, 0 0 0 1px #dce5f4;
   --radius: 12px;
   --ease: cubic-bezier(.2, .8, .2, 1);
   --spring: cubic-bezier(.3, 1.35, .5, 1);
@@ -37,21 +37,22 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --win: #1c1c1e;
-    --side: rgba(30, 30, 32, .6);
-    --content: #1e1e20;
-    --card: #2a2a2d;
-    --card-line: rgba(255, 255, 255, .06);
-    --sep: rgba(255, 255, 255, .07);
-    --text: #f5f5f7;
-    --sub: #98989f;
-    --faint: #636366;
-    --accent: #0a84ff;
-    --accent-soft: rgba(10, 132, 255, .2);
-    --fill: rgba(120, 120, 128, .2);
+    --win: #0b1020;
+    --side: #10182bf2;
+    --content: #0b1020;
+    --card: #141f35;
+    --card-line: #26344e;
+    --sep: #26344e;
+    --text: #f3f6ff;
+    --sub: #b5c2da;
+    --faint: #a1afcb;
+    --accent: #91b8ff;
+    --accent-ink: #0b1731;
+    --accent-soft: #568cff26;
+    --fill: #202e48;
     --fill-strong: rgba(120, 120, 128, .32);
-    --chip: #3a3a3d;
-    --seg: #636366;
+    --chip: #202e48;
+    --seg: #324363;
     --chip-line: rgba(255, 255, 255, .1);
     --good: #32d74b;
     --good-bg: rgba(50, 215, 75, .14);
@@ -60,8 +61,8 @@
     --bad: #ff6961;
     --bad-bg: rgba(255, 69, 58, .16);
     --track: rgba(120, 120, 128, .4);
-    --shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 0 0 .5px rgba(255, 255, 255, .05);
-    --shadow-up: 0 10px 34px rgba(0, 0, 0, .45), 0 0 0 .5px rgba(255, 255, 255, .08);
+    --shadow: 0 1px 2px #03050d80, 0 0 0 1px #26344e;
+    --shadow-up: 0 12px 34px #080b19ad, 0 0 0 1px #3a4d70;
     color-scheme: dark;
   }
 }
@@ -72,7 +73,7 @@ html, body, #root { height: 100%; margin: 0; }
 body {
   background: var(--win);
   color: var(--text);
-  font: 13.5px/1.42 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  font: 13.5px/1.42 "DM Sans Variable", "Segoe UI", system-ui, sans-serif;
   letter-spacing: -.003em;
   -webkit-font-smoothing: antialiased;
   user-select: none;
@@ -100,7 +101,7 @@ button, select, input { font: inherit; color: inherit; }
 .mark { width: 30px; height: 30px; flex: none; }
 .mark-on { fill: var(--accent); }
 .mark-dim { fill: var(--sub); opacity: .45; }
-.brand-name { font: 650 15px/1.2 "Segoe UI Variable Display", "Segoe UI", sans-serif; letter-spacing: -.01em; }
+.brand-name { font: 650 15px/1.2 "DM Sans Variable", "Segoe UI", system-ui, sans-serif; letter-spacing: -.01em; }
 .brand-sub { color: var(--sub); font-size: 12px; display: flex; align-items: center; gap: 6px; }
 .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--good); box-shadow: 0 0 0 3px var(--good-bg); }
 .dot.off { background: var(--faint); box-shadow: none; }
@@ -146,7 +147,7 @@ button, select, input { font: inherit; color: inherit; }
 .content { overflow-y: auto; background: var(--content); position: relative; scroll-behavior: smooth; overscroll-behavior: contain; }
 .page { width: 100%; max-width: 980px; margin-inline: auto; padding: 26px clamp(18px, 4vw, 48px) 56px; will-change: transform, opacity; }
 .page-head { margin-bottom: 22px; }
-.page-head h1 { font: 700 26px/1.15 "Segoe UI Variable Display", "Segoe UI", sans-serif; letter-spacing: -.02em; margin: 0 0 6px; }
+.page-head h1 { font: 700 26px/1.15 "DM Sans Variable", "Segoe UI", system-ui, sans-serif; letter-spacing: -.02em; margin: 0 0 6px; }
 .page-head p { margin: 0; color: var(--sub); max-width: 64ch; font-size: 13.5px; }
 
 .section { margin-bottom: 26px; }
@@ -215,7 +216,7 @@ select {
 }
 .warn { color: var(--warn); font-size: 12px; }
 kbd {
-  font: 600 11.5px "Segoe UI Variable Text", "Segoe UI", sans-serif; padding: 1px 6px; border-radius: 5px;
+  font: 600 11.5px "DM Sans Variable", "Segoe UI", system-ui, sans-serif; padding: 1px 6px; border-radius: 5px;
   background: var(--chip); border: .5px solid var(--chip-line); box-shadow: 0 1px 0 var(--chip-line);
 }
 
@@ -262,7 +263,7 @@ kbd {
 input.color { width: 44px; height: 26px; border: .5px solid var(--chip-line); border-radius: 7px; padding: 2px; background: var(--chip); }
 
 .plain { margin: 0; padding: 12px 16px 12px 34px; display: grid; gap: 6px; }
-.mono { font-family: "Cascadia Mono", Consolas, monospace; font-size: 12.5px; }
+.mono { font-family: "JetBrains Mono", Consolas, monospace; font-size: 12.5px; }
 .small { font-size: 11.5px; color: var(--sub); }
 
 button:focus-visible, select:focus-visible, input[type=range]:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--accent-soft), 0 0 0 1px var(--accent); }
@@ -283,7 +284,7 @@ button { transition: background-color 140ms var(--ease), color 140ms var(--ease)
   padding: 30px 18px 24px; margin: 0 0 26px; border-radius: var(--radius); background: var(--card); box-shadow: var(--shadow);
 }
 .about-card .mark { width: 64px; height: 64px; }
-.about-name { font: 700 22px "Segoe UI Variable Display", "Segoe UI", sans-serif; letter-spacing: -.02em; }
+.about-name { font: 700 22px "DM Sans Variable", "Segoe UI", system-ui, sans-serif; letter-spacing: -.02em; }
 .about-version { display: inline-block; font-size: 12px; font-weight: 500; color: var(--sub); margin-left: 6px; padding: 1px 8px; border-radius: 999px; background: var(--fill); vertical-align: 3px; }
 
 /* zones */
@@ -319,7 +320,7 @@ button { transition: background-color 140ms var(--ease), color 140ms var(--ease)
 .license-card { padding: 22px 24px; border-radius: var(--radius); background: var(--card); box-shadow: var(--shadow); margin-bottom: 26px; display: grid; gap: 10px; }
 .license-card.expired, .license-card.checkOverdue { box-shadow: 0 0 0 1.5px var(--warn), var(--shadow); }
 .license-card.licensed { box-shadow: 0 0 0 1.5px var(--good), var(--shadow); }
-.license-headline { font: 700 21px "Segoe UI Variable Display", "Segoe UI", sans-serif; letter-spacing: -.015em; }
+.license-headline { font: 700 21px "DM Sans Variable", "Segoe UI", system-ui, sans-serif; letter-spacing: -.015em; }
 .license-detail { color: var(--sub); line-height: 1.5; }
 .trial-bar { height: 6px; border-radius: 3px; background: var(--fill); overflow: hidden; }
 .trial-fill { height: 100%; background: var(--accent); border-radius: 3px; }
@@ -327,7 +328,7 @@ button { transition: background-color 140ms var(--ease), color 140ms var(--ease)
 .price-now { font-size: 20px; font-weight: 700; }
 .price-was { text-decoration: line-through; color: var(--sub); margin-left: 6px; }
 .key-form { gap: 10px; }
-.key-input { flex: 1; width: auto; font-family: "Cascadia Mono", Consolas, monospace; font-size: 14px; letter-spacing: .04em; padding: 7px 10px; }
+.key-input { flex: 1; width: auto; font-family: "JetBrains Mono", Consolas, monospace; font-size: 14px; letter-spacing: .04em; padding: 7px 10px; }
 .form-error { color: var(--bad); margin: -14px 0 20px 4px; }
 
 /* ---- Windows page: the live strip -------------------------------------- */
@@ -422,7 +423,7 @@ button { transition: background-color 140ms var(--ease), color 140ms var(--ease)
 .tour-backdrop { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; background: rgba(0, 0, 0, .38); backdrop-filter: blur(6px); }
 .tour-card { width: min(460px, calc(100vw - 40px)); padding: 26px 26px 20px; border-radius: 16px; background: var(--card); box-shadow: var(--shadow-up); display: grid; gap: 10px; }
 .tour-step { font-size: 12px; font-weight: 600; color: var(--accent); }
-.tour-title { margin: 0; font: 700 22px/1.2 "Segoe UI Variable Display", "Segoe UI", sans-serif; letter-spacing: -.015em; }
+.tour-title { margin: 0; font: 700 22px/1.2 "DM Sans Variable", "Segoe UI", system-ui, sans-serif; letter-spacing: -.015em; }
 .tour-body { margin: 0; color: var(--sub); line-height: 1.55; font-size: 14px; }
 .tour-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 10px; }
 .tour-dots { display: flex; gap: 6px; }
@@ -435,3 +436,22 @@ button { transition: background-color 140ms var(--ease), color 140ms var(--ease)
 .preset-name { font-weight: 600; }
 .preset-sub { font-size: 12px; color: var(--sub); line-height: 1.4; }
 .swatch { display: inline-block; width: 11px; height: 11px; border-radius: 3px; vertical-align: -1px; box-shadow: 0 0 0 .5px var(--chip-line); }
+/* Match the web palette and keep controls legible in both system themes. */
+.brand {
+  margin-bottom: 8px;
+  padding: 12px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, var(--accent-soft), transparent 75%);
+}
+
+.page-head h1 { letter-spacing: -.04em; }
+
+.side .nav:focus-visible,
+.content button:focus-visible,
+.content input:focus-visible,
+.content select:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.side-foot { overflow-wrap: anywhere; }

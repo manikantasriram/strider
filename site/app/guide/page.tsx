@@ -35,7 +35,7 @@ export default function Guide() {
       </p>
       <p>You need Windows 10 (version 1809 or later) or Windows 11 on a 64-bit PC. Everything is free for {TRIAL_DAYS} days.</p>
 
-      <p>Compare the installer’s SHA-256 with the <a href="/downloads/SHA256SUMS.txt">published checksum</a>. In PowerShell, run <code>Get-FileHash .\Strider_2.0.3_x64-setup.exe -Algorithm SHA256</code>.</p>
+      <p>Compare the installer’s SHA-256 with the <a href="/downloads/SHA256SUMS.txt">published checksum</a>. In PowerShell, run <code>Get-FileHash .\Strider_2.0.4_x64-setup.exe -Algorithm SHA256</code>.</p>
 
       <h2 id="strip">2. The strip</h2>
       <p>

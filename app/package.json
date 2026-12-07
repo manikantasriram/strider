@@ -1,7 +1,7 @@
 {
   "name": "strider-settings",
   "private": true,
-  "version": "2.0.3",
+  "version": "2.0.4",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -10,6 +10,8 @@
     "tauri": "tauri"
   },
   "dependencies": {
+    "@fontsource-variable/dm-sans": "^5.3.1",
+    "@fontsource/jetbrains-mono": "^5.3.1",
     "@tauri-apps/api": "2.13.0",
     "lucide-react": "1.73.0",
     "motion": "14.14.0",

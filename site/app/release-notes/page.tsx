@@ -9,6 +9,23 @@ export const metadata: Metadata = {
 
 const RELEASES: { version: string; date: string; items: string[] }[] = [
   {
+    version: '2.0.4',
+    date: '8 December 2026',
+    items: [
+      'Settings now uses DM Sans and the same light and dark colours as the Strider website.',
+      'Keyboard focus is easier to see in Settings. System reduced-motion preferences remain supported.',
+      'The Windows WebView limits scripts, images, fonts and network connections to the sources the app needs.',
+    ],
+  },
+  {
+    version: '2.0.3',
+    date: '7 December 2026',
+    items: [
+      'Restored the full 14-day trial and direct Windows download.',
+      'Updated the licence checks and limited the Personal licence to one active PC.',
+    ],
+  },
+  {
     version: '2.0.2',
     date: '7 December 2026',
     items: [
