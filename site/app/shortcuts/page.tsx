@@ -5,7 +5,7 @@ import { SHORTCUT_GROUPS } from '../shortcuts-data';
 
 export const metadata: Metadata = {
   title: 'Keyboard shortcuts',
-  description: 'Every Strider shortcut: hold CapsLock and press one key, or use the Ctrl+Alt version.',
+  description: 'Find Strider keyboard shortcuts for moving, resizing, searching, and arranging windows with CapsLock or Ctrl+Alt.',
   alternates: { canonical: '/shortcuts/' },
 };
 

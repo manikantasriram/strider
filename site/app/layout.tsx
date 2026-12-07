@@ -1,13 +1,14 @@
 import type { Metadata, Viewport } from 'next';
-import { JetBrains_Mono, Outfit } from 'next/font/google';
+import { DM_Sans, JetBrains_Mono } from 'next/font/google';
 import HashScroll from './components/HashScroll';
 import { DESCRIPTION, SITE_URL } from './site';
 import './globals.css';
 import './responsive.css';
+import './launch.css';
 
 // Both fonts are self-hosted at build time, so visitors never contact Google.
-// Outfit: a clean geometric sans for everything. JetBrains Mono: keys and code only.
-const outfit = Outfit({ subsets: ['latin'], display: 'swap', variable: '--font-sans' });
+// DM Sans for interface text. JetBrains Mono: keys and code only.
+const dmSans = DM_Sans({ subsets: ['latin'], display: 'swap', variable: '--font-sans' });
 const mono = JetBrains_Mono({ subsets: ['latin'], display: 'swap', variable: '--font-mono', weight: ['400', '500'] });
 
 const title = 'Strider | Scrolling Window Manager for Windows 10 and 11';
@@ -39,7 +40,7 @@ const themeScript = `(function(){try{var d=document.documentElement;var t=localS
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" data-theme="dark" className={`${outfit.variable} ${mono.variable}`} suppressHydrationWarning>
+    <html lang="en" data-theme="dark" className={`${dmSans.variable} ${mono.variable}`} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>

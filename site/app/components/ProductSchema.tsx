@@ -11,6 +11,7 @@ export const productFaq = [
 export default function ProductSchema() {
   const launch = Date.now() <= Date.parse(`${LAUNCH_ENDS}T23:59:59Z`);
   const data = [
+    { '@context': 'https://schema.org', '@type': 'WebSite', name: 'Strider', url: SITE_URL },
     {
       '@context': 'https://schema.org',
       '@type': 'SoftwareApplication',

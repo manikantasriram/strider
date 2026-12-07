@@ -24,9 +24,9 @@ export function LicenceKey() {
   if (result.status && result.status !== 'succeeded') {
     return (
       <>
-        <h1>The payment didn&rsquo;t go through</h1>
+        <h1>Check your order status</h1>
         <p>
-          Nothing was charged. You can try again from Strider (Settings, then Licence, then Buy), or email{' '}
+          Check your Dodo Payments receipt before trying again. If you need help, email{' '}
           <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a> if it keeps failing.
         </p>
       </>
@@ -59,7 +59,7 @@ export function LicenceKey() {
           <p>It has also been emailed to you with your receipt.</p>
         </>
       ) : (
-        <p style={{ marginTop: 24 }}>Your licence key is on its way to your email with your receipt.</p>
+        <p style={{ marginTop: 24 }}>Look for your licence key in the Dodo Payments receipt. If the receipt has not arrived, check your order status.</p>
       )}
 
       <h2>Activate it</h2>
@@ -72,7 +72,7 @@ export function LicenceKey() {
         The key works on one PC at a time. To move it to a new PC, press <strong>Deactivate</strong> on the old one first.
       </p>
       <p>
-        Questions or a refund within 14 days: <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>.
+        For questions or refunds within 14 days, email <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>.
       </p>
     </>
   );

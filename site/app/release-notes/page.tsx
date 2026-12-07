@@ -3,7 +3,7 @@ import { LegalPage } from '../components/Chrome';
 
 export const metadata: Metadata = {
   title: 'Release notes',
-  description: 'What changed in each version of Strider.',
+  description: 'Release notes for Strider on Windows, including layout improvements, licence behaviour, and installer updates.',
   alternates: { canonical: '/release-notes/' },
 };
 

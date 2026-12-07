@@ -4,7 +4,7 @@ import { AUTHOR, PROVIDER, SUPPORT_EMAIL, TRIAL_DAYS } from '../site';
 
 export const metadata: Metadata = {
   title: 'Terms and refunds',
-  description: 'The Strider licence terms and refund policy: a free trial, a one-time licence for one PC, and refunds within 14 days.',
+  description: 'Read the terms for the Strider 14-day trial, one-time Personal licence, PC transfers, and refunds.',
   alternates: { canonical: '/terms/' },
 };
 

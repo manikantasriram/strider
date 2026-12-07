@@ -4,7 +4,7 @@ import { SUPPORT_EMAIL } from '../site';
 
 export const metadata: Metadata = {
   title: 'Support',
-  description: 'Help with Strider: common fixes, licence help, bug reports and how to reach the developer.',
+  description: 'Get help with Strider installation, licence activation, shortcuts, and windows that need restoring.',
   alternates: { canonical: '/support/' },
 };
 

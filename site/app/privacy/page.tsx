@@ -4,7 +4,7 @@ import { AUTHOR, PROVIDER, PROVIDER_START, SUPPORT_EMAIL } from '../site';
 
 export const metadata: Metadata = {
   title: 'Privacy policy',
-  description: 'Strider collects no personal data. Licence checks send only the licence key and a device name.',
+  description: 'See what stays on your PC and what Dodo Payments processes when you purchase, activate, or check a Strider licence.',
   alternates: { canonical: '/privacy/' },
 };
 
