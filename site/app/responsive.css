@@ -300,6 +300,11 @@
   border-color: var(--blue);
 }
 
+#pricing {
+  background: var(--bg-2);
+  border-block: 1px solid var(--line);
+}
+
 .home .tier-grid {
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
@@ -463,13 +468,13 @@
   margin: .75rem .5rem 0;
 }
 
-.demo-quick {
+.spotlight .demo-quick {
   justify-content: center;
   margin-top: .75rem;
 }
 
-.demo-quick button,
-.demo-more button {
+.spotlight .demo-quick button,
+.spotlight .demo-more button {
   min-height: 44px;
 }
 
@@ -509,7 +514,7 @@
 }
 
 @media (max-width: 450px) {
-  .demo-quick {
+  .spotlight .demo-quick {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
