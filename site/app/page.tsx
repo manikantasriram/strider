@@ -2,6 +2,8 @@ import ProductSchema, { productFaq } from './components/ProductSchema';
 import { Footer, Header } from './components/Chrome';
 import StripDemo from './components/StripDemo';
 import HeroScene from './components/HeroScene';
+import LaunchActions from './components/LaunchActions';
+import Toolkit from './components/Toolkit';
 import Versus from './components/Versus';
 import Keys from './components/Keys';
 import TourVideo from './components/TourVideo';
@@ -10,7 +12,7 @@ import { DownloadButtons } from './components/GetButtons';
 import StriderPricing from './components/StriderPricing';
 import { landingPages } from './landing-pages';
 import { SHORTCUT_GROUPS } from './shortcuts-data';
-import { PROVIDER, SUPPORT_EMAIL } from './site';
+import { DOWNLOAD_URL, PROVIDER, SUPPORT_EMAIL } from './site';
 
 const Check = (
   <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
@@ -181,22 +183,17 @@ export default function Home() {
       <Header />
       <main id="main" className="home">
         <ProductSchema />
-        <div className="spotlight">
+        <div className="spotlight launch-hero">
           <div className="wrap">
             <section className="hero" aria-labelledby="hero-title">
               <span className="eyebrow">Scrolling window manager for Windows</span>
               <h1 id="hero-title" className="display">
-                Strider <span className="hero-os">for Windows</span>
+                Your windows, <span className="hero-os">in reach.</span>
               </h1>
               <p className="lede">
-                Line up your apps on one continuous strip. Scroll across your workspace while every window keeps the width you set.
+                Strider is a scrolling window manager for Windows. Line up your apps in a horizontal strip, keep the widths you choose, and jump to the window you need.
               </p>
-              <div className="cta-row">
-                <DownloadButtons />
-                <a className="btn" href="#demo">
-                  Try the live demo
-                </a>
-              </div>
+              <LaunchActions downloadUrl={DOWNLOAD_URL} />
               <p className="cta-note">Free 14-day trial. Windows 10 and 11.</p>
             </section>
 
@@ -212,11 +209,13 @@ export default function Home() {
           </div>
         </div>
 
+        <Toolkit />
+
         <section className="demo-section" id="demo" aria-labelledby="demo-title">
           <div className="wrap">
             <div className="section-head">
-              <h2 id="demo-title">Try the scrolling workspace</h2>
-              <p className="lede">Drag a window or switch to Bento Grid to try a different layout.</p>
+              <h2 id="demo-title">Take the window manager for a spin</h2>
+              <p className="lede">Move between windows, switch to Bento Grid, or try custom zones. All 18 controls are available below the demo.</p>
             </div>
             <div className="desk-frame">
               <StripDemo />
@@ -228,7 +227,7 @@ export default function Home() {
           <div className="wrap">
             <div className="section-head">
               <span className="eyebrow">How it works</span>
-              <h2 id="how-title">Tiling makes windows smaller. Strider makes room.</h2>
+              <h2 id="how-title">Open another app. Keep your window width.</h2>
               <p className="lede">
                 A tiling grid gives every window a slice of one screen, so each new app makes the others smaller. Strider lays windows side by side
                 on a strip that keeps going past the edge. Open a few and see.
@@ -251,7 +250,7 @@ export default function Home() {
           <div className="wrap">
             <div className="section-head">
               <span className="eyebrow">Features</span>
-              <h2 id="features-title">The scrolling layout from Linux, built for Windows.</h2>
+              <h2 id="features-title">Arrange Windows around the way you work</h2>
               <p className="lede">
                 If you have used a scrolling window manager on Linux, you already know how this works. Strider adds what you expect from a Windows
                 app: a real settings window, a tray icon, and nothing to configure before it is useful.
@@ -294,7 +293,7 @@ export default function Home() {
           <div className="wrap">
             <div className="section-head">
               <span className="eyebrow">Shortcuts</span>
-              <h2 id="shortcuts-title">Two keys for everything.</h2>
+              <h2 id="shortcuts-title">Move, resize and find windows with two keys</h2>
               <p className="lede">
                 Hold CapsLock and press one key. No app uses CapsLock as a shortcut key, so nothing clashes, and Shift+CapsLock still types capitals.
                 Prefer Ctrl+Alt, Vim keys or a niri layout? One click in Settings.
@@ -375,7 +374,7 @@ export default function Home() {
           <div className="wrap">
             <div className="section-head">
               <span className="eyebrow">Pricing</span>
-              <h2 id="pricing-title">One payment, no subscription.</h2>
+              <h2 id="pricing-title">A one-time licence for your PC</h2>
               <p className="lede">Try Strider free for 14 days. One payment keeps it running on one PC.</p>
             </div>
             <StriderPricing />
@@ -432,7 +431,7 @@ export default function Home() {
         <section id="get" className="closing" aria-labelledby="get-title">
           <div className="wrap">
             <h2 id="get-title" className="display">
-              Give your windows some room.
+              Try Strider on your own workspace
             </h2>
             <p className="lede">
               Free 14-day trial. Windows 10 and 11.

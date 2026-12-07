@@ -4,13 +4,13 @@ import { AUTHOR, AUTHOR_URL, SUPPORT_EMAIL, TRIAL_DAYS } from '../site';
 
 export const metadata: Metadata = {
   title: 'About',
-  description: 'Who makes Strider, why it exists, and the principles it is built on.',
+  description: 'Meet the developer behind Strider, a local-first scrolling window manager for Windows 10 and 11.',
   alternates: { canonical: '/about/' },
 };
 
 export default function About() {
   return (
-    <LegalPage title="About Strider" intro="A scrolling window manager for Windows, made by one developer who wanted one and could not find it.">
+    <LegalPage title="About Strider" intro="Strider grew out of a simple need. More open apps should still leave enough room to work in each one.">
       <h2>What Strider is</h2>
       <p>
         Strider puts every window on one horizontal strip, side by side, each at a width you can work in. Instead of shrinking your windows to fit

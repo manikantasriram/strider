@@ -4,13 +4,13 @@ import { SUPPORT_EMAIL, TRIAL_DAYS } from '../site';
 
 export const metadata: Metadata = {
   title: 'User guide',
-  description: 'How to install Strider, use the strip, stacks, bento and zones, set it up, script it, and get your windows back.',
+  description: 'Install Strider on Windows 10 or 11, arrange apps on the scrolling strip, and learn Bento Grid, custom zones, and keyboard navigation.',
   alternates: { canonical: '/guide/' },
 };
 
 export default function Guide() {
   return (
-    <LegalPage title="User guide" intro="Everything Strider does, in the order you will meet it. Ten minutes to read; the basics take two.">
+    <LegalPage title="User guide" intro="Install Strider, put your first apps on the strip, and choose the shortcuts and layouts that suit your workspace.">
       <nav className="card toc" aria-label="On this page">
         <strong>On this page</strong>
         <ol>

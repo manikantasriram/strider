@@ -1,0 +1,153 @@
+/* Load Tailwind without Preflight so existing native controls keep their defaults. */
+@layer theme, base, components, utilities;
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities);
+
+:root {
+  --bg: #0b1020;
+  --bg-2: #10182b;
+  --surface: #141f35;
+  --surface-2: #202e48;
+  --ink: #f3f6ff;
+  --sub: #b5c2da;
+  --faint: #a1afcb;
+  --line: #26344e;
+  --line-2: #3a4d70;
+  --blue: #91b8ff;
+  --blue-hover: #b7d0ff;
+  --blue-ink: #0b1731;
+  --blue-soft: #568cff26;
+  --amber: #f4c27c;
+  --top-bg: #0b1020f2;
+}
+:root[data-theme='light'] {
+  --bg: #f6f8fd;
+  --bg-2: #edf2fb;
+  --surface: #fff;
+  --surface-2: #e7eefb;
+  --ink: #182540;
+  --sub: #40526f;
+  --faint: #4b5e7c;
+  --line: #dce5f4;
+  --line-2: #bfcee8;
+  --blue: #2358b5;
+  --blue-hover: #173e87;
+  --blue-ink: #fff;
+  --blue-soft: #2358b517;
+  --amber: #8d4e00;
+  --top-bg: #f6f8fdf7;
+}
+
+.home .spotlight {
+  background:
+    radial-gradient(ellipse at 79% 42%, var(--blue-soft), transparent 57%),
+    linear-gradient(180deg, var(--bg), var(--bg-2));
+}
+
+.home .hero .display {
+  font-size: clamp(2.95rem, 5.9vw, 5.9rem);
+  max-width: 10ch;
+  letter-spacing: -.072em;
+  line-height: .98;
+  font-weight: 700;
+}
+
+.hero .hero-os {
+  display: inline;
+  white-space: normal;
+  font-size: 1em;
+  color: var(--blue);
+  background-image: linear-gradient(105deg, #a8d5ff, #9caeff 67%, #d3bdff);
+}
+
+:root[data-theme='light'] .hero .hero-os {
+  background-image: linear-gradient(105deg, #2358b5, #4b3b9b);
+}
+
+.eyebrow {
+  color: var(--faint);
+  font-weight: 650;
+  letter-spacing: .115em;
+}
+
+.home .section-head p,
+.home .hero .lede {
+  text-wrap: pretty;
+}
+
+.home .section-head h2 {
+  max-width: 23ch;
+}
+
+.launch-hero .hero-scene {
+  max-width: 43rem;
+}
+
+.hero-webgl {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  transition: opacity .3s ease;
+  pointer-events: none;
+}
+.hero-scene[data-webgl='true'] .hero-webgl { opacity: 1; }
+.hero-scene[data-webgl='true'] .scene-camera { visibility: hidden; }
+.hero-scene[data-webgl='true'] .scene-floor { opacity: .7; }
+
+.toolkit-card {
+  box-shadow: 0 18px 40px -35px #142750a0;
+}
+
+.toolkit-card svg {
+  color: var(--blue);
+}
+
+.home .tools {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: .75rem;
+  margin: 1rem .375rem .5rem;
+}
+
+.home .tools .tgroup {
+  padding: .75rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+  background: var(--bg-2);
+}
+
+.home .tools button {
+  min-height: 44px;
+}
+
+.home .tier,
+.home .feature-row,
+.doc .toc,
+.home .closing .wrap {
+  box-shadow: 0 16px 44px -36px #142750a0;
+}
+
+.top-actions .btn {
+  min-height: 44px;
+}
+
+.foot a,
+.doc a { overflow-wrap: anywhere; }
+
+@media (max-width: 900px) {
+  .home .hero .display { max-width: 15ch; }
+  .home .tools { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 520px) {
+  .home .tools { grid-template-columns: minmax(0, 1fr); }
+  .home .hero .display { font-size: clamp(2.8rem, 12vw, 3.75rem); }
+}
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .hero-webgl { transition: none; }
+  .home .vs-row,
+  .home .vs-win,
+  .home .faq summary::after { transition: none; }
+}

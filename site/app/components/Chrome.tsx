@@ -40,8 +40,8 @@ export function Header() {
         </nav>
         <div className="top-actions">
           <ThemeToggle />
-          <a className="btn btn-primary btn-small" href="/#pricing">
-            Get Strider
+          <a className="btn btn-primary btn-small" href="/#get">
+            Download
           </a>
           <details className="mobile-menu">
             <summary className="menu-trigger" aria-label="Open navigation">
@@ -96,7 +96,7 @@ export function Footer() {
               <Logo />
               Strider
             </a>
-            <p>A scrolling window manager for Windows 10 and 11. Every window side by side, at a size you can work in.</p>
+            <p>Strider is a scrolling window manager for Windows 10 and 11. Keep your apps in view at the widths you choose.</p>
           </div>
           {FOOT.map((col) => (
             <nav key={col.title} aria-label={col.title}>

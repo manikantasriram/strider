@@ -18,11 +18,19 @@ export default function FeatureLanding({ route }: { route: Route }) {
       <Header />
       <main id="main" className="doc">
         <article className="wrap">
+          <p className="eyebrow">Strider for Windows</p>
           <h1>{title}</h1>
-          <p>{description}</p>
-          {sections.map(([heading, text]) => <section key={heading}><h2>{heading}</h2><p>{text}</p></section>)}
-          <p><a href="/guide/">Read the Strider guide</a> or <a href="/shortcuts/">see the keyboard shortcuts</a>.</p>
-          <DownloadButtons />
+          <p className="intro">{description}</p>
+          {sections.map(([heading, text]) => (
+            <section key={heading}>
+              <h2>{heading}</h2>
+              <p>{text}</p>
+            </section>
+          ))}
+          <div className="cta-row">
+            <DownloadButtons />
+            <a className="btn" href="/guide/">Read the user guide</a>
+          </div>
         </article>
       </main>
       <Footer />
