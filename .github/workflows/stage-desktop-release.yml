@@ -9,6 +9,8 @@ jobs:
   windows:
     runs-on: windows-latest
     steps:
+      - name: Preserve repository line endings
+        run: git config --global core.autocrlf false
       - uses: actions/checkout@v4
         with:
           ref: d0129917c7ed388e50d52fcdbe69d0e7f6b4a1a6
@@ -62,8 +64,8 @@ jobs:
       - name: Verify artifact and update download manifests
         shell: bash
         run: |
-          git apply --check strider-desktop-204.patch
-          git apply --index strider-desktop-204.patch
+          git apply --check --exclude=.github/workflows/windows-release.yml strider-desktop-204.patch
+          git apply --index --exclude=.github/workflows/windows-release.yml strider-desktop-204.patch
           git rm strider-desktop-204.patch
           python - <<'PY'
           from pathlib import Path
