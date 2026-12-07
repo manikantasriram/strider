@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import { JetBrains_Mono, Outfit } from 'next/font/google';
 import { SiteAnalytics } from './components/SiteAnalytics';
+import HashScroll from './components/HashScroll';
 import { ANALYTICS, DESCRIPTION, SITE_URL } from './site';
 import './globals.css';
 
@@ -69,6 +70,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           Skip to content
         </a>
         {children}
+        <HashScroll />
         {/* Vercel Web Analytics and Speed Insights: cookieless, no personal data, no query strings */}
         {ANALYTICS && <SiteAnalytics />}
       </body>
