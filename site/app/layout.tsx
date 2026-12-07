@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from 'next';
 import { Archivo } from 'next/font/google';
-import { Analytics } from '@vercel/analytics/next';
+import { SiteAnalytics } from './components/SiteAnalytics';
 import { ANALYTICS, DESCRIPTION, SITE_URL } from './site';
 import './globals.css';
 
