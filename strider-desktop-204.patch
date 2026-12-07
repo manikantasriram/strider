@@ -1,0 +1,603 @@
+diff --git a/Cargo.lock b/Cargo.lock
+index c43fc561717ecdded73ce6de9634aaacbce20042..f8158ea04db655331f6302e6b8be6ab83bd75576 100644
+--- a/Cargo.lock
++++ b/Cargo.lock
+@@ -3284,14 +3284,14 @@ checksum = "ff7589a1859b09232522bb9edf076ca7fcf14ded96685d3fa629db73023ffbb7"
+ 
+ [[package]]
+ name = "strider"
+-version = "2.0.3"
++version = "2.0.4"
+ dependencies = [
+  "strider-core",
+ ]
+ 
+ [[package]]
+ name = "strider-app"
+-version = "2.0.3"
++version = "2.0.4"
+ dependencies = [
+  "serde",
+  "serde_json",
+@@ -3305,7 +3305,7 @@ dependencies = [
+ 
+ [[package]]
+ name = "strider-core"
+-version = "2.0.3"
++version = "2.0.4"
+ dependencies = [
+  "base64 0.23.1",
+  "hmac",
+@@ -3319,11 +3319,11 @@ dependencies = [
+ 
+ [[package]]
+ name = "strider-layout"
+-version = "2.0.3"
++version = "2.0.4"
+ 
+ [[package]]
+ name = "strider-platform"
+-version = "2.0.3"
++version = "2.0.4"
+ dependencies = [
+  "strider-layout",
+  "windows",
+@@ -3331,7 +3331,7 @@ dependencies = [
+ 
+ [[package]]
+ name = "strider-probe"
+-version = "2.0.3"
++version = "2.0.4"
+ dependencies = [
+  "strider-layout",
+  "strider-platform",
+@@ -3339,7 +3339,7 @@ dependencies = [
+ 
+ [[package]]
+ name = "strider-testwin"
+-version = "2.0.3"
++version = "2.0.4"
+ dependencies = [
+  "windows",
+ ]
+diff --git a/Cargo.toml b/Cargo.toml
+index 097c5708ca7fac7d2678252dedbf74995aef210e..dfffd71bebc3285495d793ea92a0786dce8e51fe 100644
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -11,7 +11,7 @@ members = [
+ ]
+ 
+ [workspace.package]
+-version = "2.0.3"
++version = "2.0.4"
+ edition = "2024"
+ license = "LicenseRef-Proprietary"
+ 
+diff --git a/README.md b/README.md
+index 3cbd71415a5dc1e744f35383fa21b0e33a31c79d..107f2767ec61c8430df8c94558aa1de4b4971d1f 100644
+--- a/README.md
++++ b/README.md
+@@ -7,7 +7,7 @@ size. You move along the strip with the keyboard, mouse wheel or touchpad
+ instead of digging through overlapping windows. It's inspired by PaperWM,
+ niri and ChainYourMac, built natively for Windows.
+ 
+-Version **2.0.3** · Built by [Manikanta Sriram](https://manikantasriram.vercel.app/) · [What's new in 2.0](docs/release-notes-2.0.md)
++Version **2.0.4** · Built by [Manikanta Sriram](https://manikantasriram.vercel.app/) · [What's new in 2.0](docs/release-notes-2.0.md)
+ 
+ ---
+ 
+@@ -71,7 +71,7 @@ Version **2.0.3** · Built by [Manikanta Sriram](https://manikantasriram.vercel.
+ 
+ ## Install
+ 
+-1. Download and run [Strider_2.0.3_x64-setup.exe](https://striderwm.vercel.app/downloads/Strider_2.0.3_x64-setup.exe) (or any newer version). It installs for your account only (no admin rights) into
++1. Download and run [Strider_2.0.4_x64-setup.exe](https://striderwm.vercel.app/downloads/Strider_2.0.4_x64-setup.exe) (or any newer version). It installs for your account only (no admin rights) into
+    `%LOCALAPPDATA%\Strider\` and adds a **Strider** shortcut to the Start menu.
+ 2. Strider starts in the **tray** (bottom-right of the taskbar), and your open windows line up on the strip.
+ 3. From now on it starts with Windows automatically. Turn that off in **Settings → General → Startup** if you prefer.
+@@ -444,7 +444,7 @@ Every change is tested at three levels before it ships.
+ 
+ ## Website, search and launch
+ 
+-The static Next.js site in `site/` includes crawlable comparison and feature pages, an XML sitemap, robots directives, social previews, product and FAQ structured data, and `llms.txt` summaries. Set `NEXT_PUBLIC_GSC_VERIFICATION` for Google Search Console ownership verification.
++The static Next.js site in `site/` uses Tailwind CSS, Motion and a lazily loaded Three.js scene with a static fallback. The website and Windows settings use DM Sans and matching light and dark palettes. The site includes crawlable comparison and feature pages, an XML sitemap, robots directives, social previews, product and FAQ structured data, and `llms.txt` summaries. Set `NEXT_PUBLIC_GSC_VERIFICATION` for Google Search Console ownership verification.
+ 
+ Personal is the configured Dodo product. Pro Duo (2 PCs, $19 launch / $29 regular) and Team (5 PCs, $69 launch / $99 regular) are displayed as planned until their checkout URLs, amounts and activation entitlements are configured. Regional estimates are enabled per country using `STRIDER_PPP_RATE_<COUNTRY>` and optional `STRIDER_PPP_COUPON_<COUNTRY>`. Configure real discount codes in Dodo before advertising them.
+ 
+diff --git a/app/package-lock.json b/app/package-lock.json
+index 6aed81debd02727700827992dae411417d4334c6..916726300dedbbd1551826e7ecb5c2ecff74d8be 100644
+--- a/app/package-lock.json
++++ b/app/package-lock.json
+@@ -1,13 +1,15 @@
+ {
+   "name": "strider-settings",
+-  "version": "2.0.3",
++  "version": "2.0.4",
+   "lockfileVersion": 3,
+   "requires": true,
+   "packages": {
+     "": {
+       "name": "strider-settings",
+-      "version": "2.0.3",
++      "version": "2.0.4",
+       "dependencies": {
++        "@fontsource-variable/dm-sans": "^5.3.1",
++        "@fontsource/jetbrains-mono": "^5.3.1",
+         "@tauri-apps/api": "2.13.0",
+         "lucide-react": "1.73.0",
+         "motion": "14.14.0",
+@@ -20,6 +22,24 @@
+         "vite": "8.4.0"
+       }
+     },
++    "node_modules/@fontsource-variable/dm-sans": {
++      "version": "5.3.1",
++      "resolved": "https://registry.npmjs.org/@fontsource-variable/dm-sans/-/dm-sans-5.3.1.tgz",
++      "integrity": "sha512-0BcrkzE8zG/6tShi1iXIZ2HXRflTtgtKICxRGOOls/+oxrOhDRbDGdmHvRIe4DY6XcDVP6fukIQJGBSmNEygeg==",
++      "license": "OFL-1.1",
++      "funding": {
++        "url": "https://github.com/sponsors/ayuhito"
++      }
++    },
++    "node_modules/@fontsource/jetbrains-mono": {
++      "version": "5.3.1",
++      "resolved": "https://registry.npmjs.org/@fontsource/jetbrains-mono/-/jetbrains-mono-5.3.1.tgz",
++      "integrity": "sha512-3OfoLKmS/+uhTMWUhJRlrzkw/1L0fFQ76nMa6KEa4XooF2vI1h8kFIf2G7LOt9GMiYnXWHBfFKwDjrpjqy/5bQ==",
++      "license": "OFL-1.1",
++      "funding": {
++        "url": "https://github.com/sponsors/ayuhito"
++      }
++    },
+     "node_modules/@oxc-project/types": {
+       "version": "0.160.0",
+       "resolved": "https://registry.npmjs.org/@oxc-project/types/-/types-0.160.0.tgz",
+diff --git a/app/package.json b/app/package.json
+index 5189415810320d721b4f54da7f39f7e64d649a00..2594bff8b9dd9cb8d8688b325227da992cd1952f 100644
+--- a/app/package.json
++++ b/app/package.json
+@@ -1,7 +1,7 @@
+ {
+   "name": "strider-settings",
+   "private": true,
+-  "version": "2.0.3",
++  "version": "2.0.4",
+   "type": "module",
+   "scripts": {
+     "dev": "vite",
+@@ -10,6 +10,8 @@
+     "tauri": "tauri"
+   },
+   "dependencies": {
++    "@fontsource-variable/dm-sans": "^5.3.1",
++    "@fontsource/jetbrains-mono": "^5.3.1",
+     "@tauri-apps/api": "2.13.0",
+     "lucide-react": "1.73.0",
+     "motion": "14.14.0",
+diff --git a/app/src-tauri/tauri.conf.json b/app/src-tauri/tauri.conf.json
+index bc41c0504883c37156bed469375f94eb4c24be1d..9f3c48e0a6a773ea9fc12e0b94d54655f60d673a 100644
+--- a/app/src-tauri/tauri.conf.json
++++ b/app/src-tauri/tauri.conf.json
+@@ -1,7 +1,7 @@
+ {
+   "$schema": "https://schema.tauri.app/config/2",
+   "productName": "Strider",
+-  "version": "2.0.3",
++  "version": "2.0.4",
+   "identifier": "app.strider.wm",
+   "build": {
+     "frontendDist": "../dist",
+@@ -12,19 +12,41 @@
+   "app": {
+     "windows": [],
+     "security": {
+-      "csp": null
++      "csp": {
++        "default-src": "'self'",
++        "connect-src": "'self' ipc: http://ipc.localhost",
++        "img-src": "'self' data: blob:",
++        "font-src": "'self'",
++        "style-src": "'self' 'unsafe-inline'",
++        "object-src": "'none'",
++        "base-uri": "'none'"
++      },
++      "devCsp": {
++        "default-src": "'self'",
++        "connect-src": "'self' ipc: http://ipc.localhost ws://localhost:5174",
++        "img-src": "'self' data: blob:",
++        "font-src": "'self'",
++        "style-src": "'self' 'unsafe-inline'",
++        "object-src": "'none'",
++        "base-uri": "'none'",
++        "script-src": "'self' 'unsafe-inline'"
++      }
+     }
+   },
+   "plugins": {
+     "deep-link": {
+       "desktop": {
+-        "schemes": ["strider"]
++        "schemes": [
++          "strider"
++        ]
+       }
+     }
+   },
+   "bundle": {
+     "active": true,
+-    "targets": ["nsis"],
++    "targets": [
++      "nsis"
++    ],
+     "icon": [
+       "icons/32x32.png",
+       "icons/128x128.png",
+diff --git a/app/src/App.jsx b/app/src/App.jsx
+index d6be5e815987f0f2fbfa22e0c4fcd78c54d4ddaa..00d4864b4fa22f5ba848e5f169919277abd1e126 100644
+--- a/app/src/App.jsx
++++ b/app/src/App.jsx
+@@ -168,7 +168,7 @@ export default function App() {
+   return (
+     <MotionConfig transition={SPRING} reducedMotion="user">
+     <div className="shell">
+-      <nav className="side">
++      <nav className="side" aria-label="Strider settings">
+         <div className="brand">
+           <StripMark />
+           <div>
+@@ -198,14 +198,14 @@ export default function App() {
+         <div className="side-foot">
+           {!isTauri && <div className="preview-tag">Browser preview: sample data</div>}
+           <div className="side-version">Strider {boot.version}</div>
+-          <div className={`save-status ${error ? 'bad' : ''}`}>{error ?? status}</div>
++          <div className={`save-status ${error ? 'bad' : ''}`} role="status">{error ?? status}</div>
+         </div>
+       </nav>
+ 
+       <main className="content">
+         {license && !license.allowed && page !== 'license' && (
+           <div className="banner" role="alert">
+-            <span>{license.status.state === 'expired' ? 'Your free trial has ended, so tiling is paused and your windows are back where they were.' : 'Strider needs to check your licence, so tiling is paused.'}</span>
++            <span>{license.status.state === 'expired' ? 'Your trial has ended. Activate a licence to resume tiling.' : 'Strider needs to check your licence, so tiling is paused.'}</span>
+             <button className="btn primary" onClick={() => setPage('license')}>{license.status.state === 'expired' ? 'Buy or enter key' : 'Check licence'}</button>
+           </div>
+         )}
+@@ -287,7 +287,7 @@ function Tour({ license, setPage, onDone }) {
+ function Skeleton() {
+   return (
+     <div className="shell" aria-busy="true" aria-label="Loading settings">
+-      <nav className="side">
++      <nav className="side" aria-label="Strider settings">
+         <div className="sk sk-brand" />
+         {PAGES.map((p) => <div key={p.id} className="sk sk-nav" />)}
+       </nav>
+diff --git a/app/src/api.js b/app/src/api.js
+index 7d8a62eb42dc3dd57d6c4f2c2371c2f138765d92..5b1b2c4fc14d9aa7aec98d08d21c945358ba6685 100644
+--- a/app/src/api.js
++++ b/app/src/api.js
+@@ -123,7 +123,7 @@ const mock = {
+     defaults: Object.fromEntries(ACTIONS.map(([id, , d]) => [id, d])),
+     autostart: mockAutostart,
+     settingsPath: 'C:\\Users\\you\\AppData\\Roaming\\Strider\\settings.json',
+-    version: '1.0.0 (browser preview)',
++    version: '2.0.4 (browser preview)',
+     showTour: new URLSearchParams(location.search).has('tour'),
+     capsKeys: [['Left', 'focus left'], ['Right', 'focus right'], ['A', 'move left'], ['D', 'move right'], ['R', 'cycle width'], ['F', 'full width'], ['B', 'bento grid / pop out all'], ['U', 'undo the last layout change'], ['O', 'overview: see every window'], ['Space', 'jump search: find any window'], ['1', 'jump']],
+   }),
+diff --git a/app/src/main.jsx b/app/src/main.jsx
+index 3754b7253bc441228f55c56a56b5179fcafc1980..c64e8b8c80a90bdc9af6f96248225759052dd076 100644
+--- a/app/src/main.jsx
++++ b/app/src/main.jsx
+@@ -1,6 +1,8 @@
+ import { StrictMode } from 'react'
+ import { createRoot } from 'react-dom/client'
+ import App from './App.jsx'
++import '@fontsource-variable/dm-sans/wght.css'
++import '@fontsource/jetbrains-mono/latin-400.css'
+ import './styles.css'
+ 
+ createRoot(document.getElementById('root')).render(
+diff --git a/app/src/styles.css b/app/src/styles.css
+index 3751a9c55946f46c519f11c20cca8614441ea1a7..87c226fbb163da69bfb4d2f1443d0db8fb260394 100644
+--- a/app/src/styles.css
++++ b/app/src/styles.css
+@@ -3,32 +3,32 @@
+    spring motion. Light and dark follow the system. */
+ 
+ :root {
+-  --win: #ececee;
+-  --side: rgba(236, 236, 238, .72);
+-  --content: #f5f5f7;
++  --win: #edf2fb;
++  --side: #e7eefbf2;
++  --content: #f6f8fd;
+   --card: #ffffff;
+-  --card-line: rgba(0, 0, 0, .075);
+-  --sep: rgba(0, 0, 0, .07);
+-  --text: #1d1d1f;
+-  --sub: #6e6e73;
+-  --faint: #a1a1a6;
+-  --accent: #0a7cff;
++  --card-line: #dce5f4;
++  --sep: #dce5f4;
++  --text: #182540;
++  --sub: #40526f;
++  --faint: #4b5e7c;
++  --accent: #2358b5;
+   --accent-ink: #ffffff;
+-  --accent-soft: rgba(10, 124, 255, .12);
++  --accent-soft: #2358b51f;
+   --fill: rgba(120, 120, 128, .12);
+   --fill-strong: rgba(120, 120, 128, .2);
+   --chip: #ffffff;
+   --seg: #ffffff;
+   --chip-line: rgba(0, 0, 0, .12);
+-  --good: #1f9d47;
++  --good: #17703b;
+   --good-bg: rgba(52, 199, 89, .14);
+   --warn: #a05a00;
+   --warn-bg: rgba(255, 159, 10, .16);
+   --bad: #d70015;
+   --bad-bg: rgba(255, 59, 48, .12);
+   --track: rgba(120, 120, 128, .28);
+-  --shadow: 0 1px 2px rgba(0, 0, 0, .06), 0 0 0 .5px rgba(0, 0, 0, .06);
+-  --shadow-up: 0 8px 28px rgba(0, 0, 0, .12), 0 0 0 .5px rgba(0, 0, 0, .08);
++  --shadow: 0 1px 2px #1729570a, 0 0 0 1px #dce5f4;
++  --shadow-up: 0 12px 32px #1729571f, 0 0 0 1px #dce5f4;
+   --radius: 12px;
+   --ease: cubic-bezier(.2, .8, .2, 1);
+   --spring: cubic-bezier(.3, 1.35, .5, 1);
+@@ -37,21 +37,22 @@
+ 
+ @media (prefers-color-scheme: dark) {
+   :root {
+-    --win: #1c1c1e;
+-    --side: rgba(30, 30, 32, .6);
+-    --content: #1e1e20;
+-    --card: #2a2a2d;
+-    --card-line: rgba(255, 255, 255, .06);
+-    --sep: rgba(255, 255, 255, .07);
+-    --text: #f5f5f7;
+-    --sub: #98989f;
+-    --faint: #636366;
+-    --accent: #0a84ff;
+-    --accent-soft: rgba(10, 132, 255, .2);
+-    --fill: rgba(120, 120, 128, .2);
++    --win: #0b1020;
++    --side: #10182bf2;
++    --content: #0b1020;
++    --card: #141f35;
++    --card-line: #26344e;
++    --sep: #26344e;
++    --text: #f3f6ff;
++    --sub: #b5c2da;
++    --faint: #a1afcb;
++    --accent: #91b8ff;
++    --accent-ink: #0b1731;
++    --accent-soft: #568cff26;
++    --fill: #202e48;
+     --fill-strong: rgba(120, 120, 128, .32);
+-    --chip: #3a3a3d;
+-    --seg: #636366;
++    --chip: #202e48;
++    --seg: #324363;
+     --chip-line: rgba(255, 255, 255, .1);
+     --good: #32d74b;
+     --good-bg: rgba(50, 215, 75, .14);
+@@ -60,8 +61,8 @@
+     --bad: #ff6961;
+     --bad-bg: rgba(255, 69, 58, .16);
+     --track: rgba(120, 120, 128, .4);
+-    --shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 0 0 .5px rgba(255, 255, 255, .05);
+-    --shadow-up: 0 10px 34px rgba(0, 0, 0, .45), 0 0 0 .5px rgba(255, 255, 255, .08);
++    --shadow: 0 1px 2px #03050d80, 0 0 0 1px #26344e;
++    --shadow-up: 0 12px 34px #080b19ad, 0 0 0 1px #3a4d70;
+     color-scheme: dark;
+   }
+ }
+@@ -72,7 +73,7 @@ html, body, #root { height: 100%; margin: 0; }
+ body {
+   background: var(--win);
+   color: var(--text);
+-  font: 13.5px/1.42 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
++  font: 13.5px/1.42 "DM Sans Variable", "Segoe UI", system-ui, sans-serif;
+   letter-spacing: -.003em;
+   -webkit-font-smoothing: antialiased;
+   user-select: none;
+@@ -100,7 +101,7 @@ button, select, input { font: inherit; color: inherit; }
+ .mark { width: 30px; height: 30px; flex: none; }
+ .mark-on { fill: var(--accent); }
+ .mark-dim { fill: var(--sub); opacity: .45; }
+-.brand-name { font: 650 15px/1.2 "Segoe UI Variable Display", "Segoe UI", sans-serif; letter-spacing: -.01em; }
++.brand-name { font: 650 15px/1.2 "DM Sans Variable", "Segoe UI", system-ui, sans-serif; letter-spacing: -.01em; }
+ .brand-sub { color: var(--sub); font-size: 12px; display: flex; align-items: center; gap: 6px; }
+ .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--good); box-shadow: 0 0 0 3px var(--good-bg); }
+ .dot.off { background: var(--faint); box-shadow: none; }
+@@ -146,7 +147,7 @@ button, select, input { font: inherit; color: inherit; }
+ .content { overflow-y: auto; background: var(--content); position: relative; scroll-behavior: smooth; overscroll-behavior: contain; }
+ .page { width: 100%; max-width: 980px; margin-inline: auto; padding: 26px clamp(18px, 4vw, 48px) 56px; will-change: transform, opacity; }
+ .page-head { margin-bottom: 22px; }
+-.page-head h1 { font: 700 26px/1.15 "Segoe UI Variable Display", "Segoe UI", sans-serif; letter-spacing: -.02em; margin: 0 0 6px; }
++.page-head h1 { font: 700 26px/1.15 "DM Sans Variable", "Segoe UI", system-ui, sans-serif; letter-spacing: -.02em; margin: 0 0 6px; }
+ .page-head p { margin: 0; color: var(--sub); max-width: 64ch; font-size: 13.5px; }
+ 
+ .section { margin-bottom: 26px; }
+@@ -215,7 +216,7 @@ select {
+ }
+ .warn { color: var(--warn); font-size: 12px; }
+ kbd {
+-  font: 600 11.5px "Segoe UI Variable Text", "Segoe UI", sans-serif; padding: 1px 6px; border-radius: 5px;
++  font: 600 11.5px "DM Sans Variable", "Segoe UI", system-ui, sans-serif; padding: 1px 6px; border-radius: 5px;
+   background: var(--chip); border: .5px solid var(--chip-line); box-shadow: 0 1px 0 var(--chip-line);
+ }
+ 
+@@ -262,7 +263,7 @@ kbd {
+ input.color { width: 44px; height: 26px; border: .5px solid var(--chip-line); border-radius: 7px; padding: 2px; background: var(--chip); }
+ 
+ .plain { margin: 0; padding: 12px 16px 12px 34px; display: grid; gap: 6px; }
+-.mono { font-family: "Cascadia Mono", Consolas, monospace; font-size: 12.5px; }
++.mono { font-family: "JetBrains Mono", Consolas, monospace; font-size: 12.5px; }
+ .small { font-size: 11.5px; color: var(--sub); }
+ 
+ button:focus-visible, select:focus-visible, input[type=range]:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--accent-soft), 0 0 0 1px var(--accent); }
+@@ -283,7 +284,7 @@ button { transition: background-color 140ms var(--ease), color 140ms var(--ease)
+   padding: 30px 18px 24px; margin: 0 0 26px; border-radius: var(--radius); background: var(--card); box-shadow: var(--shadow);
+ }
+ .about-card .mark { width: 64px; height: 64px; }
+-.about-name { font: 700 22px "Segoe UI Variable Display", "Segoe UI", sans-serif; letter-spacing: -.02em; }
++.about-name { font: 700 22px "DM Sans Variable", "Segoe UI", system-ui, sans-serif; letter-spacing: -.02em; }
+ .about-version { display: inline-block; font-size: 12px; font-weight: 500; color: var(--sub); margin-left: 6px; padding: 1px 8px; border-radius: 999px; background: var(--fill); vertical-align: 3px; }
+ 
+ /* zones */
+@@ -319,7 +320,7 @@ button { transition: background-color 140ms var(--ease), color 140ms var(--ease)
+ .license-card { padding: 22px 24px; border-radius: var(--radius); background: var(--card); box-shadow: var(--shadow); margin-bottom: 26px; display: grid; gap: 10px; }
+ .license-card.expired, .license-card.checkOverdue { box-shadow: 0 0 0 1.5px var(--warn), var(--shadow); }
+ .license-card.licensed { box-shadow: 0 0 0 1.5px var(--good), var(--shadow); }
+-.license-headline { font: 700 21px "Segoe UI Variable Display", "Segoe UI", sans-serif; letter-spacing: -.015em; }
++.license-headline { font: 700 21px "DM Sans Variable", "Segoe UI", system-ui, sans-serif; letter-spacing: -.015em; }
+ .license-detail { color: var(--sub); line-height: 1.5; }
+ .trial-bar { height: 6px; border-radius: 3px; background: var(--fill); overflow: hidden; }
+ .trial-fill { height: 100%; background: var(--accent); border-radius: 3px; }
+@@ -327,7 +328,7 @@ button { transition: background-color 140ms var(--ease), color 140ms var(--ease)
+ .price-now { font-size: 20px; font-weight: 700; }
+ .price-was { text-decoration: line-through; color: var(--sub); margin-left: 6px; }
+ .key-form { gap: 10px; }
+-.key-input { flex: 1; width: auto; font-family: "Cascadia Mono", Consolas, monospace; font-size: 14px; letter-spacing: .04em; padding: 7px 10px; }
++.key-input { flex: 1; width: auto; font-family: "JetBrains Mono", Consolas, monospace; font-size: 14px; letter-spacing: .04em; padding: 7px 10px; }
+ .form-error { color: var(--bad); margin: -14px 0 20px 4px; }
+ 
+ /* ---- Windows page: the live strip -------------------------------------- */
+@@ -422,7 +423,7 @@ button { transition: background-color 140ms var(--ease), color 140ms var(--ease)
+ .tour-backdrop { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; background: rgba(0, 0, 0, .38); backdrop-filter: blur(6px); }
+ .tour-card { width: min(460px, calc(100vw - 40px)); padding: 26px 26px 20px; border-radius: 16px; background: var(--card); box-shadow: var(--shadow-up); display: grid; gap: 10px; }
+ .tour-step { font-size: 12px; font-weight: 600; color: var(--accent); }
+-.tour-title { margin: 0; font: 700 22px/1.2 "Segoe UI Variable Display", "Segoe UI", sans-serif; letter-spacing: -.015em; }
++.tour-title { margin: 0; font: 700 22px/1.2 "DM Sans Variable", "Segoe UI", system-ui, sans-serif; letter-spacing: -.015em; }
+ .tour-body { margin: 0; color: var(--sub); line-height: 1.55; font-size: 14px; }
+ .tour-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 10px; }
+ .tour-dots { display: flex; gap: 6px; }
+@@ -434,4 +435,23 @@ button { transition: background-color 140ms var(--ease), color 140ms var(--ease)
+ .preset-card:hover { box-shadow: 0 0 0 1.5px var(--accent); }
+ .preset-name { font-weight: 600; }
+ .preset-sub { font-size: 12px; color: var(--sub); line-height: 1.4; }
+-.swatch { display: inline-block; width: 11px; height: 11px; border-radius: 3px; vertical-align: -1px; box-shadow: 0 0 0 .5px var(--chip-line); }
+\ No newline at end of file
++.swatch { display: inline-block; width: 11px; height: 11px; border-radius: 3px; vertical-align: -1px; box-shadow: 0 0 0 .5px var(--chip-line); }
++/* Match the web palette and keep controls legible in both system themes. */
++.brand {
++  margin-bottom: 8px;
++  padding: 12px;
++  border-radius: 12px;
++  background: linear-gradient(135deg, var(--accent-soft), transparent 75%);
++}
++
++.page-head h1 { letter-spacing: -.04em; }
++
++.side .nav:focus-visible,
++.content button:focus-visible,
++.content input:focus-visible,
++.content select:focus-visible {
++  outline: 2px solid var(--accent);
++  outline-offset: 2px;
++}
++
++.side-foot { overflow-wrap: anywhere; }
+diff --git a/site/app/components/ProductSchema.tsx b/site/app/components/ProductSchema.tsx
+index aadec00ef6fead059714c0429ac4286cb53a0628..5a875d6c32379de69867e03ce4330cc258260b0e 100644
+--- a/site/app/components/ProductSchema.tsx
++++ b/site/app/components/ProductSchema.tsx
+@@ -1,4 +1,4 @@
+-import { DESCRIPTION, DOWNLOAD_URL, LAUNCH_ENDS, LAUNCH_PRICE, PRICE, SITE_URL } from '../site';
++import { APP_VERSION, DESCRIPTION, DOWNLOAD_URL, LAUNCH_ENDS, LAUNCH_PRICE, PRICE, SITE_URL } from '../site';
+ 
+ export const productFaq = [
+   ['How do I install Strider?', 'Download the Windows x64 installer and run it on Windows 10 (1809 or later) or Windows 11. Strider opens from the system tray.'],
+@@ -18,7 +18,7 @@ export default function ProductSchema() {
+       name: 'Strider',
+       operatingSystem: 'Windows 10, Windows 11 (x64)',
+       applicationCategory: 'UtilitiesApplication',
+-      softwareVersion: '2.0.3',
++      softwareVersion: APP_VERSION,
+       description: DESCRIPTION,
+       url: SITE_URL,
+       downloadUrl: new URL(DOWNLOAD_URL, SITE_URL).toString(),
+diff --git a/site/app/guide/page.tsx b/site/app/guide/page.tsx
+index 6c3433b020f1449689aaee42a865edbcc1656f02..46c707e3136ca9c837213f9100ad82d3e68ea24b 100644
+--- a/site/app/guide/page.tsx
++++ b/site/app/guide/page.tsx
+@@ -35,7 +35,7 @@ export default function Guide() {
+       </p>
+       <p>You need Windows 10 (version 1809 or later) or Windows 11 on a 64-bit PC. Everything is free for {TRIAL_DAYS} days.</p>
+ 
+-      <p>Compare the installer’s SHA-256 with the <a href="/downloads/SHA256SUMS.txt">published checksum</a>. In PowerShell, run <code>Get-FileHash .\Strider_2.0.3_x64-setup.exe -Algorithm SHA256</code>.</p>
++      <p>Compare the installer’s SHA-256 with the <a href="/downloads/SHA256SUMS.txt">published checksum</a>. In PowerShell, run <code>Get-FileHash .\Strider_2.0.4_x64-setup.exe -Algorithm SHA256</code>.</p>
+ 
+       <h2 id="strip">2. The strip</h2>
+       <p>
+diff --git a/site/app/release-notes/page.tsx b/site/app/release-notes/page.tsx
+index 2f28dc69446f698ca67799c8795b05e491ba1b0a..4f4aef74502d81da02b5a40679d6c6453109dc19 100644
+--- a/site/app/release-notes/page.tsx
++++ b/site/app/release-notes/page.tsx
+@@ -8,6 +8,23 @@ export const metadata: Metadata = {
+ };
+ 
+ const RELEASES: { version: string; date: string; items: string[] }[] = [
++  {
++    version: '2.0.4',
++    date: '8 December 2026',
++    items: [
++      'Settings now uses DM Sans and the same light and dark colours as the Strider website.',
++      'Keyboard focus is easier to see in Settings. System reduced-motion preferences remain supported.',
++      'The Windows WebView limits scripts, images, fonts and network connections to the sources the app needs.',
++    ],
++  },
++  {
++    version: '2.0.3',
++    date: '7 December 2026',
++    items: [
++      'Restored the full 14-day trial and direct Windows download.',
++      'Updated the licence checks and limited the Personal licence to one active PC.',
++    ],
++  },
+   {
+     version: '2.0.2',
+     date: '7 December 2026',
+diff --git a/site/app/site.ts b/site/app/site.ts
+index 27d3dd05181fe9f7f7726443ba18553e82ff1b58..a65427ca7452916582b2dd65ddcc12434e014770 100644
+--- a/site/app/site.ts
++++ b/site/app/site.ts
+@@ -23,7 +23,8 @@ export const PROVIDER = PAYMENT_PROVIDER || 'our payment provider';
+ export const PROVIDER_START = PAYMENT_PROVIDER || 'Our payment provider';
+ 
+ /** Direct download of the NSIS installer for Windows x64. */
+-export const DOWNLOAD_URL = process.env.NEXT_PUBLIC_DOWNLOAD_URL || '/downloads/Strider_2.0.3_x64-setup.exe';
++export const APP_VERSION = '2.0.4';
++export const DOWNLOAD_URL = process.env.NEXT_PUBLIC_DOWNLOAD_URL || `/downloads/Strider_${APP_VERSION}_x64-setup.exe`;
+ 
+ /** The 30-second product video (an .mp4 in public/media). Empty = a placeholder pointing to the live demo. */
+ export const VIDEO_SRC = process.env.NEXT_PUBLIC_VIDEO_SRC || '';
+diff --git a/site/public/llms-full.txt b/site/public/llms-full.txt
+index 94898de395769eae50d967bc7470b35e8262ec6d..b9d9a3f197b5edad67c987901371461c765ac415 100644
+--- a/site/public/llms-full.txt
++++ b/site/public/llms-full.txt
+@@ -3,7 +3,7 @@
+ > Strider is a scrolling window manager for Windows 10 (1809+) and Windows 11 x64. It arranges windows in a horizontal strip and also supports Bento Grid and custom snapping zones.
+ 
+ - [Website and pricing](https://striderwm.vercel.app/)
+-- [Download Strider 2.0.3 for Windows](https://striderwm.vercel.app/downloads/Strider_2.0.3_x64-setup.exe)
++- [Download Strider 2.0.4 for Windows](https://striderwm.vercel.app/downloads/Strider_2.0.4_x64-setup.exe)
+ - [Installer SHA-256](https://striderwm.vercel.app/downloads/SHA256SUMS.txt)
+ - [User guide](https://striderwm.vercel.app/guide/)
+ - [Keyboard shortcuts](https://striderwm.vercel.app/shortcuts/)
+diff --git a/site/public/llms.txt b/site/public/llms.txt
+index c0032c14622cc329cfce1b5f7115f3d1153bc9c8..9308ae325dc8040eda59480780a17a146e11ad3e 100644
+--- a/site/public/llms.txt
++++ b/site/public/llms.txt
+@@ -3,7 +3,7 @@
+ > Strider is a scrolling window manager for Windows 10 (1809+) and Windows 11 x64. It arranges windows in a horizontal strip and also supports Bento Grid and custom snapping zones.
+ 
+ - [Website and pricing](https://striderwm.vercel.app/)
+-- [Download Strider 2.0.3 for Windows](https://striderwm.vercel.app/downloads/Strider_2.0.3_x64-setup.exe)
++- [Download Strider 2.0.4 for Windows](https://striderwm.vercel.app/downloads/Strider_2.0.4_x64-setup.exe)
+ - [Installer SHA-256](https://striderwm.vercel.app/downloads/SHA256SUMS.txt)
+ - [User guide](https://striderwm.vercel.app/guide/)
+ - [Keyboard shortcuts](https://striderwm.vercel.app/shortcuts/)
