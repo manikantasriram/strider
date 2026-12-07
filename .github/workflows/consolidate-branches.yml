@@ -1,0 +1,52 @@
+name: Consolidate release branches
+on:
+  push:
+    branches: [strider-trial-build]
+    paths: [.github/workflows/consolidate-branches.yml]
+permissions:
+  contents: write
+  pull-requests: read
+jobs:
+  consolidate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Archive old branch tips and keep main and develop
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          branches="$(mktemp)"
+          git ls-remote --branches origin > "$branches"
+          grep -q $'\trefs/heads/main$' "$branches"
+          grep -q $'\trefs/heads/develop$' "$branches"
+          gh pr list --state open --repo "$GITHUB_REPOSITORY" --json headRefName,baseRefName \
+            --jq '.[] | .headRefName,.baseRefName' > "$branches.open"
+          while IFS=$'\t' read -r sha ref; do
+            name="${ref#refs/heads/}"
+            case "$name" in main|develop) continue;; esac
+            if grep -Fxq "$name" "$branches.open"; then
+              echo "Stopping before removing a branch used by an open pull request: $name"
+              exit 1
+            fi
+          done < "$branches"
+          while IFS=$'\t' read -r sha ref; do
+            name="${ref#refs/heads/}"
+            case "$name" in main|develop) continue;; esac
+            archive="refs/tags/branch-archive/2026-12-08/$name"
+            git fetch --no-tags origin "$ref"
+            test "$(git rev-parse FETCH_HEAD)" = "$sha"
+            existing="$(git ls-remote --refs origin "$archive" | cut -f1)"
+            if [ -z "$existing" ]; then
+              git push origin "$sha:$archive"
+            else
+              test "$existing" = "$sha"
+            fi
+            test "$(git ls-remote --refs origin "$archive" | cut -f1)" = "$sha"
+            git push --force-with-lease="$ref:$sha" origin ":$ref"
+          done < "$branches"
+          git ls-remote --branches origin | cut -f2 | sort | tee "$branches.final"
+          test "$(cat "$branches.final")" = $'refs/heads/develop\nrefs/heads/main'
