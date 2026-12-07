@@ -80,6 +80,10 @@ fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
 fn license_labels(state: &LicenseState) -> (String, String) {
     let v = env!("CARGO_PKG_VERSION");
     match state {
+        LicenseState::Trial { days_left } => (
+            format!("Buy Strider ({days_left} day(s) of trial left)…"),
+            format!("Strider {v} · trial, {days_left} day(s) left"),
+        ),
         LicenseState::Expired => (
             "Buy Strider / enter licence key…".into(),
             format!("Strider {v} · activation required"),
@@ -114,19 +118,35 @@ fn enforce(app: &AppHandle) {
     let _ = app.emit("license-changed", payload);
 }
 
-/// Once a minute: note the time (clock-rollback guard), re-check a licence
-/// online at most once a day, and apply the result.
+/// Check for expiry each second. Persist time once per minute and refresh
+/// active licences when a daily online check is due.
 fn start_license_watch(app: AppHandle) {
     std::thread::Builder::new()
         .name("strider-licence".into())
         .spawn(move || {
+            let tick = std::time::Duration::from_millis(license_tick_ms());
+            let mut last_save = std::time::Instant::now();
+            let mut last_attempt = None::<std::time::Instant>;
+            let mut previous = None;
             loop {
-                let mut copy = lock(&app.state::<StriderApp>().license).clone();
-                copy.touch(strider_core::license_now());
-                copy.revalidate(); // network only when due; offline is fine
-                *lock(&app.state::<StriderApp>().license) = copy;
-                enforce(&app);
-                std::thread::sleep(std::time::Duration::from_millis(license_tick_ms()));
+                let st = app.state::<StriderApp>();
+                let state = lock(&st.license).state();
+                if previous.as_ref() != Some(&state) {
+                    enforce(&app);
+                    previous = Some(state);
+                }
+                if last_attempt.is_none_or(|then| then.elapsed().as_secs() >= 60) {
+                    let changed = lock(&st.license).revalidate();
+                    if changed {
+                        enforce(&app);
+                    }
+                    last_attempt = Some(std::time::Instant::now());
+                }
+                if last_save.elapsed().as_secs() >= 60 {
+                    lock(&st.license).touch(strider_core::license_now());
+                    last_save = std::time::Instant::now();
+                }
+                std::thread::sleep(tick);
             }
         })
         .ok();
@@ -141,7 +161,7 @@ fn license_tick_ms() -> u64 {
     {
         return ms;
     }
-    60_000
+    1_000
 }
 
 #[tauri::command]
@@ -152,12 +172,15 @@ fn license_status(state: State<StriderApp>) -> LicensePayload {
 /// Activate a key. The network call runs without holding the lock.
 #[tauri::command]
 async fn license_activate(app: AppHandle, key: String) -> Result<LicensePayload, String> {
-    let mut copy = lock(&app.state::<StriderApp>().license).clone();
-    let result = tauri::async_runtime::spawn_blocking(move || copy.activate(&key).map(|_| copy))
-        .await
-        .map_err(|e| e.to_string())??;
-    let payload = license_payload(&result);
-    *lock(&app.state::<StriderApp>().license) = result;
+    let worker = app.clone();
+    let payload = tauri::async_runtime::spawn_blocking(move || {
+        let st = worker.state::<StriderApp>();
+        let mut licence = lock(&st.license);
+        licence.activate(&key)?;
+        Ok::<_, String>(license_payload(&licence))
+    })
+    .await
+    .map_err(|e| e.to_string())??;
     enforce(&app);
     Ok(payload)
 }
@@ -165,15 +188,15 @@ async fn license_activate(app: AppHandle, key: String) -> Result<LicensePayload,
 /// Check the licence online now (the "Check now" button).
 #[tauri::command]
 async fn license_refresh(app: AppHandle) -> Result<LicensePayload, String> {
-    let mut copy = lock(&app.state::<StriderApp>().license).clone();
-    let result = tauri::async_runtime::spawn_blocking(move || {
-        copy.revalidate_now();
-        copy
+    let worker = app.clone();
+    let payload = tauri::async_runtime::spawn_blocking(move || {
+        let st = worker.state::<StriderApp>();
+        let mut licence = lock(&st.license);
+        licence.revalidate_now();
+        Ok::<_, String>(license_payload(&licence))
     })
     .await
-    .map_err(|e| e.to_string())?;
-    let payload = license_payload(&result);
-    *lock(&app.state::<StriderApp>().license) = result;
+    .map_err(|e| e.to_string())??;
     enforce(&app);
     Ok(payload)
 }
@@ -181,12 +204,15 @@ async fn license_refresh(app: AppHandle) -> Result<LicensePayload, String> {
 /// Release this PC's activation so the key can be used on another PC.
 #[tauri::command]
 async fn license_deactivate(app: AppHandle) -> Result<LicensePayload, String> {
-    let mut copy = lock(&app.state::<StriderApp>().license).clone();
-    let result = tauri::async_runtime::spawn_blocking(move || copy.deactivate().map(|_| copy))
-        .await
-        .map_err(|e| e.to_string())??;
-    let payload = license_payload(&result);
-    *lock(&app.state::<StriderApp>().license) = result;
+    let worker = app.clone();
+    let payload = tauri::async_runtime::spawn_blocking(move || {
+        let st = worker.state::<StriderApp>();
+        let mut licence = lock(&st.license);
+        licence.deactivate()?;
+        Ok::<_, String>(license_payload(&licence))
+    })
+    .await
+    .map_err(|e| e.to_string())??;
     enforce(&app);
     Ok(payload)
 }

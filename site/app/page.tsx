@@ -1,13 +1,15 @@
+import ProductSchema, { productFaq } from './components/ProductSchema';
 import { Footer, Header } from './components/Chrome';
 import StripDemo from './components/StripDemo';
 import Versus from './components/Versus';
 import Keys from './components/Keys';
 import TourVideo from './components/TourVideo';
 import { BentoArt, StacksArt, StripArt, WidthsArt, ZonesArt, icons } from './components/Diagrams';
-import { BuyButton, DownloadButtons } from './components/GetButtons';
-import LaunchPrice, { LaunchNote } from './components/LaunchPrice';
+import { DownloadButtons } from './components/GetButtons';
+import StriderPricing from './components/StriderPricing';
+import { landingPages } from './landing-pages';
 import { SHORTCUT_GROUPS } from './shortcuts-data';
-import { PROVIDER, LAUNCH_BUYERS, SUPPORT_EMAIL } from './site';
+import { PROVIDER, SUPPORT_EMAIL } from './site';
 
 const Check = (
   <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
@@ -144,7 +146,7 @@ const FAQ: { q: string; a: React.ReactNode }[] = [
     q: 'How do I download and activate Strider?',
     a: (
       <p>
-        Complete checkout with Dodo Payments to get the Windows installer. After installation, open Settings → Licence and enter the key from your receipt email.
+        Download the Windows installer to start your 14-day trial. To keep using Strider, buy a licence from Dodo Payments and enter the key from your receipt under Settings → Licence.
       </p>
     ),
   },
@@ -199,6 +201,7 @@ export default function Home() {
     <>
       <Header />
       <main id="main">
+        <ProductSchema />
         <section className="hero" aria-labelledby="hero-title">
           <div className="wrap">
             <a href="/release-notes/" className="release">
@@ -206,7 +209,7 @@ export default function Home() {
             </a>
             <span className="eyebrow">Scrolling window manager for Windows</span>
             <h1 id="hero-title" className="display">
-              Every window gets room to breathe.
+              Strider for Windows
             </h1>
             <p className="lede">
               Strider lines your windows up on one endless strip, each at a size you can actually work in. Open ten apps or forty: none of them shrinks,
@@ -218,7 +221,7 @@ export default function Home() {
                 Try the live demo
               </a>
             </div>
-            <p className="cta-note">One payment. Download after checkout. Windows 10 and 11.</p>
+            <p className="cta-note">Free 14-day trial. Windows 10 and 11.</p>
           </div>
           <Depth />
         </section>
@@ -382,56 +385,50 @@ export default function Home() {
           </div>
         </section>
 
+        <section aria-labelledby="comparison-title">
+          <div className="wrap">
+            <h2 id="comparison-title">Compare Windows window managers</h2>
+            <div className="table-scroll">
+              <table>
+                <thead><tr><th scope="col">App</th><th scope="col">Layout</th><th scope="col">Setup</th></tr></thead>
+                <tbody>
+                  <tr><th scope="row">Strider</th><td>Scrolling strip, Bento Grid and Zones</td><td>Native Settings with per-app rules</td></tr>
+                  <tr><th scope="row">GlazeWM</th><td>Automatic tiling workspaces</td><td>YAML configuration</td></tr>
+                  <tr><th scope="row">komorebi</th><td>Automatic tiling with multiple layout modes</td><td>Configuration and command-line tooling</td></tr>
+                  <tr><th scope="row">Microsoft FancyZones</th><td>Manual snapping to predefined zones</td><td>PowerToys layout editor</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <ul>
+              {Object.entries(landingPages).map(([path, [title]]) => <li key={path}><a href={`/${path}/`}>{title}</a></li>)}
+            </ul>
+          </div>
+        </section>
+
+        <section aria-labelledby="safety-title">
+          <div className="wrap">
+            <h2 id="safety-title">Your windows and data stay yours</h2>
+            <p>Strider restores your windows when you quit and does not inject code into other apps. The desktop app does not collect telemetry. Dodo Payments handles purchases and licence checks.</p>
+            <p>Windows may show a SmartScreen prompt for the unsigned installer. Check the SHA-256 checksum from the <a href="/guide/">installation guide</a> before you run it.</p>
+          </div>
+        </section>
+
+        <section aria-labelledby="install-faq">
+          <div className="wrap">
+            <h2 id="install-faq">Installing and licensing Strider</h2>
+            {productFaq.map(([question, answer]) => <details key={question}><summary>{question}</summary><p>{answer}</p></details>)}
+          </div>
+        </section>
+
         <section id="pricing" aria-labelledby="pricing-title">
           <div className="wrap">
             <div className="section-head">
               <span className="eyebrow">Pricing</span>
               <h2 id="pricing-title">One payment, no subscription.</h2>
-              <p className="lede">Pay once for Strider. Your purchase includes the Windows installer and a licence for one PC.</p>
+              <p className="lede">Try Strider free for 14 days. One payment keeps it running on one PC.</p>
             </div>
-            <div className="card price-box">
-              <div className="price-main">
-                <h3>Strider licence</h3>
-                <div className="price">
-                  <LaunchPrice />
-                </div>
-                <div className="launch-note">
-                  <LaunchNote buyers={LAUNCH_BUYERS} />
-                </div>
-                <div className="cta-row">
-                  <BuyButton primary />
-                </div>
-                <p className="cta-note">Secure checkout by {PROVIDER}, which handles payment, tax and your receipt.</p>
-              </div>
-              <div className="price-side">
-                <ul className="checks">
-                  <li>
-                    {Check}
-                    <span>Download the installer after your payment succeeds.</span>
-                  </li>
-                  <li>
-                    {Check}
-                    <span>One payment. No subscription, no account.</span>
-                  </li>
-                  <li>
-                    {Check}
-                    <span>For one PC at a time. Move it to a new PC whenever you like.</span>
-                  </li>
-                  <li>
-                    {Check}
-                    <span>Free updates for every version 2 release.</span>
-                  </li>
-                  <li>
-                    {Check}
-                    <span>Full refund within 14 days if it is not for you.</span>
-                  </li>
-                  <li>
-                    {Check}
-                    <span>Email support from the developer.</span>
-                  </li>
-                </ul>
-              </div>
-            </div>
+            <StriderPricing />
+            <p className="cta-note">Secure checkout by {PROVIDER}. The 14-day refund policy is in the <a href="/terms/">terms</a>.</p>
           </div>
         </section>
 
@@ -481,7 +478,7 @@ export default function Home() {
               Give your windows some room.
             </h2>
             <p className="lede" style={{ marginTop: 22 }}>
-              One-time purchase. Download after payment. Windows 10 and 11.
+              Free 14-day trial. Windows 10 and 11.
             </p>
             <div className="cta-row">
               <DownloadButtons />

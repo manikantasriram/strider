@@ -1,18 +1,16 @@
-//! Licensing: a paid licence is required from first launch.
+//! Licensing: a 14-day trial followed by a one-time licence.
 //!
 //! - The store (Dodo Payments, or a mock for testing) and its product id
 //!   live in `config/license.json`, compiled in.
 //! - State is kept in `license.json` next to the settings, signed with an
-//!   HMAC keyed to this PC's Windows machine ID: editing the file, or copying
-//!   it to another PC, is noticed. The trial start is also kept (signed) in
-//!   the registry, so deleting the file doesn't restart the trial.
+//!   per-PC HMAC. Signed trial timestamps also live in the registry and
+//!   local app data.
 //! - Turning the clock back doesn't extend the trial: time never goes below
 //!   the last time Strider saw.
 //! - A licence is re-checked online once a day; offline, it keeps working
 //!   for [`GRACE_DAYS`] since the last successful check.
 //!
-//! The source is public, so this keeps honest people honest; it doesn't try
-//! to stop someone determined.
+//! Local checks cannot enforce a durable first-run date after a full device wipe.
 
 use std::path::PathBuf;
 
@@ -24,8 +22,8 @@ use strider_platform::{net, registry};
 
 pub const PRODUCT_NAME: &str = "Strider";
 pub const SUPPORT_EMAIL: &str = "strider.support@gmail.com";
-pub const TRIAL_DAYS: i64 = 0;
-/// A licence works offline this long after its last successful check.
+pub const TRIAL_DAYS: i64 = 14;
+/// An active licence works offline this long after its last successful check.
 pub(crate) const GRACE_DAYS: i64 = 14;
 /// Re-check a licence online this often.
 pub(crate) const REVALIDATE_SECS: i64 = 24 * 3600;
@@ -69,7 +67,7 @@ impl Default for DodoConfig {
 impl Default for LicenseConfig {
     fn default() -> Self {
         LicenseConfig {
-            provider: "mock".into(),
+            provider: "unavailable".into(),
             dodo: DodoConfig::default(),
             // The website (never a domain Strider doesn't own).
             checkout_url: "https://striderwm.vercel.app/".into(),
@@ -81,7 +79,7 @@ impl Default for LicenseConfig {
 }
 
 impl LicenseConfig {
-    /// The compiled-in config (falls back to mock if it can't be read).
+    /// The compiled-in config. Invalid configurations cannot activate licences.
     /// Debug builds let the licence tests pick the store with
     /// `STRIDER_LICENSE_PROVIDER` (e.g. `mock`); release builds ignore it.
     pub fn current() -> LicenseConfig {
@@ -96,7 +94,7 @@ impl LicenseConfig {
     }
 
     pub fn is_mock(&self) -> bool {
-        self.provider != "dodo"
+        cfg!(debug_assertions) && self.provider == "mock"
     }
 }
 
@@ -128,6 +126,8 @@ struct Envelope {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 #[serde(tag = "state", rename_all = "camelCase")]
 pub enum LicenseState {
+    #[serde(rename_all = "camelCase")]
+    Trial { days_left: i64 },
     /// No active licence.
     Expired,
     /// Licensed. `offline_days_left` counts down while checks can't reach
@@ -145,7 +145,10 @@ pub enum LicenseState {
 impl LicenseState {
     /// May Strider arrange windows?
     pub fn allows_tiling(&self) -> bool {
-        matches!(self, LicenseState::Licensed { .. })
+        matches!(
+            self,
+            LicenseState::Trial { .. } | LicenseState::Licensed { .. }
+        )
     }
 }
 
@@ -159,12 +162,15 @@ pub(crate) fn key_hint(key: &str) -> String {
 /// The pure decision: where does `rec` stand at `now`? `tampered` means the
 /// signature didn't match (edited or copied): no trial left then.
 pub(crate) fn evaluate(rec: &Record, now: i64, tampered: bool) -> LicenseState {
+    if tampered || now.saturating_add(300) < rec.last_seen {
+        return LicenseState::Expired;
+    }
     let now = now.max(rec.last_seen);
     if let Some(key) = rec.key.as_deref().filter(|_| !rec.revoked) {
         let hint = key_hint(key);
         let checked = rec.validated_at.unwrap_or(0);
         let left = GRACE_DAYS * DAY - (now - checked);
-        return if left > 0 && !tampered {
+        return if left > 0 && rec.instance_id.as_deref().is_some_and(valid_instance) {
             LicenseState::Licensed {
                 key_hint: hint,
                 offline_days_left: (left + DAY - 1) / DAY,
@@ -173,24 +179,90 @@ pub(crate) fn evaluate(rec: &Record, now: i64, tampered: bool) -> LicenseState {
             LicenseState::CheckOverdue { key_hint: hint }
         };
     }
-    LicenseState::Expired
+    let remaining = rec
+        .trial_start
+        .saturating_add(TRIAL_DAYS * DAY)
+        .saturating_sub(now);
+    if !rec.revoked && rec.trial_start > 0 && remaining > 0 {
+        LicenseState::Trial {
+            days_left: (remaining + DAY - 1) / DAY,
+        }
+    } else {
+        LicenseState::Expired
+    }
 }
 
-fn signing_key() -> Vec<u8> {
-    let machine = registry::machine_guid().unwrap_or_else(|| "no-machine-id".into());
-    format!("{SALT}{machine}").into_bytes()
+fn valid_instance(id: &str) -> bool {
+    id.strip_prefix("lki_").is_some_and(|suffix| {
+        !suffix.is_empty()
+            && suffix
+                .bytes()
+                .all(|c| c.is_ascii_alphanumeric() || c == b'_')
+    })
 }
 
-fn sign(data: &str) -> String {
-    let Ok(mut mac) = Hmac::<Sha256>::new_from_slice(&signing_key()) else {
-        return String::new();
-    };
+fn signing_key() -> Option<&'static [u8]> {
+    use std::sync::OnceLock;
+    static KEY: OnceLock<Option<Vec<u8>>> = OnceLock::new();
+    KEY.get_or_init(|| {
+        use sha2::Digest;
+        let machine = registry::machine_guid()?;
+        let hardware = registry::hardware_identifiers()?;
+        Some(Sha256::digest(format!("{SALT}\0{machine}\0{hardware}").as_bytes()).to_vec())
+    })
+    .as_deref()
+}
+
+fn sign_with(key: &[u8], data: &str) -> Option<String> {
+    let mut mac = Hmac::<Sha256>::new_from_slice(key).ok()?;
     mac.update(data.as_bytes());
-    mac.finalize()
-        .into_bytes()
-        .iter()
-        .map(|b| format!("{b:02x}"))
-        .collect()
+    Some(
+        mac.finalize()
+            .into_bytes()
+            .iter()
+            .map(|b| format!("{b:02x}"))
+            .collect(),
+    )
+}
+
+fn sign(data: &str) -> Option<String> {
+    sign_with(signing_key()?, data)
+}
+
+fn read_marker(raw: Option<&str>) -> Option<(i64, i64)> {
+    let (body, signature) = raw?.split_once('.')?;
+    if sign(&format!("trial:{body}"))?.as_str() != signature {
+        return None;
+    }
+    let (start, last_seen) = body.split_once(':')?;
+    Some((start.parse().ok()?, last_seen.parse().ok()?))
+}
+
+fn read_legacy_marker(raw: Option<&str>) -> Option<(i64, i64)> {
+    let (start, signature) = raw?.split_once('.')?;
+    let key = format!("{SALT}{}", registry::machine_guid()?);
+    if sign_with(key.as_bytes(), &format!("ts:{start}"))?.as_str() != signature {
+        return None;
+    }
+    let start = start.parse().ok()?;
+    Some((start, start))
+}
+
+fn marker_path() -> PathBuf {
+    #[cfg(debug_assertions)]
+    if std::env::var_os("STRIDER_HOME").is_some() {
+        return path().with_file_name("trial.dat");
+    }
+    std::env::var_os("LOCALAPPDATA")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| {
+            path()
+                .parent()
+                .unwrap_or(std::path::Path::new("."))
+                .to_owned()
+        })
+        .join("Strider")
+        .join("trial.dat")
 }
 
 /// The registry value holding the trial start. Debug test runs with their
@@ -237,54 +309,47 @@ impl License {
     pub fn load() -> License {
         let config = LicenseConfig::current();
         let t = now();
-        let from_file = std::fs::read_to_string(path()).ok().map(|text| {
-            match serde_json::from_str::<Envelope>(&text) {
-                Ok(env) if sign(&env.data) == env.sig => (
-                    serde_json::from_str::<Record>(&env.data).unwrap_or_default(),
-                    false,
-                ),
-                // Edited or copied: keep any key (it can be re-checked
-                // online) but the trial is over.
-                Ok(env) => (
-                    serde_json::from_str::<Record>(&env.data).unwrap_or_default(),
-                    true,
-                ),
-                Err(_) => (Record::default(), true),
-            }
-        });
-        let reg_start = registry::read_user(reg_name()).and_then(|v| {
-            let (ts, sig) = v.split_once('.')?;
-            (sign(&format!("ts:{ts}")) == sig)
-                .then(|| ts.parse::<i64>().ok())
-                .flatten()
-        });
-        let (mut rec, tampered) = match from_file {
-            Some(x) => x,
-            None => match reg_start {
-                // The file is gone but the registry remembers the trial.
-                Some(ts) => (
-                    Record {
-                        trial_start: ts,
-                        last_seen: ts,
-                        ..Record::default()
-                    },
-                    false,
-                ),
-                None => (
-                    Record {
-                        trial_start: t,
-                        last_seen: t,
-                        ..Record::default()
-                    },
-                    false,
-                ),
-            },
+        let from_file = match std::fs::read_to_string(path()) {
+            Ok(text) => serde_json::from_str::<Envelope>(&text)
+                .ok()
+                .and_then(|env| {
+                    let expected = sign(&env.data)?;
+                    if expected != env.sig {
+                        let key = format!("{SALT}{}", registry::machine_guid()?);
+                        if sign_with(key.as_bytes(), &env.data)? != env.sig {
+                            return None;
+                        }
+                    }
+                    serde_json::from_str::<Record>(&env.data).ok()
+                })
+                .map(|rec| (rec, false))
+                .or(Some((Record::default(), true))),
+            Err(err) if err.kind() == std::io::ErrorKind::NotFound => None,
+            Err(_) => Some((Record::default(), true)),
         };
-        // The registry copy wins if the file claims a later trial start.
-        if let Some(ts) = reg_start
-            && ts < rec.trial_start
-        {
-            rec.trial_start = ts;
+        let registry = registry::read_user(reg_name());
+        let marker =
+            read_marker(registry.as_deref()).or_else(|| read_legacy_marker(registry.as_deref()));
+        let backup = std::fs::read_to_string(marker_path()).ok();
+        let backup_marker = read_marker(backup.as_deref());
+        let (mut rec, mut tampered) = from_file.unwrap_or_else(|| {
+            (
+                Record {
+                    trial_start: t,
+                    last_seen: t,
+                    ..Record::default()
+                },
+                false,
+            )
+        });
+        tampered |= signing_key().is_none()
+            || (registry.is_some() && marker.is_none())
+            || (backup.is_some() && backup_marker.is_none());
+        for (start, last_seen) in marker.into_iter().chain(backup_marker) {
+            if rec.trial_start == 0 || start < rec.trial_start {
+                rec.trial_start = start;
+            }
+            rec.last_seen = rec.last_seen.max(last_seen);
         }
         let mut lic = License {
             rec,
@@ -307,11 +372,17 @@ impl License {
 
     /// Write the signed file and the registry copy of the trial start.
     pub fn save(&self) {
+        if self.tampered {
+            return;
+        }
         let Ok(data) = serde_json::to_string(&self.rec) else {
             return;
         };
         let env = Envelope {
-            sig: sign(&data),
+            sig: match sign(&data) {
+                Some(signature) => signature,
+                None => return,
+            },
             data,
         };
         if let Ok(text) = serde_json::to_string_pretty(&env) {
@@ -324,20 +395,36 @@ impl License {
                 let _ = std::fs::rename(tmp, p);
             }
         }
-        if !self.tampered {
-            let ts = self.rec.trial_start;
-            registry::write_user(reg_name(), &format!("{ts}.{}", sign(&format!("ts:{ts}"))));
+        let marker = format!("{}:{}", self.rec.trial_start, self.rec.last_seen);
+        if let Some(signature) = sign(&format!("trial:{marker}")) {
+            let signed = format!("{marker}.{signature}");
+            registry::write_user(reg_name(), &signed);
+            let backup = marker_path();
+            if let Some(dir) = backup.parent() {
+                let _ = std::fs::create_dir_all(dir);
+            }
+            let temporary = backup.with_extension("tmp");
+            if std::fs::write(&temporary, signed).is_ok() {
+                let _ = std::fs::rename(temporary, backup);
+            }
         }
     }
 
     /// Activate `key` on this PC.
     pub fn activate(&mut self, key: &str) -> Result<LicenseState, String> {
+        if signing_key().is_none() {
+            return Err("Strider could not identify this PC. Contact support.".into());
+        }
         let key = key.trim();
         if key.len() < 8 {
             return Err("That doesn't look like a licence key. Check it and try again.".into());
         }
         let name = machine_name();
         let instance = provider_activate(&self.config, key, &name).map_err(|e| e.message())?;
+        if self.tampered {
+            self.rec.trial_start = now().saturating_sub(TRIAL_DAYS * DAY);
+            self.rec.last_seen = now();
+        }
         self.rec.key = Some(key.to_string());
         self.rec.instance_id = Some(instance);
         self.rec.validated_at = Some(now());
@@ -352,6 +439,9 @@ impl License {
     /// wrong). Offline is fine: the grace period covers it. Returns true if
     /// the state changed.
     pub fn revalidate(&mut self) -> bool {
+        if self.tampered || self.rec.revoked {
+            return false;
+        }
         let Some(key) = self.rec.key.clone() else {
             return false;
         };
@@ -444,18 +534,48 @@ pub(crate) trait Provider {
     fn deactivate(&self, key: &str, instance: &str) -> Result<(), CallError>;
 }
 
-/// The provider `config/license.json` names (anything unknown is the mock).
+/// The provider named by the compiled configuration.
 pub(crate) fn provider(cfg: &LicenseConfig) -> Box<dyn Provider> {
     match cfg.provider.as_str() {
-        "dodo" => Box::new(Dodo {
-            host: if cfg.dodo.environment == "test" {
-                "test.dodopayments.com"
-            } else {
-                "live.dodopayments.com"
-            },
-            product_id: cfg.dodo.product_id.clone(),
-        }),
-        _ => Box::new(Mock),
+        "dodo"
+            if cfg
+                .dodo
+                .product_id
+                .as_deref()
+                .is_some_and(|id| id.starts_with("pdt_")) =>
+        {
+            Box::new(Dodo {
+                host: if cfg.dodo.environment == "test" {
+                    "test.dodopayments.com"
+                } else {
+                    "live.dodopayments.com"
+                },
+                product_id: cfg.dodo.product_id.clone(),
+            })
+        }
+        #[cfg(debug_assertions)]
+        "mock" => Box::new(Mock),
+        _ => Box::new(Unavailable),
+    }
+}
+
+struct Unavailable;
+
+impl Provider for Unavailable {
+    fn activate(&self, _: &str, _: &str) -> Result<String, CallError> {
+        Err(CallError::Rejected(
+            "The licence provider is not configured.".into(),
+        ))
+    }
+
+    fn validate(&self, _: &str, _: Option<&str>) -> Result<bool, CallError> {
+        Ok(false)
+    }
+
+    fn deactivate(&self, _: &str, _: &str) -> Result<(), CallError> {
+        Err(CallError::Rejected(
+            "The licence provider is not configured.".into(),
+        ))
     }
 }
 
@@ -474,7 +594,12 @@ fn provider_deactivate(cfg: &LicenseConfig, key: &str, instance: &str) -> Result
 }
 
 fn offline_forced() -> bool {
-    std::env::var_os("STRIDER_LICENSE_OFFLINE").is_some()
+    #[cfg(debug_assertions)]
+    {
+        std::env::var_os("STRIDER_LICENSE_OFFLINE").is_some()
+    }
+    #[cfg(not(debug_assertions))]
+    false
 }
 
 /// Friendly words for a store's error message.
@@ -543,15 +668,21 @@ fn dodo_activated(status: u16, v: &Value, product_id: Option<&str>) -> Result<St
             "This key is for a different product.".into(),
         ));
     }
-    v["id"].as_str().map(str::to_string).ok_or_else(|| {
-        CallError::Rejected("The licence server's reply was missing the activation.".into())
-    })
+    v["id"]
+        .as_str()
+        .filter(|id| valid_instance(id))
+        .map(str::to_string)
+        .ok_or_else(|| {
+            CallError::Rejected("The licence server's reply was missing the activation.".into())
+        })
 }
 
 /// Read Dodo's reply to `POST /licenses/validate`.
 fn dodo_valid(status: u16, v: &Value) -> Result<bool, CallError> {
     if (200..300).contains(&status) {
         Ok(v["valid"].as_bool() == Some(true))
+    } else if matches!(status, 403 | 404) {
+        Ok(false)
     } else {
         // 422 "invalid request": not a verdict on the key; try again later.
         Err(CallError::Rejected(friendly(
@@ -570,10 +701,10 @@ impl Provider for Dodo {
     }
 
     fn validate(&self, key: &str, instance: Option<&str>) -> Result<bool, CallError> {
-        let mut body = serde_json::json!({ "license_key": key });
-        if let Some(i) = instance {
-            body["license_key_instance_id"] = Value::String(i.to_string());
-        }
+        let Some(instance) = instance.filter(|id| valid_instance(id)) else {
+            return Ok(false);
+        };
+        let body = serde_json::json!({ "license_key": key, "license_key_instance_id": instance });
         let (status, v) = self.call("/licenses/validate", body)?;
         dodo_valid(status, &v)
     }
@@ -597,8 +728,10 @@ impl Provider for Dodo {
 /// Mock store for testing: STRIDER-TEST-VALID-* keys work, STRIDER-TEST-LIMIT
 /// hits the activation limit, STRIDER-TEST-REVOKED activates but fails its
 /// next check, anything else is unknown.
+#[cfg(any(debug_assertions, test))]
 struct Mock;
 
+#[cfg(any(debug_assertions, test))]
 fn mock(op: &str, key: &str) -> Result<Value, CallError> {
     if offline_forced() {
         return Err(CallError::Offline);
@@ -628,6 +761,7 @@ fn mock(op: &str, key: &str) -> Result<Value, CallError> {
     }
 }
 
+#[cfg(any(debug_assertions, test))]
 impl Provider for Mock {
     fn activate(&self, key: &str, _name: &str) -> Result<String, CallError> {
         let v = mock("activate", key)?;
@@ -662,12 +796,13 @@ mod tests {
     }
 
     #[test]
-    fn unlicensed_installs_never_tile() {
-        for now in [T0 - DAY, T0, T0 + DAY, T0 + DAY * 30] {
-            let state = evaluate(&rec(), now, false);
-            assert_eq!(state, LicenseState::Expired);
-            assert!(!state.allows_tiling());
-        }
+    fn trial_locks_at_exactly_fourteen_days() {
+        assert_eq!(
+            evaluate(&rec(), T0, false),
+            LicenseState::Trial { days_left: 14 }
+        );
+        assert!(evaluate(&rec(), T0 + 14 * DAY - 1, false).allows_tiling());
+        assert!(!evaluate(&rec(), T0 + 14 * DAY, false).allows_tiling());
     }
 
     #[test]
@@ -686,6 +821,7 @@ mod tests {
     fn a_licence_works_offline_for_the_grace_period_then_needs_a_check() {
         let mut r = rec();
         r.key = Some("ABCD-EFGH-IJKL-WXYZ".into());
+        r.instance_id = Some("lki_test".into());
         r.validated_at = Some(T0 + 20 * DAY);
         let s = evaluate(&r, T0 + 21 * DAY, false);
         assert_eq!(
