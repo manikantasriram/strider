@@ -7,7 +7,7 @@ import { BentoArt, StacksArt, StripArt, WidthsArt, ZonesArt, icons } from './com
 import { BuyButton, DownloadButtons } from './components/GetButtons';
 import LaunchPrice, { LaunchNote } from './components/LaunchPrice';
 import { SHORTCUT_GROUPS } from './shortcuts-data';
-import { PROVIDER, LAUNCH_BUYERS, SUPPORT_EMAIL, TRIAL_DAYS } from './site';
+import { PROVIDER, LAUNCH_BUYERS, SUPPORT_EMAIL } from './site';
 
 const Check = (
   <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
@@ -141,11 +141,10 @@ const FAQ: { q: string; a: React.ReactNode }[] = [
     ),
   },
   {
-    q: 'What happens when the trial ends?',
+    q: 'How do I download and activate Strider?',
     a: (
       <p>
-        You get {TRIAL_DAYS} days with every feature. After that Strider puts your windows back where they were and asks for a licence key before it
-        arranges them again. Your settings and layouts are kept, so adding a key carries on where you left off.
+        Complete checkout with Dodo Payments to get the Windows installer. After installation, open Settings → Licence and enter the key from your receipt email.
       </p>
     ),
   },
@@ -219,7 +218,7 @@ export default function Home() {
                 Try the live demo
               </a>
             </div>
-            <p className="cta-note">Free for {TRIAL_DAYS} days, then one payment. Windows 10 and 11.</p>
+            <p className="cta-note">One payment. Download after checkout. Windows 10 and 11.</p>
           </div>
           <Depth />
         </section>
@@ -388,7 +387,7 @@ export default function Home() {
             <div className="section-head">
               <span className="eyebrow">Pricing</span>
               <h2 id="pricing-title">One payment, no subscription.</h2>
-              <p className="lede">Try everything free for {TRIAL_DAYS} days. If Strider earns its place on your PC, one payment keeps it there.</p>
+              <p className="lede">Pay once for Strider. Your purchase includes the Windows installer and a licence for one PC.</p>
             </div>
             <div className="card price-box">
               <div className="price-main">
@@ -408,7 +407,7 @@ export default function Home() {
                 <ul className="checks">
                   <li>
                     {Check}
-                    <span>A {TRIAL_DAYS}-day free trial with every feature. No card needed.</span>
+                    <span>Download the installer after your payment succeeds.</span>
                   </li>
                   <li>
                     {Check}
@@ -482,11 +481,10 @@ export default function Home() {
               Give your windows some room.
             </h2>
             <p className="lede" style={{ marginTop: 22 }}>
-              Free for {TRIAL_DAYS} days with every feature. Windows 10 and 11.
+              One-time purchase. Download after payment. Windows 10 and 11.
             </p>
             <div className="cta-row">
               <DownloadButtons />
-              <BuyButton />
             </div>
           </div>
         </section>
