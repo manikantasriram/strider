@@ -370,6 +370,20 @@ cd app; npm run dev
 
 ## Releasing
 
+### Git branches
+
+- `main` is the production branch. Vercel deploys the website from this branch.
+- `develop` is the working branch for changes, installer builds and pre-release
+  checks. Open release pull requests from `develop` into `main`, and keep
+  `develop` after each merge.
+
+These are the repository's two active branches. Check the [full branch
+list](https://github.com/manikantasriram/strider/branches/all) before opening a
+release pull request. Historical work, including `strider-trial-build`, is
+preserved under `branch-archive/` tags.
+
+### Release checklist
+
 1. Bump the version in three places: `Cargo.toml` (workspace), `app/src-tauri/tauri.conf.json` and `app/package.json`.
 2. Run the gates: `cargo fmt --all -- --check`, `cargo clippy --workspace --all-targets --all-features -- -D warnings`, `cargo test --workspace --exclude strider-app`.
 3. Build the installer: `cd app; npx tauri build` → `target\release\bundle\nsis\Strider_<version>_x64-setup.exe`. It installs silently with `/S`.
