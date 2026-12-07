@@ -1,0 +1,2003 @@
+diff --git a/site/app/about/page.tsx b/site/app/about/page.tsx
+index cfabeebfdb44e41ed51a56cea6cab2603fbdd066..cb6cd675370261d5c0755d92c36bdcc54af7721b 100644
+--- a/site/app/about/page.tsx
++++ b/site/app/about/page.tsx
+@@ -4,13 +4,13 @@ import { AUTHOR, AUTHOR_URL, SUPPORT_EMAIL, TRIAL_DAYS } from '../site';
+ 
+ export const metadata: Metadata = {
+   title: 'About',
+-  description: 'Who makes Strider, why it exists, and the principles it is built on.',
++  description: 'Meet the developer behind Strider, a local-first scrolling window manager for Windows 10 and 11.',
+   alternates: { canonical: '/about/' },
+ };
+ 
+ export default function About() {
+   return (
+-    <LegalPage title="About Strider" intro="A scrolling window manager for Windows, made by one developer who wanted one and could not find it.">
++    <LegalPage title="About Strider" intro="Strider grew out of a simple need. More open apps should still leave enough room to work in each one.">
+       <h2>What Strider is</h2>
+       <p>
+         Strider puts every window on one horizontal strip, side by side, each at a width you can work in. Instead of shrinking your windows to fit
+diff --git a/site/app/components/Chrome.tsx b/site/app/components/Chrome.tsx
+index a71f86eace39c47ed20a167ce4a87d4f981311a9..6e4eb525ac8d0dca2bd756aa3c53ce32ee378d53 100644
+--- a/site/app/components/Chrome.tsx
++++ b/site/app/components/Chrome.tsx
+@@ -40,8 +40,8 @@ export function Header() {
+         </nav>
+         <div className="top-actions">
+           <ThemeToggle />
+-          <a className="btn btn-primary btn-small" href="/#pricing">
+-            Get Strider
++          <a className="btn btn-primary btn-small" href="/#get">
++            Download
+           </a>
+           <details className="mobile-menu">
+             <summary className="menu-trigger" aria-label="Open navigation">
+@@ -96,7 +96,7 @@ export function Footer() {
+               <Logo />
+               Strider
+             </a>
+-            <p>A scrolling window manager for Windows 10 and 11. Every window side by side, at a size you can work in.</p>
++            <p>Strider is a scrolling window manager for Windows 10 and 11. Keep your apps in view at the widths you choose.</p>
+           </div>
+           {FOOT.map((col) => (
+             <nav key={col.title} aria-label={col.title}>
+diff --git a/site/app/components/FeatureLanding.tsx b/site/app/components/FeatureLanding.tsx
+index 2d744cf9c9db49e9b0476ab54894622b287071ff..82039892a6036fbb63bb9713481d792882834209 100644
+--- a/site/app/components/FeatureLanding.tsx
++++ b/site/app/components/FeatureLanding.tsx
+@@ -18,11 +18,19 @@ export default function FeatureLanding({ route }: { route: Route }) {
+       <Header />
+       <main id="main" className="doc">
+         <article className="wrap">
++          <p className="eyebrow">Strider for Windows</p>
+           <h1>{title}</h1>
+-          <p>{description}</p>
+-          {sections.map(([heading, text]) => <section key={heading}><h2>{heading}</h2><p>{text}</p></section>)}
+-          <p><a href="/guide/">Read the Strider guide</a> or <a href="/shortcuts/">see the keyboard shortcuts</a>.</p>
+-          <DownloadButtons />
++          <p className="intro">{description}</p>
++          {sections.map(([heading, text]) => (
++            <section key={heading}>
++              <h2>{heading}</h2>
++              <p>{text}</p>
++            </section>
++          ))}
++          <div className="cta-row">
++            <DownloadButtons />
++            <a className="btn" href="/guide/">Read the user guide</a>
++          </div>
+         </article>
+       </main>
+       <Footer />
+diff --git a/site/app/components/HeroScene.tsx b/site/app/components/HeroScene.tsx
+index ddc9c8e35a6a1778b98ca169ad41e787ee1a9ca8..841b429ca0a8a2b56fd35c9c4691c9bdb2eedeee 100644
+--- a/site/app/components/HeroScene.tsx
++++ b/site/app/components/HeroScene.tsx
+@@ -1,6 +1,6 @@
+ 'use client';
+ 
+-import type { PointerEvent } from 'react';
++import { useEffect, useRef, type PointerEvent } from 'react';
+ import './hero-scene.css';
+ 
+ function tint(event: PointerEvent<HTMLDivElement>) {
+@@ -27,10 +27,54 @@ function WindowBar({ title }: { title: string }) {
+ }
+ 
+ export default function HeroScene() {
++  const hostRef = useRef<HTMLDivElement>(null);
++  const canvasRef = useRef<HTMLCanvasElement>(null);
++  useEffect(() => {
++    const host = hostRef.current;
++    const canvas = canvasRef.current;
++    if (!host || !canvas || !('IntersectionObserver' in window) || !('ResizeObserver' in window)) return;
++    const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
++    const connection = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
++    if (connection?.saveData) return;
++
++    let cleanup: (() => void) | undefined;
++    let disposed = false;
++    let loading = false;
++    const observer = new IntersectionObserver(async ([entry]) => {
++      if (!entry.isIntersecting || disposed || loading || cleanup || motion.matches) return;
++      loading = true;
++      try {
++        const { mountHeroRenderer } = await import('./hero-renderer');
++        if (!disposed && !motion.matches) cleanup = mountHeroRenderer(host, canvas);
++      } catch {
++        // The CSS illustration remains visible when WebGL is unavailable.
++      } finally {
++        loading = false;
++      }
++    });
++    function updateMotion() {
++      if (motion.matches) {
++        cleanup?.();
++        cleanup = undefined;
++        observer.unobserve(host!);
++      } else {
++        observer.observe(host!);
++      }
++    }
++    updateMotion();
++    motion.addEventListener('change', updateMotion);
++    return () => {
++      disposed = true;
++      observer.disconnect();
++      motion.removeEventListener('change', updateMotion);
++      cleanup?.();
++    };
++  }, []);
+   return (
+-    <div className="hero-scene" aria-hidden="true" onPointerMove={tint} onPointerLeave={reset}>
++    <div ref={hostRef} className="hero-scene" aria-hidden="true" onPointerMove={tint} onPointerLeave={reset}>
+       <div className="scene-glow" />
+       <div className="scene-floor" />
++      <canvas className="hero-webgl" ref={canvasRef} />
+       <div className="scene-camera">
+         <div className="scene-windows">
+           <div className="scene-window scene-editor">
+diff --git a/site/app/components/LaunchActions.tsx b/site/app/components/LaunchActions.tsx
+new file mode 100644
+index 0000000000000000000000000000000000000000..a37383a104068b87c5eb2828d572cf73e415ffbf
+--- /dev/null
++++ b/site/app/components/LaunchActions.tsx
+@@ -0,0 +1,26 @@
++'use client';
++
++import { ArrowDownToLine, ArrowUpRight } from 'lucide-react';
++import { motion, useReducedMotion } from 'motion/react';
++
++export default function LaunchActions({ downloadUrl }: { downloadUrl: string }) {
++  const reduced = useReducedMotion();
++  return (
++    <div className="cta-row">
++      <motion.a
++        href={downloadUrl}
++        className="btn btn-primary"
++        whileHover={reduced === false ? { y: -2 } : undefined}
++        whileTap={reduced === false ? { scale: .98 } : undefined}
++        transition={{ type: 'spring', stiffness: 480, damping: 33 }}
++      >
++        <ArrowDownToLine aria-hidden="true" />
++        Download for Windows
++      </motion.a>
++      <a href="#demo" className="btn">
++        Try the live demo
++        <ArrowUpRight aria-hidden="true" />
++      </a>
++    </div>
++  );
++}
+diff --git a/site/app/components/ProductSchema.tsx b/site/app/components/ProductSchema.tsx
+index 48958af7c096cbd706bd569ecbd2fde222139232..aadec00ef6fead059714c0429ac4286cb53a0628 100644
+--- a/site/app/components/ProductSchema.tsx
++++ b/site/app/components/ProductSchema.tsx
+@@ -11,6 +11,7 @@ export const productFaq = [
+ export default function ProductSchema() {
+   const launch = Date.now() <= Date.parse(`${LAUNCH_ENDS}T23:59:59Z`);
+   const data = [
++    { '@context': 'https://schema.org', '@type': 'WebSite', name: 'Strider', url: SITE_URL },
+     {
+       '@context': 'https://schema.org',
+       '@type': 'SoftwareApplication',
+diff --git a/site/app/components/StripDemo.tsx b/site/app/components/StripDemo.tsx
+index b3b8a633abbcd751e50c8b9428eb3618b031e66d..a34938c8dceddbd3c8849d024386f7973f6574e5 100644
+--- a/site/app/components/StripDemo.tsx
++++ b/site/app/components/StripDemo.tsx
+@@ -857,35 +857,26 @@ export default function StripDemo() {
+         {s.say || 'Seven windows on one strip. Drag, swipe, scroll sideways, or use the keys.'}
+       </p>
+ 
+-      <div className="demo-quick tbtns" role="group" aria-label="Quick demo controls">
+-        <button type="button" onClick={() => cmd('focusLeft')}>Focus left</button>
+-        <button type="button" onClick={() => cmd('focusRight')}>Focus right</button>
+-        <button type="button" onClick={() => cmd('bento')}>Bento</button>
+-        <button type="button" onClick={() => cmd('zones')}>Zones</button>
+-      </div>
+-      <details className="demo-more">
+-        <summary>All demo controls</summary>
+-        <div className="tools" role="toolbar" aria-label="Demo controls">
+-          {TOOLS.map((grp) => (
+-            <div className="tgroup" key={grp.group} role="group" aria-label={grp.group}>
+-              <span className="tlabel">{grp.group}</span>
+-              <div className="tbtns">
+-                {grp.items.map((it) => (
+-                  <button key={it.c} type="button" onClick={() => cmd(it.c)} aria-keyshortcuts={it.keys ? ariaKeys(it.keys) : undefined}>
+-                    {it.label}
+-                    {it.keys && <kbd>{it.keys}</kbd>}
+-                  </button>
+-                ))}
+-                {grp.group === 'Windows' && (
+-                  <button type="button" onClick={() => dispatch({ t: 'reset' })}>
+-                    Reset demo
+-                  </button>
+-                )}
+-              </div>
++      <div className="tools" role="group" aria-label="Demo controls">
++        {TOOLS.map((grp) => (
++          <div className="tgroup" key={grp.group} role="group" aria-label={grp.group}>
++            <span className="tlabel">{grp.group}</span>
++            <div className="tbtns">
++              {grp.items.map((it) => (
++                <button key={it.c} type="button" onClick={() => cmd(it.c)} aria-keyshortcuts={it.keys ? ariaKeys(it.keys) : undefined}>
++                  {it.label}
++                  {it.keys && <kbd>{it.keys}</kbd>}
++                </button>
++              ))}
++              {grp.group === 'Windows' && (
++                <button type="button" onClick={() => dispatch({ t: 'reset' })}>
++                  Reset demo
++                </button>
++              )}
+             </div>
+-          ))}
+-        </div>
+-      </details>
++          </div>
++        ))}
++      </div>
+     </div>
+   );
+ }
+diff --git a/site/app/components/Toolkit.tsx b/site/app/components/Toolkit.tsx
+new file mode 100644
+index 0000000000000000000000000000000000000000..7a7eb4babd53aa661280e69ac63c43a8762d8fbc
+--- /dev/null
++++ b/site/app/components/Toolkit.tsx
+@@ -0,0 +1,29 @@
++import { Columns3, Grid2X2, Keyboard } from 'lucide-react';
++
++const features = [
++  { icon: Columns3, name: 'Scrolling strip', description: 'Keep your editor wide and your reference apps one shortcut away, even as you open more windows.' },
++  { icon: Grid2X2, name: 'Bento Grid and zones', description: 'See everything at once in Bento Grid, or give each app a fixed place with custom snapping zones.' },
++  { icon: Keyboard, name: 'Keyboard-first control', description: 'Hold CapsLock and use a second key to focus, move or find a window. Set your own shortcuts in Settings.' },
++];
++
++export default function Toolkit() {
++  return (
++    <section className="band" aria-labelledby="toolkit-title">
++      <div className="wrap">
++        <div className="section-head">
++          <h2 id="toolkit-title">Three ways to arrange your workspace</h2>
++          <p className="lede">Switch layouts as your work changes. Strider runs locally on Windows.</p>
++        </div>
++        <div className="grid grid-cols-1 gap-4 md:grid-cols-3 md:gap-5">
++          {features.map(({ icon: Icon, name, description }) => (
++            <article key={name} className="card toolkit-card grid content-start gap-3 p-5 lg:p-7">
++              <Icon size={27} strokeWidth={1.7} aria-hidden="true" />
++              <h3 className="text-xl">{name}</h3>
++              <p className="text-[var(--sub)]">{description}</p>
++            </article>
++          ))}
++        </div>
++      </div>
++    </section>
++  );
++}
+diff --git a/site/app/components/hero-renderer.ts b/site/app/components/hero-renderer.ts
+new file mode 100644
+index 0000000000000000000000000000000000000000..d41d0b9869bd304b5aa6408378832c9257b6bc49
+--- /dev/null
++++ b/site/app/components/hero-renderer.ts
+@@ -0,0 +1,185 @@
++import {
++  BoxGeometry, CanvasTexture, Group, Mesh, MeshBasicMaterial, OrthographicCamera,
++  PlaneGeometry, Scene, SRGBColorSpace, WebGLRenderer,
++} from 'three';
++
++const palette = {
++  body: '#15223c', edge: '#6c8bc7', bar: '#263a63', text: '#eaf1ff',
++  blue: '#83afff', violet: '#aa9bff', green: '#7bddce', amber: '#f4c27c',
++};
++
++type Panel = 'Editor' | 'Terminal' | 'Browser' | 'Dock';
++
++function windowTexture(type: Panel, width: number, height: number) {
++  const canvas = document.createElement('canvas');
++  canvas.width = width;
++  canvas.height = height;
++  const ctx = canvas.getContext('2d')!;
++  const center = (point: number) => Math.round(point * height);
++  const focused = type === 'Browser';
++  function rect(x: number, y: number, w: number, h: number, color: string) {
++    ctx.fillStyle = color;
++    ctx.fillRect(x * width, y * height, w * width, h * height);
++  }
++  if (type === 'Dock') {
++    ctx.beginPath();
++    ctx.roundRect(3, 3, width - 6, height - 6, height / 2);
++    ctx.fillStyle = '#182740';
++    ctx.fill();
++    ctx.strokeStyle = '#6c8bc7';
++    ctx.lineWidth = 3;
++    ctx.stroke();
++    for (let i = 0; i < 5; i++) {
++      ctx.beginPath();
++      ctx.roundRect(width * (.14 + .155 * i), height * .38, width * (i === 2 ? .12 : .047), height * .24, height * .12);
++      ctx.fillStyle = i === 2 ? palette.amber : palette.edge;
++      ctx.fill();
++    }
++  } else {
++    ctx.fillStyle = palette.body;
++    ctx.fillRect(0, 0, width, height);
++    rect(0, 0, 1, .13, palette.bar);
++    rect(.04, .046, .027, .044, focused ? palette.amber : palette.blue);
++    ctx.font = '600 24px monospace';
++    ctx.fillStyle = palette.text;
++    ctx.fillText(type, width * .092, center(.087));
++    for (let i = 0; i < 3; i++) {
++      ctx.beginPath();
++      ctx.arc(width * (.86 + i * .04), height * .068, 4, 0, Math.PI * 2);
++      ctx.strokeStyle = palette.edge;
++      ctx.lineWidth = 2;
++      ctx.stroke();
++    }
++    if (type === 'Browser') {
++      rect(.04, .18, .92, .077, '#293d60');
++      rect(.04, .31, .92, .43, '#293d6b');
++      [0.18, .28, .23, .36, .32, .43, .52].forEach((h, i) => {
++        rect(.09 + .065 * i, .686 - h * .59, .047, h * .59, i === 6 ? palette.amber : palette.blue);
++      });
++      rect(.58, .41, .27, .028, '#bed4ff');
++      rect(.58, .49, .30, .019, palette.edge);
++      rect(.58, .55, .24, .019, palette.edge);
++      for (let i = 0; i < 3; i++) rect(.04 + i * .313, .80, .29, .133, '#273a5b');
++    } else if (type === 'Editor') {
++      rect(0, .13, .225, .87, '#1b2d4b');
++      for (let i = 0; i < 8; i++) {
++        rect(.05, .2 + i * .075, .12, .012, palette.edge);
++        rect(.29 + i % 3 * .05, .2 + i * .075, (.45 - i % 4 * .07), .015,
++          [palette.blue, palette.violet, palette.green][i % 3]);
++      }
++    } else {
++      ctx.font = '700 37px monospace';
++      ctx.fillStyle = palette.green;
++      ctx.fillText('›', width * .065, center(.285));
++      [0.63, 0.45, 0.7, 0.34, 0.56].forEach((w, i) => rect(.15, .24 + i * .104, w, .018, i === 4 ? palette.green : palette.edge));
++    }
++    ctx.strokeStyle = focused ? palette.amber : palette.edge;
++    ctx.lineWidth = focused ? 5 : 3;
++    ctx.strokeRect(1, 1, width - 2, height - 2);
++  }
++  const texture = new CanvasTexture(canvas);
++  texture.colorSpace = SRGBColorSpace;
++  texture.anisotropy = 4;
++  return texture;
++}
++
++export function mountHeroRenderer(host: HTMLDivElement, canvas: HTMLCanvasElement) {
++  const renderer = new WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'low-power' });
++  renderer.setClearColor(0, 0);
++  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
++  const scene = new Scene();
++  const camera = new OrthographicCamera(-4.2, 4.2, 3, -3, 0.1, 40);
++  camera.position.set(0, 0, 15);
++  const workspace = new Group();
++  workspace.rotation.set(.16, -.28, .125);
++  scene.add(workspace);
++
++  const disposables: Array<{ dispose(): void }> = [];
++  const side = new MeshBasicMaterial({ color: '#223557' });
++  disposables.push(side);
++  function addPanel(type: Panel, w: number, h: number, x: number, y: number, z: number) {
++    const texture = windowTexture(type, 640, Math.round(640 * h / w));
++    const front = new MeshBasicMaterial({ map: texture, transparent: type === 'Dock' });
++    const geometry = type === 'Dock' ? new PlaneGeometry(w, h) : new BoxGeometry(w, h, .10);
++    const panel = new Mesh(geometry, type === 'Dock' ? front : [side, side, side, side, front, side]);
++    panel.position.set(x, y, z);
++    disposables.push(texture, front, geometry);
++    workspace.add(panel);
++    return panel;
++  }
++  addPanel('Editor', 4.5, 3.3, -1.35, .68, -.25).rotation.y = -.05;
++  addPanel('Terminal', 2.85, 2.5, 1.82, .67, .12).rotation.y = .06;
++  const browser = addPanel('Browser', 4.7, 2.9, .56, -.25, .82);
++  const dock = addPanel('Dock', 1.91, .45, .6, -2.08, 1.13);
++
++  const pointer = { x: 0, y: 0 };
++  let frame = 0;
++  let visible = true;
++  let lost = false;
++  const render = (ms: number) => {
++    frame = 0;
++    if (lost || !visible || document.hidden) return;
++    const time = ms / 1000;
++    workspace.rotation.y += (-.28 + pointer.x * .14 - workspace.rotation.y) * .09;
++    workspace.rotation.x += (.16 - pointer.y * .13 - workspace.rotation.x) * .09;
++    browser.position.y = -.25 + Math.sin(time * 1.2) * .08;
++    dock.position.y = -2.08 + Math.sin(time * 1.2 - .8) * .045;
++    renderer.render(scene, camera);
++    host.dataset.webgl = 'true';
++    frame = requestAnimationFrame(render);
++  };
++  function sync() {
++    if (visible && !document.hidden && !lost && !frame) frame = requestAnimationFrame(render);
++    else if (frame && (!visible || document.hidden || lost)) {
++      cancelAnimationFrame(frame);
++      frame = 0;
++    }
++  }
++  const watchSize = new ResizeObserver(() => {
++    const { clientWidth: width, clientHeight: height } = host;
++    if (!width || !height) return;
++    const ratio = width / height;
++    renderer.setSize(width, height, false);
++    camera.top = 4.2 / ratio;
++    camera.bottom = -camera.top;
++    camera.updateProjectionMatrix();
++    sync();
++  });
++  const watchViewport = new IntersectionObserver(([entry]) => {
++    visible = entry.isIntersecting;
++    sync();
++  });
++  const move = (event: PointerEvent) => {
++    if (event.pointerType !== 'mouse') return;
++    const bounds = host.getBoundingClientRect();
++    pointer.x = (event.clientX - bounds.left) / bounds.width * 2 - 1;
++    pointer.y = (event.clientY - bounds.top) / bounds.height * 2 - 1;
++  };
++  const leave = () => { pointer.x = 0; pointer.y = 0; };
++  const loseContext = (event: Event) => {
++    event.preventDefault();
++    lost = true;
++    delete host.dataset.webgl;
++    sync();
++  };
++
++  watchSize.observe(host);
++  watchViewport.observe(host);
++  host.addEventListener('pointermove', move);
++  host.addEventListener('pointerleave', leave);
++  canvas.addEventListener('webglcontextlost', loseContext);
++  document.addEventListener('visibilitychange', sync);
++  return () => {
++    lost = true;
++    cancelAnimationFrame(frame);
++    watchSize.disconnect();
++    watchViewport.disconnect();
++    host.removeEventListener('pointermove', move);
++    host.removeEventListener('pointerleave', leave);
++    canvas.removeEventListener('webglcontextlost', loseContext);
++    document.removeEventListener('visibilitychange', sync);
++    for (const resource of disposables) resource.dispose();
++    renderer.dispose();
++    delete host.dataset.webgl;
++  };
++}
+diff --git a/site/app/guide/page.tsx b/site/app/guide/page.tsx
+index 88dadf16c845e8a5cd40971a25d2e2ecb3dea822..6c3433b020f1449689aaee42a865edbcc1656f02 100644
+--- a/site/app/guide/page.tsx
++++ b/site/app/guide/page.tsx
+@@ -4,13 +4,13 @@ import { SUPPORT_EMAIL, TRIAL_DAYS } from '../site';
+ 
+ export const metadata: Metadata = {
+   title: 'User guide',
+-  description: 'How to install Strider, use the strip, stacks, bento and zones, set it up, script it, and get your windows back.',
++  description: 'Install Strider on Windows 10 or 11, arrange apps on the scrolling strip, and learn Bento Grid, custom zones, and keyboard navigation.',
+   alternates: { canonical: '/guide/' },
+ };
+ 
+ export default function Guide() {
+   return (
+-    <LegalPage title="User guide" intro="Everything Strider does, in the order you will meet it. Ten minutes to read; the basics take two.">
++    <LegalPage title="User guide" intro="Install Strider, put your first apps on the strip, and choose the shortcuts and layouts that suit your workspace.">
+       <nav className="card toc" aria-label="On this page">
+         <strong>On this page</strong>
+         <ol>
+diff --git a/site/app/launch.css b/site/app/launch.css
+new file mode 100644
+index 0000000000000000000000000000000000000000..98bba731e95c4debaeaac9a6746ecfbf09c43c76
+--- /dev/null
++++ b/site/app/launch.css
+@@ -0,0 +1,153 @@
++/* Load Tailwind without Preflight so existing native controls keep their defaults. */
++@layer theme, base, components, utilities;
++@import "tailwindcss/theme.css" layer(theme);
++@import "tailwindcss/utilities.css" layer(utilities);
++
++:root {
++  --bg: #0b1020;
++  --bg-2: #10182b;
++  --surface: #141f35;
++  --surface-2: #202e48;
++  --ink: #f3f6ff;
++  --sub: #b5c2da;
++  --faint: #a1afcb;
++  --line: #26344e;
++  --line-2: #3a4d70;
++  --blue: #91b8ff;
++  --blue-hover: #b7d0ff;
++  --blue-ink: #0b1731;
++  --blue-soft: #568cff26;
++  --amber: #f4c27c;
++  --top-bg: #0b1020f2;
++}
++:root[data-theme='light'] {
++  --bg: #f6f8fd;
++  --bg-2: #edf2fb;
++  --surface: #fff;
++  --surface-2: #e7eefb;
++  --ink: #182540;
++  --sub: #40526f;
++  --faint: #4b5e7c;
++  --line: #dce5f4;
++  --line-2: #bfcee8;
++  --blue: #2358b5;
++  --blue-hover: #173e87;
++  --blue-ink: #fff;
++  --blue-soft: #2358b517;
++  --amber: #8d4e00;
++  --top-bg: #f6f8fdf7;
++}
++
++.home .spotlight {
++  background:
++    radial-gradient(ellipse at 79% 42%, var(--blue-soft), transparent 57%),
++    linear-gradient(180deg, var(--bg), var(--bg-2));
++}
++
++.home .hero .display {
++  font-size: clamp(2.95rem, 5.9vw, 5.9rem);
++  max-width: 10ch;
++  letter-spacing: -.072em;
++  line-height: .98;
++  font-weight: 700;
++}
++
++.hero .hero-os {
++  display: inline;
++  white-space: normal;
++  font-size: 1em;
++  color: var(--blue);
++  background-image: linear-gradient(105deg, #a8d5ff, #9caeff 67%, #d3bdff);
++}
++
++:root[data-theme='light'] .hero .hero-os {
++  background-image: linear-gradient(105deg, #2358b5, #4b3b9b);
++}
++
++.eyebrow {
++  color: var(--faint);
++  font-weight: 650;
++  letter-spacing: .115em;
++}
++
++.home .section-head p,
++.home .hero .lede {
++  text-wrap: pretty;
++}
++
++.home .section-head h2 {
++  max-width: 23ch;
++}
++
++.launch-hero .hero-scene {
++  max-width: 43rem;
++}
++
++.hero-webgl {
++  position: absolute;
++  inset: 0;
++  width: 100%;
++  height: 100%;
++  opacity: 0;
++  transition: opacity .3s ease;
++  pointer-events: none;
++}
++.hero-scene[data-webgl='true'] .hero-webgl { opacity: 1; }
++.hero-scene[data-webgl='true'] .scene-camera { visibility: hidden; }
++.hero-scene[data-webgl='true'] .scene-floor { opacity: .7; }
++
++.toolkit-card {
++  box-shadow: 0 18px 40px -35px #142750a0;
++}
++
++.toolkit-card svg {
++  color: var(--blue);
++}
++
++.home .tools {
++  display: grid;
++  grid-template-columns: repeat(3, minmax(0, 1fr));
++  gap: .75rem;
++  margin: 1rem .375rem .5rem;
++}
++
++.home .tools .tgroup {
++  padding: .75rem;
++  border: 1px solid var(--line);
++  border-radius: var(--radius-m);
++  background: var(--bg-2);
++}
++
++.home .tools button {
++  min-height: 44px;
++}
++
++.home .tier,
++.home .feature-row,
++.doc .toc,
++.home .closing .wrap {
++  box-shadow: 0 16px 44px -36px #142750a0;
++}
++
++.top-actions .btn {
++  min-height: 44px;
++}
++
++.foot a,
++.doc a { overflow-wrap: anywhere; }
++
++@media (max-width: 900px) {
++  .home .hero .display { max-width: 15ch; }
++  .home .tools { grid-template-columns: repeat(2, minmax(0, 1fr)); }
++}
++@media (max-width: 520px) {
++  .home .tools { grid-template-columns: minmax(0, 1fr); }
++  .home .hero .display { font-size: clamp(2.8rem, 12vw, 3.75rem); }
++}
++@media (prefers-reduced-motion: reduce) {
++  html { scroll-behavior: auto; }
++  .hero-webgl { transition: none; }
++  .home .vs-row,
++  .home .vs-win,
++  .home .faq summary::after { transition: none; }
++}
+diff --git a/site/app/layout.tsx b/site/app/layout.tsx
+index 99a78054e3827cd338447f8d0096d5fd116c8cb4..7681e50288137d3317b0330655a7b95d3f78d977 100644
+--- a/site/app/layout.tsx
++++ b/site/app/layout.tsx
+@@ -1,13 +1,14 @@
+ import type { Metadata, Viewport } from 'next';
+-import { JetBrains_Mono, Outfit } from 'next/font/google';
++import { DM_Sans, JetBrains_Mono } from 'next/font/google';
+ import HashScroll from './components/HashScroll';
+ import { DESCRIPTION, SITE_URL } from './site';
+ import './globals.css';
+ import './responsive.css';
++import './launch.css';
+ 
+ // Both fonts are self-hosted at build time, so visitors never contact Google.
+-// Outfit: a clean geometric sans for everything. JetBrains Mono: keys and code only.
+-const outfit = Outfit({ subsets: ['latin'], display: 'swap', variable: '--font-sans' });
++// DM Sans for interface text. JetBrains Mono: keys and code only.
++const dmSans = DM_Sans({ subsets: ['latin'], display: 'swap', variable: '--font-sans' });
+ const mono = JetBrains_Mono({ subsets: ['latin'], display: 'swap', variable: '--font-mono', weight: ['400', '500'] });
+ 
+ const title = 'Strider | Scrolling Window Manager for Windows 10 and 11';
+@@ -39,7 +40,7 @@ const themeScript = `(function(){try{var d=document.documentElement;var t=localS
+ 
+ export default function RootLayout({ children }: { children: React.ReactNode }) {
+   return (
+-    <html lang="en" data-theme="dark" className={`${outfit.variable} ${mono.variable}`} suppressHydrationWarning>
++    <html lang="en" data-theme="dark" className={`${dmSans.variable} ${mono.variable}`} suppressHydrationWarning>
+       <head>
+         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
+       </head>
+diff --git a/site/app/page.tsx b/site/app/page.tsx
+index 0ef19694caa729509d7e3a96129e41082ec2c3ca..aa084e1568054c26a6c4ac484ac84cc2102f4a53 100644
+--- a/site/app/page.tsx
++++ b/site/app/page.tsx
+@@ -2,6 +2,8 @@ import ProductSchema, { productFaq } from './components/ProductSchema';
+ import { Footer, Header } from './components/Chrome';
+ import StripDemo from './components/StripDemo';
+ import HeroScene from './components/HeroScene';
++import LaunchActions from './components/LaunchActions';
++import Toolkit from './components/Toolkit';
+ import Versus from './components/Versus';
+ import Keys from './components/Keys';
+ import TourVideo from './components/TourVideo';
+@@ -10,7 +12,7 @@ import { DownloadButtons } from './components/GetButtons';
+ import StriderPricing from './components/StriderPricing';
+ import { landingPages } from './landing-pages';
+ import { SHORTCUT_GROUPS } from './shortcuts-data';
+-import { PROVIDER, SUPPORT_EMAIL } from './site';
++import { DOWNLOAD_URL, PROVIDER, SUPPORT_EMAIL } from './site';
+ 
+ const Check = (
+   <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+@@ -181,22 +183,17 @@ export default function Home() {
+       <Header />
+       <main id="main" className="home">
+         <ProductSchema />
+-        <div className="spotlight">
++        <div className="spotlight launch-hero">
+           <div className="wrap">
+             <section className="hero" aria-labelledby="hero-title">
+               <span className="eyebrow">Scrolling window manager for Windows</span>
+               <h1 id="hero-title" className="display">
+-                Strider <span className="hero-os">for Windows</span>
++                Your windows, <span className="hero-os">in reach.</span>
+               </h1>
+               <p className="lede">
+-                Line up your apps on one continuous strip. Scroll across your workspace while every window keeps the width you set.
++                Strider is a scrolling window manager for Windows. Line up your apps in a horizontal strip, keep the widths you choose, and jump to the window you need.
+               </p>
+-              <div className="cta-row">
+-                <DownloadButtons />
+-                <a className="btn" href="#demo">
+-                  Try the live demo
+-                </a>
+-              </div>
++              <LaunchActions downloadUrl={DOWNLOAD_URL} />
+               <p className="cta-note">Free 14-day trial. Windows 10 and 11.</p>
+             </section>
+ 
+@@ -212,11 +209,13 @@ export default function Home() {
+           </div>
+         </div>
+ 
++        <Toolkit />
++
+         <section className="demo-section" id="demo" aria-labelledby="demo-title">
+           <div className="wrap">
+             <div className="section-head">
+-              <h2 id="demo-title">Try the scrolling workspace</h2>
+-              <p className="lede">Drag a window or switch to Bento Grid to try a different layout.</p>
++              <h2 id="demo-title">Take the window manager for a spin</h2>
++              <p className="lede">Move between windows, switch to Bento Grid, or try custom zones. All 18 controls are available below the demo.</p>
+             </div>
+             <div className="desk-frame">
+               <StripDemo />
+@@ -228,7 +227,7 @@ export default function Home() {
+           <div className="wrap">
+             <div className="section-head">
+               <span className="eyebrow">How it works</span>
+-              <h2 id="how-title">Tiling makes windows smaller. Strider makes room.</h2>
++              <h2 id="how-title">Open another app. Keep your window width.</h2>
+               <p className="lede">
+                 A tiling grid gives every window a slice of one screen, so each new app makes the others smaller. Strider lays windows side by side
+                 on a strip that keeps going past the edge. Open a few and see.
+@@ -251,7 +250,7 @@ export default function Home() {
+           <div className="wrap">
+             <div className="section-head">
+               <span className="eyebrow">Features</span>
+-              <h2 id="features-title">The scrolling layout from Linux, built for Windows.</h2>
++              <h2 id="features-title">Arrange Windows around the way you work</h2>
+               <p className="lede">
+                 If you have used a scrolling window manager on Linux, you already know how this works. Strider adds what you expect from a Windows
+                 app: a real settings window, a tray icon, and nothing to configure before it is useful.
+@@ -294,7 +293,7 @@ export default function Home() {
+           <div className="wrap">
+             <div className="section-head">
+               <span className="eyebrow">Shortcuts</span>
+-              <h2 id="shortcuts-title">Two keys for everything.</h2>
++              <h2 id="shortcuts-title">Move, resize and find windows with two keys</h2>
+               <p className="lede">
+                 Hold CapsLock and press one key. No app uses CapsLock as a shortcut key, so nothing clashes, and Shift+CapsLock still types capitals.
+                 Prefer Ctrl+Alt, Vim keys or a niri layout? One click in Settings.
+@@ -375,7 +374,7 @@ export default function Home() {
+           <div className="wrap">
+             <div className="section-head">
+               <span className="eyebrow">Pricing</span>
+-              <h2 id="pricing-title">One payment, no subscription.</h2>
++              <h2 id="pricing-title">A one-time licence for your PC</h2>
+               <p className="lede">Try Strider free for 14 days. One payment keeps it running on one PC.</p>
+             </div>
+             <StriderPricing />
+@@ -432,7 +431,7 @@ export default function Home() {
+         <section id="get" className="closing" aria-labelledby="get-title">
+           <div className="wrap">
+             <h2 id="get-title" className="display">
+-              Give your windows some room.
++              Try Strider on your own workspace
+             </h2>
+             <p className="lede">
+               Free 14-day trial. Windows 10 and 11.
+diff --git a/site/app/privacy/page.tsx b/site/app/privacy/page.tsx
+index bd655a58a41ae861506e177ff4b8e2b15818ebdb..b4f3da16443290d09b7f2a25941f0640063d7e25 100644
+--- a/site/app/privacy/page.tsx
++++ b/site/app/privacy/page.tsx
+@@ -4,7 +4,7 @@ import { AUTHOR, PROVIDER, PROVIDER_START, SUPPORT_EMAIL } from '../site';
+ 
+ export const metadata: Metadata = {
+   title: 'Privacy policy',
+-  description: 'Strider collects no personal data. Licence checks send only the licence key and a device name.',
++  description: 'See what stays on your PC and what Dodo Payments processes when you purchase, activate, or check a Strider licence.',
+   alternates: { canonical: '/privacy/' },
+ };
+ 
+diff --git a/site/app/release-notes/page.tsx b/site/app/release-notes/page.tsx
+index 4a77ab9d6dfea68b549cdbe15349614570747ad9..2f28dc69446f698ca67799c8795b05e491ba1b0a 100644
+--- a/site/app/release-notes/page.tsx
++++ b/site/app/release-notes/page.tsx
+@@ -3,7 +3,7 @@ import { LegalPage } from '../components/Chrome';
+ 
+ export const metadata: Metadata = {
+   title: 'Release notes',
+-  description: 'What changed in each version of Strider.',
++  description: 'Release notes for Strider on Windows, including layout improvements, licence behaviour, and installer updates.',
+   alternates: { canonical: '/release-notes/' },
+ };
+ 
+diff --git a/site/app/responsive.css b/site/app/responsive.css
+index 8507eedb84cf60914370fe432519a553007308ab..29d75d35426f10c709da235d62065dfdf21987fa 100644
+--- a/site/app/responsive.css
++++ b/site/app/responsive.css
+@@ -444,59 +444,3 @@
+ .demo-section .status {
+   margin: .75rem .5rem 0;
+ }
+-
+-.demo-section .demo-quick {
+-  justify-content: center;
+-  margin-top: .75rem;
+-}
+-
+-.demo-section .demo-quick button,
+-.demo-section .demo-more button {
+-  min-height: 44px;
+-}
+-
+-.demo-more {
+-  margin-top: .75rem;
+-  border-top: 1px solid var(--line);
+-}
+-
+-.demo-more summary {
+-  display: flex;
+-  align-items: center;
+-  justify-content: space-between;
+-  gap: .75rem;
+-  min-height: 44px;
+-  padding-inline: .375rem;
+-  color: var(--sub);
+-  cursor: pointer;
+-  list-style: none;
+-}
+-
+-.demo-more summary::-webkit-details-marker {
+-  display: none;
+-}
+-
+-.demo-more summary::after {
+-  content: '+' / '';
+-  color: var(--ink);
+-}
+-
+-.demo-more[open] summary::after {
+-  content: '−' / '';
+-}
+-
+-.demo-more .tools {
+-  justify-content: flex-start;
+-  margin: 0 .375rem .5rem;
+-}
+-
+-@media (max-width: 450px) {
+-  .demo-section .demo-quick {
+-    display: grid;
+-    grid-template-columns: repeat(2, minmax(0, 1fr));
+-  }
+-
+-  .demo-quick button {
+-    justify-content: center;
+-  }
+-}
+diff --git a/site/app/shortcuts/page.tsx b/site/app/shortcuts/page.tsx
+index fe965f9b11fd3ee8c47d11e70aff2f6c73d4a8c8..31547d7455b442a2ad29438dc850ddfa2b756621 100644
+--- a/site/app/shortcuts/page.tsx
++++ b/site/app/shortcuts/page.tsx
+@@ -5,7 +5,7 @@ import { SHORTCUT_GROUPS } from '../shortcuts-data';
+ 
+ export const metadata: Metadata = {
+   title: 'Keyboard shortcuts',
+-  description: 'Every Strider shortcut: hold CapsLock and press one key, or use the Ctrl+Alt version.',
++  description: 'Find Strider keyboard shortcuts for moving, resizing, searching, and arranging windows with CapsLock or Ctrl+Alt.',
+   alternates: { canonical: '/shortcuts/' },
+ };
+ 
+diff --git a/site/app/support/page.tsx b/site/app/support/page.tsx
+index 9bb291705a796add8e5c7e74e70895dad26621ae..e6603bbfbbe4402194d48806d14a6c7d6bf8bf0a 100644
+--- a/site/app/support/page.tsx
++++ b/site/app/support/page.tsx
+@@ -4,7 +4,7 @@ import { SUPPORT_EMAIL } from '../site';
+ 
+ export const metadata: Metadata = {
+   title: 'Support',
+-  description: 'Help with Strider: common fixes, licence help, bug reports and how to reach the developer.',
++  description: 'Get help with Strider installation, licence activation, shortcuts, and windows that need restoring.',
+   alternates: { canonical: '/support/' },
+ };
+ 
+diff --git a/site/app/terms/page.tsx b/site/app/terms/page.tsx
+index 5bdcaf199f268ae9f3a89fbb396f817782eebe2c..63de40c294013c06e191e0393bba9933f36c6bb1 100644
+--- a/site/app/terms/page.tsx
++++ b/site/app/terms/page.tsx
+@@ -4,7 +4,7 @@ import { AUTHOR, PROVIDER, SUPPORT_EMAIL, TRIAL_DAYS } from '../site';
+ 
+ export const metadata: Metadata = {
+   title: 'Terms and refunds',
+-  description: 'The Strider licence terms and refund policy: a free trial, a one-time licence for one PC, and refunds within 14 days.',
++  description: 'Read the terms for the Strider 14-day trial, one-time Personal licence, PC transfers, and refunds.',
+   alternates: { canonical: '/terms/' },
+ };
+ 
+diff --git a/site/app/thanks/LicenceKey.tsx b/site/app/thanks/LicenceKey.tsx
+index d2be5364079265116668baeeb816a10f827188d7..5e911440b1868295baf2619e0043c0b6ba726271 100644
+--- a/site/app/thanks/LicenceKey.tsx
++++ b/site/app/thanks/LicenceKey.tsx
+@@ -24,9 +24,9 @@ export function LicenceKey() {
+   if (result.status && result.status !== 'succeeded') {
+     return (
+       <>
+-        <h1>The payment didn&rsquo;t go through</h1>
++        <h1>Check your order status</h1>
+         <p>
+-          Nothing was charged. You can try again from Strider (Settings, then Licence, then Buy), or email{' '}
++          Check your Dodo Payments receipt before trying again. If you need help, email{' '}
+           <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a> if it keeps failing.
+         </p>
+       </>
+@@ -59,7 +59,7 @@ export function LicenceKey() {
+           <p>It has also been emailed to you with your receipt.</p>
+         </>
+       ) : (
+-        <p style={{ marginTop: 24 }}>Your licence key is on its way to your email with your receipt.</p>
++        <p style={{ marginTop: 24 }}>Look for your licence key in the Dodo Payments receipt. If the receipt has not arrived, check your order status.</p>
+       )}
+ 
+       <h2>Activate it</h2>
+@@ -72,7 +72,7 @@ export function LicenceKey() {
+         The key works on one PC at a time. To move it to a new PC, press <strong>Deactivate</strong> on the old one first.
+       </p>
+       <p>
+-        Questions or a refund within 14 days: <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>.
++        For questions or refunds within 14 days, email <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>.
+       </p>
+     </>
+   );
+diff --git a/site/package-lock.json b/site/package-lock.json
+index b63c8ac3497e103a90a6312b8b7eba46f1b44bb8..a9ba2c103074a176ef1df4897272ab5eb5da0fc1 100644
+--- a/site/package-lock.json
++++ b/site/package-lock.json
+@@ -6,11 +6,18 @@
+     "": {
+       "name": "strider-site",
+       "dependencies": {
++        "@tailwindcss/postcss": "^4.3.5",
++        "@types/three": "^0.187.0",
+         "@vercel/analytics": "^2.0.1",
+         "@vercel/speed-insights": "^2.1.1",
++        "lucide-react": "^1.88.0",
++        "motion": "^15.0.1",
+         "next": "16.4.6",
++        "postcss": "^8.5.34",
+         "react": "19.3.1",
+-        "react-dom": "19.3.1"
++        "react-dom": "19.3.1",
++        "tailwindcss": "^4.3.5",
++        "three": "^0.187.0"
+       },
+       "devDependencies": {
+         "@types/node": "^24",
+@@ -20,6 +27,24 @@
+         "typescript": "^5"
+       }
+     },
++    "node_modules/@alloc/quick-lru": {
++      "version": "5.3.0",
++      "resolved": "https://registry.npmjs.org/@alloc/quick-lru/-/quick-lru-5.3.0.tgz",
++      "integrity": "sha512-U4+70Pc5ZS9osnCBCE5Jha/ciHM+Yp+CNMNC/7HvYbNRk1Ldd+f7qO65W5qfhu/TCv+/ozljlXXe9Nj8419DMA==",
++      "license": "MIT",
++      "engines": {
++        "node": ">=10"
++      },
++      "funding": {
++        "url": "https://github.com/sponsors/sindresorhus"
++      }
++    },
++    "node_modules/@dimforge/rapier3d-compat": {
++      "version": "0.12.0",
++      "resolved": "https://registry.npmjs.org/@dimforge/rapier3d-compat/-/rapier3d-compat-0.12.0.tgz",
++      "integrity": "sha512-uekIGetywIgopfD97oDL5PfeezkFpNhwlzlaEYNOA0N6ghdsOvh/HYjSMek5Q2O1PYvRSDFcqFVJl4r4ZBwOow==",
++      "license": "Apache-2.0"
++    },
+     "node_modules/@emnapi/runtime": {
+       "version": "1.11.3",
+       "resolved": "https://registry.npmjs.org/@emnapi/runtime/-/runtime-1.11.3.tgz",
+@@ -638,6 +663,51 @@
+         "url": "https://opencollective.com/libvips"
+       }
+     },
++    "node_modules/@jridgewell/gen-mapping": {
++      "version": "0.3.13",
++      "resolved": "https://registry.npmjs.org/@jridgewell/gen-mapping/-/gen-mapping-0.3.13.tgz",
++      "integrity": "sha512-2kkt/7niJ6MgEPxF0bYdQ6etZaA+fQvDcLKckhy1yIQOzaoKjBBjSj63/aLVjYE3qhRt5dvM+uUyfCg6UKCBbA==",
++      "license": "MIT",
++      "dependencies": {
++        "@jridgewell/sourcemap-codec": "^1.5.0",
++        "@jridgewell/trace-mapping": "^0.3.24"
++      }
++    },
++    "node_modules/@jridgewell/remapping": {
++      "version": "2.3.5",
++      "resolved": "https://registry.npmjs.org/@jridgewell/remapping/-/remapping-2.3.5.tgz",
++      "integrity": "sha512-LI9u/+laYG4Ds1TDKSJW2YPrIlcVYOwi2fUC6xB43lueCjgxV4lffOCZCtYFiH6TNOX+tQKXx97T4IKHbhyHEQ==",
++      "license": "MIT",
++      "dependencies": {
++        "@jridgewell/gen-mapping": "^0.3.5",
++        "@jridgewell/trace-mapping": "^0.3.24"
++      }
++    },
++    "node_modules/@jridgewell/resolve-uri": {
++      "version": "3.1.3",
++      "resolved": "https://registry.npmjs.org/@jridgewell/resolve-uri/-/resolve-uri-3.1.3.tgz",
++      "integrity": "sha512-lhTtjtoEArWBjismtfS761S9Hlyn+nIZqOZVYoZ1Xn82PMNMVnk+jj/NhC4fAXGTs7ydONcJiR5vyQBTMDu27g==",
++      "license": "MIT",
++      "engines": {
++        "node": ">=6.0.0"
++      }
++    },
++    "node_modules/@jridgewell/sourcemap-codec": {
++      "version": "1.6.0",
++      "resolved": "https://registry.npmjs.org/@jridgewell/sourcemap-codec/-/sourcemap-codec-1.6.0.tgz",
++      "integrity": "sha512-T7jf+5zgsZHwNJ4lvQ7/aezbyk0nNX+zJVWpmHA7VYsEx7a7qr5Rg5IbtJFqkgze5Y2sruq1RUY8Q837Od7iFw==",
++      "license": "MIT"
++    },
++    "node_modules/@jridgewell/trace-mapping": {
++      "version": "0.3.31",
++      "resolved": "https://registry.npmjs.org/@jridgewell/trace-mapping/-/trace-mapping-0.3.31.tgz",
++      "integrity": "sha512-zzNR+SdQSDJzc8joaeP8QQoCQr8NuYx2dIIytl1QeBEZHJ9uW6hebsrYgbz8hJwUQao3TWCMtmfV8Nu1twOLAw==",
++      "license": "MIT",
++      "dependencies": {
++        "@jridgewell/resolve-uri": "^3.1.0",
++        "@jridgewell/sourcemap-codec": "^1.4.14"
++      }
++    },
+     "node_modules/@next/env": {
+       "version": "16.4.6",
+       "resolved": "https://registry.npmjs.org/@next/env/-/env-16.4.6.tgz",
+@@ -793,6 +863,340 @@
+         "tslib": "^2.8.0"
+       }
+     },
++    "node_modules/@tailwindcss/node": {
++      "version": "4.3.5",
++      "resolved": "https://registry.npmjs.org/@tailwindcss/node/-/node-4.3.5.tgz",
++      "integrity": "sha512-yT53FzV4ke0cr/BguDxhWMpm5MJu1O2muzk+tKw6lKHjODAsYArBbWwFbJiaksfzFv1tpkO9QHGzmfs1hJT66g==",
++      "license": "MIT",
++      "dependencies": {
++        "@jridgewell/remapping": "^2.3.5",
++        "enhanced-resolve": "^5.24.5",
++        "jiti": "^2.7.0",
++        "lightningcss": "1.33.0",
++        "magic-string": "^1.1.0",
++        "source-map-js": "^1.2.1",
++        "tailwindcss": "4.3.5"
++      }
++    },
++    "node_modules/@tailwindcss/oxide": {
++      "version": "4.3.5",
++      "resolved": "https://registry.npmjs.org/@tailwindcss/oxide/-/oxide-4.3.5.tgz",
++      "integrity": "sha512-PynqGLZsZvwM9tqD/CUxkOIfyd6K5elZ2MooauzJryP/UqXYgi3yYbtt3N0Xe+MHV/eFKPFQCEfIKAqlAS1CBg==",
++      "license": "MIT",
++      "engines": {
++        "node": ">= 20"
++      },
++      "optionalDependencies": {
++        "@tailwindcss/oxide-android-arm64": "4.3.5",
++        "@tailwindcss/oxide-darwin-arm64": "4.3.5",
++        "@tailwindcss/oxide-darwin-x64": "4.3.5",
++        "@tailwindcss/oxide-freebsd-x64": "4.3.5",
++        "@tailwindcss/oxide-linux-arm-gnueabihf": "4.3.5",
++        "@tailwindcss/oxide-linux-arm64-gnu": "4.3.5",
++        "@tailwindcss/oxide-linux-arm64-musl": "4.3.5",
++        "@tailwindcss/oxide-linux-x64-gnu": "4.3.5",
++        "@tailwindcss/oxide-linux-x64-musl": "4.3.5",
++        "@tailwindcss/oxide-wasm32-wasi": "4.3.5",
++        "@tailwindcss/oxide-win32-arm64-msvc": "4.3.5",
++        "@tailwindcss/oxide-win32-x64-msvc": "4.3.5"
++      }
++    },
++    "node_modules/@tailwindcss/oxide-android-arm64": {
++      "version": "4.3.5",
++      "resolved": "https://registry.npmjs.org/@tailwindcss/oxide-android-arm64/-/oxide-android-arm64-4.3.5.tgz",
++      "integrity": "sha512-Se0z5xMqcSQanJD1IYmO0cGpK3iv0fp3ZsIT7xRJZ1Da5PghvNoc46zz4jIQn+aan3dV9T8AermFNN9QPmsh0Q==",
++      "cpu": [
++        "arm64"
++      ],
++      "license": "MIT",
++      "optional": true,
++      "os": [
++        "android"
++      ],
++      "engines": {
++        "node": ">= 20"
++      }
++    },
++    "node_modules/@tailwindcss/oxide-darwin-arm64": {
++      "version": "4.3.5",
++      "resolved": "https://registry.npmjs.org/@tailwindcss/oxide-darwin-arm64/-/oxide-darwin-arm64-4.3.5.tgz",
++      "integrity": "sha512-UPrgTDuUbvmqGMZuCnmI3FKee/tYKzKdp00/kuB4oSGB213VYg8QTdF7lVhnPoBXq/mIfJ+ILoBFqNOboWcMwQ==",
++      "cpu": [
++        "arm64"
++      ],
++      "license": "MIT",
++      "optional": true,
++      "os": [
++        "darwin"
++      ],
++      "engines": {
++        "node": ">= 20"
++      }
++    },
++    "node_modules/@tailwindcss/oxide-darwin-x64": {
++      "version": "4.3.5",
++      "resolved": "https://registry.npmjs.org/@tailwindcss/oxide-darwin-x64/-/oxide-darwin-x64-4.3.5.tgz",
++      "integrity": "sha512-E+p7HEtjI0b8D7kbbWxH067cGui6d4c79COGko9fAPVE3rwc1E7ld2HFCbaG86AOGWS5VKQYqZOaf38ya4uxTQ==",
++      "cpu": [
++        "x64"
++      ],
++      "license": "MIT",
++      "optional": true,
++      "os": [
++        "darwin"
++      ],
++      "engines": {
++        "node": ">= 20"
++      }
++    },
++    "node_modules/@tailwindcss/oxide-freebsd-x64": {
++      "version": "4.3.5",
++      "resolved": "https://registry.npmjs.org/@tailwindcss/oxide-freebsd-x64/-/oxide-freebsd-x64-4.3.5.tgz",
++      "integrity": "sha512-yWEWcWyAG7rWOcTpJTjdhQ3pcaFY2h+0bqTRfgU3G2fz87ZU3AKdvdZKhslD+kyHnjBUWKvNdRYwIYC5dI1tIg==",
++      "cpu": [
++        "x64"
++      ],
++      "license": "MIT",
++      "optional": true,
++      "os": [
++        "freebsd"
++      ],
++      "engines": {
++        "node": ">= 20"
++      }
++    },
++    "node_modules/@tailwindcss/oxide-linux-arm-gnueabihf": {
++      "version": "4.3.5",
++      "resolved": "https://registry.npmjs.org/@tailwindcss/oxide-linux-arm-gnueabihf/-/oxide-linux-arm-gnueabihf-4.3.5.tgz",
++      "integrity": "sha512-WmeVjtJhZlr+smpqcdR2kQkkn6arHIJnUIBxTO2EJcTLGY1ecVXNo2hbSn8xc0IH2aEtys936iMWKGyj0GaKnA==",
++      "cpu": [
++        "arm"
++      ],
++      "license": "MIT",
++      "optional": true,
++      "os": [
++        "linux"
++      ],
++      "engines": {
++        "node": ">= 20"
++      }
++    },
++    "node_modules/@tailwindcss/oxide-linux-arm64-gnu": {
++      "version": "4.3.5",
++      "resolved": "https://registry.npmjs.org/@tailwindcss/oxide-linux-arm64-gnu/-/oxide-linux-arm64-gnu-4.3.5.tgz",
++      "integrity": "sha512-DTCSyucc6ShMp1QMqV5R94Z7xlgNgUzkGmFF1rL5HH2Qjy4eSmEqy+YLGkqqYvWa4sILtgrBt1JjRKbneQtiFQ==",
++      "cpu": [
++        "arm64"
++      ],
++      "libc": [
++        "glibc"
++      ],
++      "license": "MIT",
++      "optional": true,
++      "os": [
++        "linux"
++      ],
++      "engines": {
++        "node": ">= 20"
++      }
++    },
++    "node_modules/@tailwindcss/oxide-linux-arm64-musl": {
++      "version": "4.3.5",
++      "resolved": "https://registry.npmjs.org/@tailwindcss/oxide-linux-arm64-musl/-/oxide-linux-arm64-musl-4.3.5.tgz",
++      "integrity": "sha512-H9lsvO4x9E4nE4Hi8h7NHHw0O/kcVSu+iOyFHNGdYzazGgDjFHZbE6S3hQ8kMcbNXSBlMdNi67LV5EVqtpaJtw==",
++      "cpu": [
++        "arm64"
++      ],
++      "libc": [
++        "musl"
++      ],
++      "license": "MIT",
++      "optional": true,
++      "os": [
++        "linux"
++      ],
++      "engines": {
++        "node": ">= 20"
++      }
++    },
++    "node_modules/@tailwindcss/oxide-linux-x64-gnu": {
++      "version": "4.3.5",
++      "resolved": "https://registry.npmjs.org/@tailwindcss/oxide-linux-x64-gnu/-/oxide-linux-x64-gnu-4.3.5.tgz",
++      "integrity": "sha512-4uxQvtBvPuIdl13WfUBj9xMZHH14PtHZ8OZdtLmdyDtG66sCa1t599NZT+jagkUzRtWhuul1qRZQ1nAJscXN5g==",
++      "cpu": [
++        "x64"
++      ],
++      "libc": [
++        "glibc"
++      ],
++      "license": "MIT",
++      "optional": true,
++      "os": [
++        "linux"
++      ],
++      "engines": {
++        "node": ">= 20"
++      }
++    },
++    "node_modules/@tailwindcss/oxide-linux-x64-musl": {
++      "version": "4.3.5",
++      "resolved": "https://registry.npmjs.org/@tailwindcss/oxide-linux-x64-musl/-/oxide-linux-x64-musl-4.3.5.tgz",
++      "integrity": "sha512-0JQAzs7jwbA7O6+z/adU+Jk3AXwsu3npAhtr5escXS7TqEqWcaDV7qHuI+0Vy/KQRuVGnLQREcSJWYauyV3oqg==",
++      "cpu": [
++        "x64"
++      ],
++      "libc": [
++        "musl"
++      ],
++      "license": "MIT",
++      "optional": true,
++      "os": [
++        "linux"
++      ],
++      "engines": {
++        "node": ">= 20"
++      }
++    },
++    "node_modules/@tailwindcss/oxide-wasm32-wasi": {
++      "version": "4.3.5",
++      "resolved": "https://registry.npmjs.org/@tailwindcss/oxide-wasm32-wasi/-/oxide-wasm32-wasi-4.3.5.tgz",
++      "integrity": "sha512-OJhFmlEfdzMr+avACdi40RPtnkW0B6hXyxL/8r+tnEHBWZji36CYRjEXrrvgBmaYsD3oEOBqwYFRKsYvzFe7Bw==",
++      "bundleDependencies": [
++        "@napi-rs/wasm-runtime",
++        "@emnapi/core",
++        "@emnapi/runtime",
++        "@tybys/wasm-util",
++        "@emnapi/wasi-threads",
++        "tslib"
++      ],
++      "license": "MIT",
++      "optional": true,
++      "dependencies": {
++        "@emnapi/core": "^1.11.3",
++        "@emnapi/runtime": "^1.11.3",
++        "@emnapi/wasi-threads": "^1.2.3",
++        "@napi-rs/wasm-runtime": "^1.2.2",
++        "@tybys/wasm-util": "^0.10.3",
++        "tslib": "^2.8.1"
++      },
++      "engines": {
++        "node": "^20.19.0 || ^22.13.0 || >=23.5.0"
++      }
++    },
++    "node_modules/@tailwindcss/oxide-wasm32-wasi/node_modules/@emnapi/core": {
++      "version": "1.11.3",
++      "inBundle": true,
++      "license": "MIT",
++      "optional": true,
++      "dependencies": {
++        "@emnapi/wasi-threads": "1.2.3",
++        "tslib": "^2.4.0"
++      }
++    },
++    "node_modules/@tailwindcss/oxide-wasm32-wasi/node_modules/@emnapi/runtime": {
++      "version": "1.11.3",
++      "inBundle": true,
++      "license": "MIT",
++      "optional": true,
++      "dependencies": {
++        "tslib": "^2.4.0"
++      }
++    },
++    "node_modules/@tailwindcss/oxide-wasm32-wasi/node_modules/@emnapi/wasi-threads": {
++      "version": "1.2.3",
++      "inBundle": true,
++      "license": "MIT",
++      "optional": true,
++      "dependencies": {
++        "tslib": "^2.4.0"
++      }
++    },
++    "node_modules/@tailwindcss/oxide-wasm32-wasi/node_modules/@napi-rs/wasm-runtime": {
++      "version": "1.2.2",
++      "inBundle": true,
++      "license": "MIT",
++      "optional": true,
++      "dependencies": {
++        "@tybys/wasm-util": "^0.10.3"
++      },
++      "engines": {
++        "node": "^20.19.0 || ^22.13.0 || >=23.5.0"
++      },
++      "funding": {
++        "type": "github",
++        "url": "https://github.com/sponsors/Brooooooklyn"
++      },
++      "peerDependencies": {
++        "@emnapi/core": "^1.7.1 || ^2.0.0-alpha.3",
++        "@emnapi/runtime": "^1.7.1 || ^2.0.0-alpha.3"
++      }
++    },
++    "node_modules/@tailwindcss/oxide-wasm32-wasi/node_modules/@tybys/wasm-util": {
++      "version": "0.10.3",
++      "inBundle": true,
++      "license": "MIT",
++      "optional": true,
++      "dependencies": {
++        "tslib": "^2.4.0"
++      }
++    },
++    "node_modules/@tailwindcss/oxide-wasm32-wasi/node_modules/tslib": {
++      "version": "2.8.1",
++      "inBundle": true,
++      "license": "0BSD",
++      "optional": true
++    },
++    "node_modules/@tailwindcss/oxide-win32-arm64-msvc": {
++      "version": "4.3.5",
++      "resolved": "https://registry.npmjs.org/@tailwindcss/oxide-win32-arm64-msvc/-/oxide-win32-arm64-msvc-4.3.5.tgz",
++      "integrity": "sha512-9o8jgthi+QE5eandnboiJT64VQfnIArfZzSTdgbhEK5aafdiu2jTW9Honi/mwYHxBZuH1vAC57IFyrh+0iK5Gg==",
++      "cpu": [
++        "arm64"
++      ],
++      "license": "MIT",
++      "optional": true,
++      "os": [
++        "win32"
++      ],
++      "engines": {
++        "node": ">= 20"
++      }
++    },
++    "node_modules/@tailwindcss/oxide-win32-x64-msvc": {
++      "version": "4.3.5",
++      "resolved": "https://registry.npmjs.org/@tailwindcss/oxide-win32-x64-msvc/-/oxide-win32-x64-msvc-4.3.5.tgz",
++      "integrity": "sha512-XiKFfIy1RWe7qK4WqByxNW7Oz1/nkOy8o/BWhHminyV1PmpUd8Eedj5v2A8h2kpqeVlz6xRnwk9Fr/ZXNLcZfg==",
++      "cpu": [
++        "x64"
++      ],
++      "license": "MIT",
++      "optional": true,
++      "os": [
++        "win32"
++      ],
++      "engines": {
++        "node": ">= 20"
++      }
++    },
++    "node_modules/@tailwindcss/postcss": {
++      "version": "4.3.5",
++      "resolved": "https://registry.npmjs.org/@tailwindcss/postcss/-/postcss-4.3.5.tgz",
++      "integrity": "sha512-FAV37Tlx9wBiT/hkfgVD0Q6CWsP2oUX3lf28nrfjW8+ksILjnpuFulUqWDfNR4/ZiEHHDRBX8DUTzD1Rys687A==",
++      "license": "MIT",
++      "dependencies": {
++        "@alloc/quick-lru": "^5.2.0",
++        "@tailwindcss/node": "4.3.5",
++        "@tailwindcss/oxide": "4.3.5",
++        "postcss": "^8.5.25",
++        "tailwindcss": "4.3.5"
++      }
++    },
++    "node_modules/@tweenjs/tween.js": {
++      "version": "23.1.3",
++      "resolved": "https://registry.npmjs.org/@tweenjs/tween.js/-/tween.js-23.1.3.tgz",
++      "integrity": "sha512-vJmvvwFxYuGnF2axRtPYocag6Clbb5YS7kLL+SO/TeVFzHqDIWrNKYtcsPMibjDx9O+bu+psAy9NKfWklassUA==",
++      "license": "MIT"
++    },
+     "node_modules/@types/node": {
+       "version": "24.19.4",
+       "resolved": "https://registry.npmjs.org/@types/node/-/node-24.19.4.tgz",
+@@ -807,7 +1211,7 @@
+       "version": "19.3.3",
+       "resolved": "https://registry.npmjs.org/@types/react/-/react-19.3.3.tgz",
+       "integrity": "sha512-K8uWpJc4teiuOPdiP1umjeA9rGMgVPiXuoL66fcS1QlwBT1WMqY8PORmub9FadopIs+RCW6siYEs7Lpq+vDlog==",
+-      "dev": true,
++      "devOptional": true,
+       "license": "MIT",
+       "dependencies": {
+         "csstype": "^3.2.2"
+@@ -823,6 +1227,32 @@
+         "@types/react": "^19.3.0"
+       }
+     },
++    "node_modules/@types/stats.js": {
++      "version": "0.17.4",
++      "resolved": "https://registry.npmjs.org/@types/stats.js/-/stats.js-0.17.4.tgz",
++      "integrity": "sha512-jIBvWWShCvlBqBNIZt0KAshWpvSjhkwkEu4ZUcASoAvhmrgAUI2t1dXrjSL4xXVLB4FznPrIsX3nKXFl/Dt4vA==",
++      "license": "MIT"
++    },
++    "node_modules/@types/three": {
++      "version": "0.187.0",
++      "resolved": "https://registry.npmjs.org/@types/three/-/three-0.187.0.tgz",
++      "integrity": "sha512-v+vKNarUtk4n2QRZ4+CN5ygMM0ARUjXjIQl0R/unMUfmStFeVqGbgqarbrpoGTXRZoulSH16ePrVJVxPJEbMUA==",
++      "license": "MIT",
++      "dependencies": {
++        "@dimforge/rapier3d-compat": "~0.12.0",
++        "@tweenjs/tween.js": "~23.1.3",
++        "@types/stats.js": "*",
++        "@types/webxr": ">=0.5.17",
++        "fflate": "~0.8.3",
++        "meshoptimizer": "~1.1.1"
++      }
++    },
++    "node_modules/@types/webxr": {
++      "version": "0.5.24",
++      "resolved": "https://registry.npmjs.org/@types/webxr/-/webxr-0.5.24.tgz",
++      "integrity": "sha512-h8fgEd/DpoS9CBrjEQXR+dIDraopAEfu4wYVNY2tEPwk60stPWhvZMf4Foo5FakuQ7HFZoa8WceaWFervK2Ovg==",
++      "license": "MIT"
++    },
+     "node_modules/@vercel/analytics": {
+       "version": "2.0.1",
+       "resolved": "https://registry.npmjs.org/@vercel/analytics/-/analytics-2.0.1.tgz",
+@@ -945,19 +1375,409 @@
+       "version": "3.2.4",
+       "resolved": "https://registry.npmjs.org/csstype/-/csstype-3.2.4.tgz",
+       "integrity": "sha512-PoKaoPzQapnEoqUSnHx1u6W6ku8CVEgKsnpmmzU3m1nwkidpPBQ8V/Zq2+bWNrsOKoKLwTGdbx6xF7BXP1zLVQ==",
+-      "dev": true,
++      "devOptional": true,
+       "license": "MIT"
+     },
+     "node_modules/detect-libc": {
+       "version": "2.1.2",
+       "resolved": "https://registry.npmjs.org/detect-libc/-/detect-libc-2.1.2.tgz",
+       "integrity": "sha512-Btj2BOOO83o3WyH59e8MgXsxEQVcarkUOpEYrubB0urwnN10yQ364rsiByU11nZlqWYZm05i/of7io4mzihBtQ==",
+-      "devOptional": true,
+       "license": "Apache-2.0",
+       "engines": {
+         "node": ">=8"
+       }
+     },
++    "node_modules/enhanced-resolve": {
++      "version": "5.27.2",
++      "resolved": "https://registry.npmjs.org/enhanced-resolve/-/enhanced-resolve-5.27.2.tgz",
++      "integrity": "sha512-Cpp3nuaI7ZdgEsvVP6zzk08uxrfGTSUnDwijv6PZfe8qHjcUYv5X9bJF71WTt5HwOeaeVandf9zACK4jcWroNw==",
++      "license": "MIT",
++      "dependencies": {
++        "graceful-fs": "^4.2.4",
++        "tapable": "^2.3.3"
++      },
++      "engines": {
++        "node": ">=10.13.0"
++      }
++    },
++    "node_modules/fflate": {
++      "version": "0.8.4",
++      "resolved": "https://registry.npmjs.org/fflate/-/fflate-0.8.4.tgz",
++      "integrity": "sha512-31zLjOeUJqsPvFbeH42HtJbWsD1yuoqmx8qkBr34rC7FbWbN8R8wdFydoXLcT2zM+LjOdXZxUQ6e7lcub5vuoQ==",
++      "license": "MIT"
++    },
++    "node_modules/framer-motion": {
++      "version": "15.0.1",
++      "resolved": "https://registry.npmjs.org/framer-motion/-/framer-motion-15.0.1.tgz",
++      "integrity": "sha512-lYgjjb9z1kC9HqPf7XXNn8P2XMwONFHOVDR9leT8pFxMi5D2Lu0mGpe2FH8GAz+7vS35zS8GS+IK/+/QOoDcQA==",
++      "license": "MIT",
++      "dependencies": {
++        "motion-dom": "15.0.1",
++        "motion-utils": "15.0.0"
++      },
++      "peerDependencies": {
++        "react": "^18.0.0 || ^19.0.0",
++        "react-dom": "^18.0.0 || ^19.0.0",
++        "remix": "^3.1.0"
++      },
++      "peerDependenciesMeta": {
++        "react": {
++          "optional": true
++        },
++        "react-dom": {
++          "optional": true
++        },
++        "remix": {
++          "optional": true
++        }
++      }
++    },
++    "node_modules/graceful-fs": {
++      "version": "4.2.12",
++      "resolved": "https://registry.npmjs.org/graceful-fs/-/graceful-fs-4.2.12.tgz",
++      "integrity": "sha512-iuyGF2E4oafQfPsRrG2wtY2ILupMhvtdrhzrxB+0VcjsPpSPttpfYdjnGFGsTi5MaJFjI1jOKHPQ6UTbTj9TAw==",
++      "license": "BlueOak-1.0.0"
++    },
++    "node_modules/jiti": {
++      "version": "2.7.0",
++      "resolved": "https://registry.npmjs.org/jiti/-/jiti-2.7.0.tgz",
++      "integrity": "sha512-AC/7JofJvZGrrneWNaEnJeOLUx+JlGt7tNa0wZiRPT4MY1wmfKjt2+6O2p2uz2+skll8OZZmJMNqeke7kKbNgQ==",
++      "license": "MIT",
++      "bin": {
++        "jiti": "lib/jiti-cli.mjs"
++      }
++    },
++    "node_modules/lightningcss": {
++      "version": "1.33.0",
++      "resolved": "https://registry.npmjs.org/lightningcss/-/lightningcss-1.33.0.tgz",
++      "integrity": "sha512-WkUDrojuJs0xkgGf2udWxa3yGBRxPtxUkB79i6aCZLRgc7PM8fZe9TosfPDcvEpQZbuFASnHYmRLBLUbmLOIIA==",
++      "license": "MPL-2.0",
++      "dependencies": {
++        "detect-libc": "^2.0.3"
++      },
++      "engines": {
++        "node": ">= 12.0.0"
++      },
++      "funding": {
++        "type": "opencollective",
++        "url": "https://opencollective.com/parcel"
++      },
++      "optionalDependencies": {
++        "lightningcss-android-arm64": "1.33.0",
++        "lightningcss-darwin-arm64": "1.33.0",
++        "lightningcss-darwin-x64": "1.33.0",
++        "lightningcss-freebsd-x64": "1.33.0",
++        "lightningcss-linux-arm-gnueabihf": "1.33.0",
++        "lightningcss-linux-arm64-gnu": "1.33.0",
++        "lightningcss-linux-arm64-musl": "1.33.0",
++        "lightningcss-linux-x64-gnu": "1.33.0",
++        "lightningcss-linux-x64-musl": "1.33.0",
++        "lightningcss-win32-arm64-msvc": "1.33.0",
++        "lightningcss-win32-x64-msvc": "1.33.0"
++      }
++    },
++    "node_modules/lightningcss-android-arm64": {
++      "version": "1.33.0",
++      "resolved": "https://registry.npmjs.org/lightningcss-android-arm64/-/lightningcss-android-arm64-1.33.0.tgz",
++      "integrity": "sha512-gEpRTalKdosp4Bb8qWtc2iOgE5SeIHlpS1up9bFq2wAyYhl1UdTObYiHe98zEM9SQvSoqQZ1IQD0JNpg3Ml5pg==",
++      "cpu": [
++        "arm64"
++      ],
++      "license": "MPL-2.0",
++      "optional": true,
++      "os": [
++        "android"
++      ],
++      "engines": {
++        "node": ">= 12.0.0"
++      },
++      "funding": {
++        "type": "opencollective",
++        "url": "https://opencollective.com/parcel"
++      }
++    },
++    "node_modules/lightningcss-darwin-arm64": {
++      "version": "1.33.0",
++      "resolved": "https://registry.npmjs.org/lightningcss-darwin-arm64/-/lightningcss-darwin-arm64-1.33.0.tgz",
++      "integrity": "sha512-Sciaz8eenNTKn9b3t7+xr0ipTp9YxKQY4npwQ3mrRuL0BAVHBLyZxofhaKBAVtzmtRZ/zTyo0/to4B1uWG/Djg==",
++      "cpu": [
++        "arm64"
++      ],
++      "license": "MPL-2.0",
++      "optional": true,
++      "os": [
++        "darwin"
++      ],
++      "engines": {
++        "node": ">= 12.0.0"
++      },
++      "funding": {
++        "type": "opencollective",
++        "url": "https://opencollective.com/parcel"
++      }
++    },
++    "node_modules/lightningcss-darwin-x64": {
++      "version": "1.33.0",
++      "resolved": "https://registry.npmjs.org/lightningcss-darwin-x64/-/lightningcss-darwin-x64-1.33.0.tgz",
++      "integrity": "sha512-Z5UPAxzrjlWNNyGy6i65cJzzvgJ5D3T6wMvs+gWpY9d7qRhANrxqAp6LhxIgZhWEw18RfJTGcRxjuLIBr+m8XQ==",
++      "cpu": [
++        "x64"
++      ],
++      "license": "MPL-2.0",
++      "optional": true,
++      "os": [
++        "darwin"
++      ],
++      "engines": {
++        "node": ">= 12.0.0"
++      },
++      "funding": {
++        "type": "opencollective",
++        "url": "https://opencollective.com/parcel"
++      }
++    },
++    "node_modules/lightningcss-freebsd-x64": {
++      "version": "1.33.0",
++      "resolved": "https://registry.npmjs.org/lightningcss-freebsd-x64/-/lightningcss-freebsd-x64-1.33.0.tgz",
++      "integrity": "sha512-QQM/Ti/hQajJwCY+RiWuCZ9sdtI/XQk7nDK5vC8kkdwixezOlDgvDx7+RT+QjK6FcFT4MpsuoBnHIo/O3StRRg==",
++      "cpu": [
++        "x64"
++      ],
++      "license": "MPL-2.0",
++      "optional": true,
++      "os": [
++        "freebsd"
++      ],
++      "engines": {
++        "node": ">= 12.0.0"
++      },
++      "funding": {
++        "type": "opencollective",
++        "url": "https://opencollective.com/parcel"
++      }
++    },
++    "node_modules/lightningcss-linux-arm-gnueabihf": {
++      "version": "1.33.0",
++      "resolved": "https://registry.npmjs.org/lightningcss-linux-arm-gnueabihf/-/lightningcss-linux-arm-gnueabihf-1.33.0.tgz",
++      "integrity": "sha512-N7FVBe6iS24MlM6R/4RBTxGhQheZGs7tiQ9U32UtF75NzP5Q7xWPRqLBCKxlRQRk3rY1jCIPLzx7WzOhuUIRLQ==",
++      "cpu": [
++        "arm"
++      ],
++      "license": "MPL-2.0",
++      "optional": true,
++      "os": [
++        "linux"
++      ],
++      "engines": {
++        "node": ">= 12.0.0"
++      },
++      "funding": {
++        "type": "opencollective",
++        "url": "https://opencollective.com/parcel"
++      }
++    },
++    "node_modules/lightningcss-linux-arm64-gnu": {
++      "version": "1.33.0",
++      "resolved": "https://registry.npmjs.org/lightningcss-linux-arm64-gnu/-/lightningcss-linux-arm64-gnu-1.33.0.tgz",
++      "integrity": "sha512-j2v/itmy4HlNxlc6voKXYgBqNi0Ng2LShg4z7GufpEgs05P+2suBVyi9I6YHq5uoVFx9ETin3eCEhLVyXGQnKg==",
++      "cpu": [
++        "arm64"
++      ],
++      "libc": [
++        "glibc"
++      ],
++      "license": "MPL-2.0",
++      "optional": true,
++      "os": [
++        "linux"
++      ],
++      "engines": {
++        "node": ">= 12.0.0"
++      },
++      "funding": {
++        "type": "opencollective",
++        "url": "https://opencollective.com/parcel"
++      }
++    },
++    "node_modules/lightningcss-linux-arm64-musl": {
++      "version": "1.33.0",
++      "resolved": "https://registry.npmjs.org/lightningcss-linux-arm64-musl/-/lightningcss-linux-arm64-musl-1.33.0.tgz",
++      "integrity": "sha512-yiO5ROMuYQgXbC60yjZU5CYSFZGKXL0HFATXt9mHJn1+zW55oCtMI9NfcVhYLMFDL7gV7oBPon/EmMMGg2OvtQ==",
++      "cpu": [
++        "arm64"
++      ],
++      "libc": [
++        "musl"
++      ],
++      "license": "MPL-2.0",
++      "optional": true,
++      "os": [
++        "linux"
++      ],
++      "engines": {
++        "node": ">= 12.0.0"
++      },
++      "funding": {
++        "type": "opencollective",
++        "url": "https://opencollective.com/parcel"
++      }
++    },
++    "node_modules/lightningcss-linux-x64-gnu": {
++      "version": "1.33.0",
++      "resolved": "https://registry.npmjs.org/lightningcss-linux-x64-gnu/-/lightningcss-linux-x64-gnu-1.33.0.tgz",
++      "integrity": "sha512-ar+Ju7LmcN0Jo4FpL4hpFybwNG9/3A/Br5KW2n2jyODg3MEZXaDYADdemoNS+BDNfMgKvylJLj4S5tyRActuAg==",
++      "cpu": [
++        "x64"
++      ],
++      "libc": [
++        "glibc"
++      ],
++      "license": "MPL-2.0",
++      "optional": true,
++      "os": [
++        "linux"
++      ],
++      "engines": {
++        "node": ">= 12.0.0"
++      },
++      "funding": {
++        "type": "opencollective",
++        "url": "https://opencollective.com/parcel"
++      }
++    },
++    "node_modules/lightningcss-linux-x64-musl": {
++      "version": "1.33.0",
++      "resolved": "https://registry.npmjs.org/lightningcss-linux-x64-musl/-/lightningcss-linux-x64-musl-1.33.0.tgz",
++      "integrity": "sha512-RYiYbkokw0trfKqqzfF55lginwEPrD3OJDfTuJzFs1MK6iFnDenaz1fqLLtX4ITG3OktJQXOeTaw1awrBAlZPw==",
++      "cpu": [
++        "x64"
++      ],
++      "libc": [
++        "musl"
++      ],
++      "license": "MPL-2.0",
++      "optional": true,
++      "os": [
++        "linux"
++      ],
++      "engines": {
++        "node": ">= 12.0.0"
++      },
++      "funding": {
++        "type": "opencollective",
++        "url": "https://opencollective.com/parcel"
++      }
++    },
++    "node_modules/lightningcss-win32-arm64-msvc": {
++      "version": "1.33.0",
++      "resolved": "https://registry.npmjs.org/lightningcss-win32-arm64-msvc/-/lightningcss-win32-arm64-msvc-1.33.0.tgz",
++      "integrity": "sha512-1K+MPfLSFVpphzpdbfkhlWk6wBrTObBzS2T6db10PNOZgR9GoVsAWzwNyuhUYYbTp23j+4RrncfujZ4uAzXvwA==",
++      "cpu": [
++        "arm64"
++      ],
++      "license": "MPL-2.0",
++      "optional": true,
++      "os": [
++        "win32"
++      ],
++      "engines": {
++        "node": ">= 12.0.0"
++      },
++      "funding": {
++        "type": "opencollective",
++        "url": "https://opencollective.com/parcel"
++      }
++    },
++    "node_modules/lightningcss-win32-x64-msvc": {
++      "version": "1.33.0",
++      "resolved": "https://registry.npmjs.org/lightningcss-win32-x64-msvc/-/lightningcss-win32-x64-msvc-1.33.0.tgz",
++      "integrity": "sha512-OlEICDx/Xl0FqSp4bry8zFnCvGpig3Gl4gCquvYwHuqJKEC1+n9NgDniFvqHGmMv1ZkqDJrDqKKSykTDX+ehuA==",
++      "cpu": [
++        "x64"
++      ],
++      "license": "MPL-2.0",
++      "optional": true,
++      "os": [
++        "win32"
++      ],
++      "engines": {
++        "node": ">= 12.0.0"
++      },
++      "funding": {
++        "type": "opencollective",
++        "url": "https://opencollective.com/parcel"
++      }
++    },
++    "node_modules/lucide-react": {
++      "version": "1.88.0",
++      "resolved": "https://registry.npmjs.org/lucide-react/-/lucide-react-1.88.0.tgz",
++      "integrity": "sha512-kXYtoW6WrOopqyMdqOogyUb1LgTQp2RkXtvq3OyQz2owX895fkxaVwQO/eS63ToBCqrUa/BXyd4XM47dzLVs5Q==",
++      "license": "ISC",
++      "peerDependencies": {
++        "@types/react": "*",
++        "react": "^16.5.1 || ^17.0.0 || ^18.0.0 || ^19.0.0"
++      },
++      "peerDependenciesMeta": {
++        "@types/react": {
++          "optional": true
++        }
++      }
++    },
++    "node_modules/magic-string": {
++      "version": "1.4.5",
++      "resolved": "https://registry.npmjs.org/magic-string/-/magic-string-1.4.5.tgz",
++      "integrity": "sha512-oLLC2+YvQUfAa+vxoufE/yc1icb87M9iXIRqAoR/2EhE/8cb3SF/+Gi0c2By1B+5Vz2e2vQtUvHiu1+63Znh+w==",
++      "license": "MIT",
++      "dependencies": {
++        "@jridgewell/sourcemap-codec": "^1.6.0"
++      }
++    },
++    "node_modules/meshoptimizer": {
++      "version": "1.1.1",
++      "resolved": "https://registry.npmjs.org/meshoptimizer/-/meshoptimizer-1.1.1.tgz",
++      "integrity": "sha512-oRFNWJRDA/WTrVj7NWvqa5HqE1t9MYDj2VaWirQCzCCrAd2GHrqR/sQezCxiWATPNlKTcRaPRHPJwIRoPBAp5g==",
++      "license": "MIT"
++    },
++    "node_modules/motion": {
++      "version": "15.0.1",
++      "resolved": "https://registry.npmjs.org/motion/-/motion-15.0.1.tgz",
++      "integrity": "sha512-/pv+uvNuh5yErkctnrhVTdTi4FBkCR6KCJvPQSda45OneXYigpHygIQVqvzL13tVIAnAMiLEwVtOXhce68xuuA==",
++      "license": "MIT",
++      "dependencies": {
++        "framer-motion": "15.0.1"
++      },
++      "peerDependencies": {
++        "react": "^18.0.0 || ^19.0.0",
++        "react-dom": "^18.0.0 || ^19.0.0",
++        "remix": "^3.1.0"
++      },
++      "peerDependenciesMeta": {
++        "react": {
++          "optional": true
++        },
++        "react-dom": {
++          "optional": true
++        },
++        "remix": {
++          "optional": true
++        }
++      }
++    },
++    "node_modules/motion-dom": {
++      "version": "15.0.1",
++      "resolved": "https://registry.npmjs.org/motion-dom/-/motion-dom-15.0.1.tgz",
++      "integrity": "sha512-0hO6D4NzfT7MJ685nEFcpQddbHFS64Xm2J1XDx1FEZw2C7mZYU9aF8mltz8l9manRl0bGEaYELP5/3WuCORK1A==",
++      "license": "MIT",
++      "dependencies": {
++        "motion-utils": "15.0.0"
++      }
++    },
++    "node_modules/motion-utils": {
++      "version": "15.0.0",
++      "resolved": "https://registry.npmjs.org/motion-utils/-/motion-utils-15.0.0.tgz",
++      "integrity": "sha512-n1UOgSR8ec3XouH9/QG9JCPYgnzzETEAYtbb1CzMHgm2n2hz+udAY30PzyecDOsSBd8Mh7ZdOq3VwyqQieAnFg==",
++      "license": "MIT"
++    },
+     "node_modules/nanoid": {
+       "version": "3.3.20",
+       "resolved": "https://registry.npmjs.org/nanoid/-/nanoid-3.3.20.tgz",
+@@ -1514,6 +2334,34 @@
+         "url": "https://opencollective.com/libvips"
+       }
+     },
++    "node_modules/next/node_modules/postcss": {
++      "version": "8.5.23",
++      "resolved": "https://registry.npmjs.org/postcss/-/postcss-8.5.23.tgz",
++      "integrity": "sha512-g50586zr4bZmwFiTlflMu8E0bDTb5I5gertgwAKmsdUlTQIhZtunzUlD1WSzwcVWPoAVpsrA6vlfCD7oXvRwgg==",
++      "funding": [
++        {
++          "type": "opencollective",
++          "url": "https://opencollective.com/postcss/"
++        },
++        {
++          "type": "tidelift",
++          "url": "https://tidelift.com/funding/github/npm/postcss"
++        },
++        {
++          "type": "github",
++          "url": "https://github.com/sponsors/ai"
++        }
++      ],
++      "license": "MIT",
++      "dependencies": {
++        "nanoid": "^3.3.16",
++        "picocolors": "^1.1.1",
++        "source-map-js": "^1.2.1"
++      },
++      "engines": {
++        "node": "^10 || ^12 || >=14"
++      }
++    },
+     "node_modules/next/node_modules/sharp": {
+       "version": "0.35.6",
+       "resolved": "https://registry.npmjs.org/sharp/-/sharp-0.35.6.tgz",
+@@ -1571,9 +2419,9 @@
+       "license": "ISC"
+     },
+     "node_modules/postcss": {
+-      "version": "8.5.23",
+-      "resolved": "https://registry.npmjs.org/postcss/-/postcss-8.5.23.tgz",
+-      "integrity": "sha512-g50586zr4bZmwFiTlflMu8E0bDTb5I5gertgwAKmsdUlTQIhZtunzUlD1WSzwcVWPoAVpsrA6vlfCD7oXvRwgg==",
++      "version": "8.5.34",
++      "resolved": "https://registry.npmjs.org/postcss/-/postcss-8.5.34.tgz",
++      "integrity": "sha512-P1Qzj0XXZjMda74C7qiVnBG90UKNbyNUAOeQRBW8X63RsIMV57gevRqjnkELdwtZ/S2/uQFksJhmwuN8xShLPw==",
+       "funding": [
+         {
+           "type": "opencollective",
+@@ -1590,9 +2438,9 @@
+       ],
+       "license": "MIT",
+       "dependencies": {
+-        "nanoid": "^3.3.16",
++        "nanoid": "^3.3.20",
+         "picocolors": "^1.1.1",
+-        "source-map-js": "^1.2.1"
++        "source-map-js": "^1.2.4"
+       },
+       "engines": {
+         "node": "^10 || ^12 || >=14"
+@@ -1715,6 +2563,31 @@
+         }
+       }
+     },
++    "node_modules/tailwindcss": {
++      "version": "4.3.5",
++      "resolved": "https://registry.npmjs.org/tailwindcss/-/tailwindcss-4.3.5.tgz",
++      "integrity": "sha512-FcQk9BuffmEHJP2G0XmB2SplU1aLTI7j07Kunk+U74Ny+XiWOtzXz9aujFZ/avntw1e2cOv/3PkgzflQ7gX2vQ==",
++      "license": "MIT"
++    },
++    "node_modules/tapable": {
++      "version": "2.3.6",
++      "resolved": "https://registry.npmjs.org/tapable/-/tapable-2.3.6.tgz",
++      "integrity": "sha512-PLvwBVHOkT+I3o03s88ZTNf9xid1+7kS5qGKxIXUsC8iEfpmvRYCzptLiajDcpbS8tVmMUlAFQk9NdgF1UUQWA==",
++      "license": "MIT",
++      "engines": {
++        "node": ">=6"
++      },
++      "funding": {
++        "type": "opencollective",
++        "url": "https://opencollective.com/webpack"
++      }
++    },
++    "node_modules/three": {
++      "version": "0.187.0",
++      "resolved": "https://registry.npmjs.org/three/-/three-0.187.0.tgz",
++      "integrity": "sha512-Qiu7R+Cmh8CstZsY1uJOSWnVlfo7ZtNLV7mF8Jltk3LB3AtDu9cRZlcnRKkAk8Y4z6KKw35z7Y7Urd7jWY8etA==",
++      "license": "MIT"
++    },
+     "node_modules/tslib": {
+       "version": "2.9.1",
+       "resolved": "https://registry.npmjs.org/tslib/-/tslib-2.9.1.tgz",
+diff --git a/site/package.json b/site/package.json
+index 9fdc2aafc473ada80dc435afa958d5cd9d97b9eb..bc0de8708256bf78ebe91d2c30233d5fe51272ff 100644
+--- a/site/package.json
++++ b/site/package.json
+@@ -9,11 +9,18 @@
+     "og": "node scripts/og.mjs"
+   },
+   "dependencies": {
++    "@tailwindcss/postcss": "^4.3.5",
++    "@types/three": "^0.187.0",
+     "@vercel/analytics": "^2.0.1",
+     "@vercel/speed-insights": "^2.1.1",
++    "lucide-react": "^1.88.0",
++    "motion": "^15.0.1",
+     "next": "16.4.6",
++    "postcss": "^8.5.34",
+     "react": "19.3.1",
+-    "react-dom": "19.3.1"
++    "react-dom": "19.3.1",
++    "tailwindcss": "^4.3.5",
++    "three": "^0.187.0"
+   },
+   "devDependencies": {
+     "@types/node": "^24",
+diff --git a/site/postcss.config.mjs b/site/postcss.config.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..d1840a7c4eb3970eff4768a48fac2207d1d8c8a4
+--- /dev/null
++++ b/site/postcss.config.mjs
+@@ -0,0 +1 @@
++export default { plugins: { '@tailwindcss/postcss': {} } };
+diff --git a/site/vercel.json b/site/vercel.json
+index 2209c8848766c4935f00ccb6359944202f14af13..8cfb79e4d224beb6afcf21bd299fbbfd80b04197 100644
+--- a/site/vercel.json
++++ b/site/vercel.json
+@@ -66,6 +66,27 @@
+     }
+   ],
+   "headers": [
++    {
++      "source": "/(.*)",
++      "headers": [
++        {
++          "key": "Content-Security-Policy",
++          "value": "object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self' https://checkout.dodopayments.com"
++        },
++        {
++          "key": "X-Content-Type-Options",
++          "value": "nosniff"
++        },
++        {
++          "key": "Referrer-Policy",
++          "value": "no-referrer"
++        },
++        {
++          "key": "Permissions-Policy",
++          "value": "camera=(), microphone=(), geolocation=()"
++        }
++      ]
++    },
+     {
+       "source": "/pricing-region",
+       "headers": [
