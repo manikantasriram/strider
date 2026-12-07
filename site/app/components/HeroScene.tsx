@@ -1,14 +1,15 @@
 'use client';
 
 import { useEffect, useRef, type PointerEvent } from 'react';
+import { AppWindow, Braces, PanelsTopLeft, Settings2, Wifi } from 'lucide-react';
 import './hero-scene.css';
 
 function tint(event: PointerEvent<HTMLDivElement>) {
   if (event.pointerType !== 'mouse') return;
   const scene = event.currentTarget;
   const { left, top, width, height } = scene.getBoundingClientRect();
-  scene.style.setProperty('--scene-pan', `${((event.clientX - left) / width - .5) * 10}deg`);
-  scene.style.setProperty('--scene-tilt', `${((event.clientY - top) / height - .5) * -8}deg`);
+  scene.style.setProperty('--scene-pan', `${((event.clientX - left) / width - .5) * 5}deg`);
+  scene.style.setProperty('--scene-tilt', `${((event.clientY - top) / height - .5) * -4}deg`);
 }
 
 function reset(event: PointerEvent<HTMLDivElement>) {
@@ -16,12 +17,59 @@ function reset(event: PointerEvent<HTMLDivElement>) {
   event.currentTarget.style.removeProperty('--scene-tilt');
 }
 
-function WindowBar({ title }: { title: string }) {
+function WindowBar({ title, variant }: { title: string; variant: 'editor' | 'browser' }) {
   return (
-    <div className="scene-window-bar">
-      <span className="scene-app-icon" />
+    <div className="desktop-window-bar">
+      {variant === 'editor' ? <Braces size={15} /> : <PanelsTopLeft size={15} />}
       <span>{title}</span>
-      <span className="scene-window-controls"><i /><i /><i /></span>
+      <span className="desktop-window-controls">– &nbsp; □ &nbsp; ×</span>
+    </div>
+  );
+}
+
+function EditorWindow() {
+  return (
+    <div className="desktop-window desktop-editor">
+      <WindowBar title="Design system" variant="editor" />
+      <div className="desktop-editor-content">
+        <div className="desktop-editor-files">
+          <span>WORKSPACE</span>
+          <small>⌄ &nbsp; src</small>
+          <small className="desktop-file-active">◈ &nbsp; theme.ts</small>
+          <small>◈ &nbsp; layout.ts</small>
+          <small>◈ &nbsp; index.ts</small>
+        </div>
+        <div className="desktop-editor-source">
+          <div className="desktop-editor-tab">◈ &nbsp; theme.ts</div>
+          <pre><code><span className="source-comment">// Design tokens</span>{'\n'}
+            <em>export const</em>{' theme = {\n'}
+            {'  color: {\n'}
+            {'    ink: '}<strong>'#101827'</strong>{',\n'}
+            {'    paper: '}<strong>'#F6F4ED'</strong>{',\n'}
+            {'    accent: '}<strong>'#A9EFDC'</strong>{',\n'}
+            {'  },\n'}
+            {'  radius: '}<strong>16</strong>{',\n'}
+            {'} '}
+            <em>as const</em>{';'}
+          </code></pre>
+        </div>
+      </div>
+      <div className="desktop-editor-status">◉ &nbsp; main <span>TypeScript</span></div>
+    </div>
+  );
+}
+
+function BrowserWindow() {
+  return (
+    <div className="desktop-window desktop-browser">
+      <WindowBar title="Design notes" variant="browser" />
+      <div className="desktop-doc">
+        <span className="desktop-doc-note">DESIGN SYSTEM</span>
+        <strong>Colour in context.</strong>
+        <div className="desktop-doc-samples"><i /><i /><i /></div>
+        <div className="desktop-doc-caption"><span>Ink</span><span>Paper</span><span>Accent</span></div>
+        <p>Use the accent to guide attention to the next action.</p>
+      </div>
     </div>
   );
 }
@@ -47,7 +95,7 @@ export default function HeroScene({ view }: { view: string }) {
         const { mountHeroRenderer } = await import('./hero-renderer');
         if (!disposed && !motion.matches) cleanup = mountHeroRenderer(host, canvas);
       } catch {
-        // The CSS illustration remains visible when WebGL is unavailable.
+        // The desktop preview remains visible when WebGL is unavailable.
       } finally {
         loading = false;
       }
@@ -72,36 +120,25 @@ export default function HeroScene({ view }: { view: string }) {
   }, []);
   return (
     <div ref={hostRef} className="hero-scene" data-view={view} aria-hidden="true" onPointerMove={tint} onPointerLeave={reset}>
-      <div className="scene-glow" />
-      <div className="scene-floor" />
+      <div className="desktop-wallpaper" />
       <canvas className="hero-webgl" ref={canvasRef} />
-      <div className="scene-camera">
-        <div className="scene-windows">
-          <div className="scene-window scene-editor">
-            <WindowBar title="Editor" />
-            <div className="scene-editor-main">
-              <div className="scene-editor-sidebar"><i /><i /><i /><i /></div>
-              <div className="scene-code">
-                <i /><i /><i /><i /><i /><i /><i /><i /><i />
-              </div>
-            </div>
+      <div className="desktop-frame">
+        <div className="desktop-rail">
+          <EditorWindow />
+          <BrowserWindow />
+          <div className="desktop-window desktop-settings">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/strider-settings-preview.webp" width={780} height={700} alt="" decoding="async" />
           </div>
-          <div className="scene-window scene-terminal">
-            <WindowBar title="Terminal" />
-            <div className="scene-terminal-lines"><b>›</b><i /><i /><i /></div>
+        </div>
+        <div className="desktop-taskbar">
+          <div className="desktop-taskbar-apps">
+            <AppWindow size={16} />
+            <Braces size={16} className={view === 'editor' ? 'desktop-app-active' : ''} />
+            <PanelsTopLeft size={16} className={view === 'browser' ? 'desktop-app-active' : ''} />
+            <Settings2 size={16} className={view === 'settings' ? 'desktop-app-active' : ''} />
           </div>
-          <div className="scene-window scene-browser">
-            <WindowBar title="Browser" />
-            <div className="scene-browser-main">
-              <div className="scene-address"><i /></div>
-              <div className="scene-canvas">
-                <div className="scene-chart"><i /><i /><i /><i /><i /><i /><i /></div>
-                <div className="scene-canvas-notes"><i /><i /><i /></div>
-              </div>
-              <div className="scene-browser-cards"><i /><i /><i /></div>
-            </div>
-          </div>
-          <div className="scene-dock"><i /><i /><i /><i /><i /></div>
+          <span className="desktop-status"><Wifi size={13} /> <span>10:42</span></span>
         </div>
       </div>
     </div>

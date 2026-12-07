@@ -5,9 +5,9 @@ import { Pause, Play } from 'lucide-react';
 import HeroScene from './HeroScene';
 
 const views = [
-  { id: 'editor', name: 'Editor', description: 'Keep your editor wide while the rest of your work sits beside it.' },
-  { id: 'browser', name: 'Browser', description: 'Slide to a reference window without rearranging your workspace.' },
-  { id: 'terminal', name: 'Terminal', description: 'Scroll straight to your terminal, then slide back to what you were writing.' },
+  { id: 'editor', name: 'Editor', description: 'Keep your editor at a comfortable width.' },
+  { id: 'browser', name: 'Browser', description: 'Slide sideways to your references, then straight back to your code.' },
+  { id: 'settings', name: 'Settings', description: 'See Strider’s real Settings, where you tune the layout and shortcuts.' },
 ] as const;
 
 export default function WorkspaceReel() {
