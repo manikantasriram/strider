@@ -1,0 +1,79 @@
+import type { Metadata } from 'next';
+import { LegalPage } from '../components/Chrome';
+
+export const metadata: Metadata = {
+  title: 'Release notes',
+  description: 'What changed in each version of Strider.',
+  alternates: { canonical: '/release-notes/' },
+};
+
+const RELEASES: { version: string; date: string; items: string[] }[] = [
+  {
+    version: '2.0.2',
+    date: '7 December 2026',
+    items: [
+      'Licences are now sold and checked through Dodo Payments. After paying you land on a page with your key and the steps to activate it.',
+      'A licence is for one PC at a time. Deactivate it on the old PC to move it.',
+      'The support email in the app opens your mail program in one click.',
+    ],
+  },
+  {
+    version: '2.0.1',
+    date: '7 December 2026',
+    items: [
+      'If Strider ever crashes, it writes what happened to a crash log after putting your windows back, so support can find the cause.',
+      'Code clean-up with no change in behaviour, tested again on real windows.',
+    ],
+  },
+  {
+    version: '2.0.0',
+    date: '6 December 2026',
+    items: [
+      'Two-key shortcuts: hold CapsLock and press one key for any action.',
+      'Overview of every window as live thumbnails, and jump search by name.',
+      'Undo the last 30 layout changes on each display.',
+      'Saved layouts, and display profiles (beta) that come back when you plug the same screens in.',
+      'Focus mode, attention dots for windows that flash, and keymap presets (Default, Vim, niri, PaperWM).',
+      'A new settings app with a live picture of your strips and each app’s real icon.',
+      'A 14-day free trial, then a one-time licence.',
+      'Fixed: bento could hide a window that refused to get shorter; the busy cursor over Strider’s tab bars; a focus border left on screen after maximizing.',
+    ],
+  },
+  {
+    version: '1.2.0',
+    date: '2 December 2026',
+    items: ['Zones: Priority, main and side, columns, rows and custom grids, with Shift+drag to drop a window into a zone.'],
+  },
+  {
+    version: '1.1.0',
+    date: '2 December 2026',
+    items: ['Bento Focus and Columns layouts, grid reflow, fullscreen windows left alone, stubborn apps turned into tabs, and tab tear-off.'],
+  },
+  {
+    version: '1.0.0',
+    date: '30 November 2026',
+    items: [
+      'First release: the strip, widths, stacks and tabs, bento grid with live resizing, pinning, the dot island, focus border and dimming, per-app rules, session restore and the settings app.',
+    ],
+  },
+];
+
+export default function ReleaseNotes() {
+  return (
+    <LegalPage title="Release notes" intro="Every version of Strider and what it changed. Updates within version 2 are free for every licence.">
+      <div style={{ marginTop: 48 }}>
+        {RELEASES.map((r) => (
+          <article className="release-entry" key={r.version} id={`v${r.version}`}>
+            <h2 style={{ margin: 0 }}>Strider {r.version}</h2>
+            <span className="date">{r.date}</span>
+            <ul>
+              {r.items.map((i) => (
+                <li key={i}>{i}</li>
+              ))}
+            </ul>
+          </article>
+        ))}
+      </div>
+    </LegalPage>
+  );
+}

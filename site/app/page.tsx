@@ -1,9 +1,14 @@
+import Link from 'next/link';
 import { Footer, Header } from './components/Chrome';
 import StripDemo from './components/StripDemo';
+import Versus from './components/Versus';
+import Keys from './components/Keys';
+import TourVideo from './components/TourVideo';
 import { BentoArt, StacksArt, StripArt, WidthsArt, ZonesArt, icons } from './components/Diagrams';
 import { BuyButton, DownloadButtons } from './components/GetButtons';
 import LaunchPrice, { LaunchNote } from './components/LaunchPrice';
-import { PROVIDER, LAUNCH_BUYERS, SUPPORT_EMAIL, TAGLINE, TRIAL_DAYS, VIDEO_POSTER, VIDEO_SRC } from './site';
+import { SHORTCUT_GROUPS } from './shortcuts-data';
+import { PROVIDER, LAUNCH_BUYERS, SUPPORT_EMAIL, TRIAL_DAYS } from './site';
 
 const Check = (
   <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
@@ -11,116 +16,137 @@ const Check = (
   </svg>
 );
 
+const Shield = (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+    <path d="M12 3 5 6v5c0 4.4 2.9 8.3 7 10 4.1-1.7 7-5.6 7-10V6l-7-3Z" />
+    <path d="m9 12 2 2 4-4" />
+  </svg>
+);
+
+/** Windows gliding past on a tilted plane in the hero. Drawn twice so the loop is seamless. */
+const DEPTH = [340, 520, 300, 420, 560, 360, 480, 320];
+function Depth() {
+  const set = DEPTH.map((w, i) => (
+    <div key={i} className={`depth-win${i === 1 ? ' on' : ''}`} style={{ width: w }}>
+      <i />
+      <s />
+      <s style={{ width: `${55 + ((i * 13) % 30)}%` }} />
+      <s style={{ width: `${35 + ((i * 17) % 40)}%` }} />
+    </div>
+  ));
+  return (
+    <div className="depth" aria-hidden>
+      <div className="depth-plane">
+        <div className="depth-track">
+          {set}
+          {set}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+const STEPS = [
+  {
+    title: 'A new window never covers another',
+    body: 'Open an app and its window lands right after the one you are using. Nothing is covered and nothing is squeezed to make room.',
+  },
+  {
+    title: 'Glide to any window',
+    body: 'Press a key, turn the wheel with Ctrl+Alt held, or click a dot in the island. The strip glides until the window you want is in view.',
+  },
+  {
+    title: 'Tomorrow starts where you left off',
+    body: 'Order, widths, stacks and pins come back after a restart. Quit Strider and every window goes back exactly where it was before.',
+  },
+];
+
 const ARRANGE = [
   {
     art: <StripArt />,
     title: 'One strip, every window at a useful size',
-    body: [
-      'Every normal window joins a horizontal strip. New windows open to the right of the one you are using, and closing a window closes the gap. Windows past the edge of the screen stay live, so switching to them is instant.',
-      'Each display and each virtual desktop gets its own strip.',
-    ],
+    body: 'Every normal window joins a horizontal strip. Windows past the edge of the screen stay live, so switching to them is instant. Each display and each virtual desktop gets its own strip.',
     keys: [
-      ['Ctrl+Alt+← →', 'move along the strip'],
-      ['Ctrl+Alt+Shift+← →', 'carry a window with you'],
+      ['Ctrl+Alt+← / →', 'move along'],
+      ['Ctrl+Alt+Shift+← / →', 'carry a window'],
     ],
   },
   {
     art: <WidthsArt />,
-    title: 'Widths you pick, not widths you get',
-    body: [
-      'Cycle a window through width presets (25, 33, 50, 66 and 75 percent, all editable), make it full width, or centre it. Drag an edge to any width and Strider keeps it.',
-      'If an app refuses a size, it keeps its own width and the rest of the strip flows around it.',
-    ],
+    title: 'Widths you choose',
+    body: 'Cycle a window through width presets, make it full width, or centre it. Drag an edge to any width and Strider keeps it. An app that refuses a size keeps its own width and the rest flows around it.',
     keys: [
       ['Ctrl+Alt+R', 'cycle width'],
       ['Ctrl+Alt+F', 'full width'],
-      ['Ctrl+Alt+C', 'centre'],
     ],
   },
   {
     art: <StacksArt />,
     title: 'Stacks and tabs',
-    body: [
-      'Stack windows on top of each other in one column, make one taller or shorter, or turn the stack into tabs with a clickable tab bar.',
-      'An app that will not get short enough for a stack turns that stack into tabs, with a short notice explaining why.',
-    ],
+    body: 'Put windows on top of each other in one column, make one taller or shorter, or turn the column into tabs with a clickable tab bar.',
     keys: [
-      ['Ctrl+Alt+[ ]', 'stack left or right'],
-      ['Ctrl+Alt+Shift+T', 'tabs on or off'],
+      ['Ctrl+Alt+[ / ]', 'stack'],
+      ['Ctrl+Alt+Shift+T', 'tabs'],
     ],
   },
   {
     art: <BentoArt />,
     title: 'Bento: everything on one screen',
-    body: [
-      'One key arranges every window into a single grid that exactly fills the screen. Press again for Focus (one big tile) and then Columns. Windows that open or close re-flow the grid, and dragging a tile edge resizes its neighbour live.',
-      'Pop out all puts every window back on the strip at its own width.',
-    ],
+    body: 'One key fits every window into a single grid that exactly fills the screen. Press again for Focus, one big tile, then Columns. Drag a tile edge and its neighbour gives up the space live.',
     keys: [
-      ['Ctrl+Alt+B', 'bento, then focus, then columns'],
+      ['Ctrl+Alt+B', 'bento'],
       ['Ctrl+Alt+Shift+B', 'pop out all'],
     ],
   },
   {
     art: <ZonesArt />,
-    title: 'Zones, when you want a fixed layout',
-    body: [
-      'Turn a display into fixed zones: Priority (a wide centre), main and side, columns, rows, or any grid up to 6 by 6. Hold Shift while dragging a window to see the zones and drop it into one.',
-      'Windows that share a zone switch with Ctrl+Alt+↑ and ↓, and new windows join the emptiest zone.',
-    ],
+    title: 'Zones, for a fixed layout',
+    body: 'Give a display fixed zones: a wide centre, main and side, columns, rows, or any grid up to 6 by 6. Hold Shift while dragging a window to drop it into one.',
     keys: [
       ['Ctrl+Alt+Z', 'zones on or off'],
-      ['Ctrl+Alt+Shift+Z', 'next zone layout'],
+      ['Ctrl+Alt+Shift+Z', 'next layout'],
     ],
   },
 ];
 
-const FIND = [
-  { icon: icons.island, title: 'Dot island', body: 'A small pill at the bottom of the screen with one dot per window. Hover a dot to see its title, click to jump, drag to reorder. It shows up when the strip moves and hides itself again.' },
-  { icon: icons.overview, title: 'Overview', isNew: true, body: 'Zoom out to see the whole strip at once, then pick the window you want.' },
-  { icon: icons.search, title: 'Jump search', isNew: true, body: 'Type part of a window’s name and go straight to it, wherever it is on the strip.' },
-  { icon: icons.keys, title: 'Shortcut sheet', isNew: true, body: 'Bring every shortcut up on screen when you forget one. Every shortcut can be changed in Settings.' },
-  { icon: icons.gestures, title: 'Touchpad gestures', isNew: true, body: 'Swipe along the strip with your touchpad. Panning glides with momentum and settles on the nearest window.' },
-  { icon: icons.attention, title: 'Attention flag', isNew: true, body: 'When a window off to the side wants you, its dot lights up, so a finished build or a new message is never lost.' },
+const MORE = [
+  { icon: icons.island, title: 'Dot island', body: 'One dot per window at the bottom of the screen. Hover for a title, click to jump, drag to reorder.' },
+  { icon: icons.overview, title: 'Overview', isNew: true, body: 'Zoom out to see every window as a live thumbnail, then pick one with the keys or a click.' },
+  { icon: icons.search, title: 'Jump search', isNew: true, body: 'Type a few letters of a window’s title or app and go straight to it, even one hidden in a tab.' },
+  { icon: icons.layouts, title: 'Saved layouts', isNew: true, body: 'Save the arrangement on screen as “Coding” or “Meetings” and bring it back in one click.' },
+  { icon: icons.attention, title: 'Attention', isNew: true, body: 'A window that flashes its taskbar button gets a red dot, so a finished build is never missed.' },
+  { icon: icons.rules, title: 'Per-app rules', body: 'Make an app always float, open at a set width, take a fixed slot, or open pinned to an edge.' },
+  { icon: icons.pin, title: 'Pin to an edge', body: 'Pin a window to the left or right edge. It stays put while the rest of the strip scrolls past.' },
+  { icon: icons.displays, title: 'One strip per display', body: 'Send a window to the next display with one key, or turn Strider off for a presentation screen.' },
+  { icon: icons.floating, title: 'Dialogs and games left alone', body: 'Dialogs and pop-ups float on top by themselves, and anything in fullscreen is never moved.' },
 ];
 
-const SETUP = [
-  { icon: icons.layouts, title: 'Saved layouts', isNew: true, body: 'Save an arrangement of windows and bring it back later in one step.' },
-  { icon: icons.rules, title: 'Per-app rules', body: 'Make an app always float, always open at a set width, take a fixed slot, or open pinned to an edge.' },
-  { icon: icons.restore, title: 'Session restore', body: 'Window order, widths, stacks, tabs and pins come back after a restart.' },
-  { icon: icons.pin, title: 'Pinning', body: 'Pin a window to the left or right edge. It stays put while the rest of the strip scrolls past.' },
-  { icon: icons.focus, title: 'Focus border and dimming', body: 'An optional coloured ring round the focused window, and optional dimming of the rest.' },
-  { icon: icons.floating, title: 'Dialogs float on their own', body: 'Dialogs, tool windows and pop-ups float on top automatically, and games or videos in fullscreen are never moved.' },
-  { icon: icons.displays, title: 'Multiple displays', body: 'One strip per display. Send a window to the next display with one key, or turn Strider off for a presentation screen.' },
+const SPECS: [string, string][] = [
+  ['Runs on', 'Windows 10 (1809 or later) and Windows 11, 64-bit'],
+  ['Built with', 'Rust, documented Windows APIs only'],
+  ['Footprint', 'About 19 MB of memory, 0% CPU when idle'],
+  ['Permissions', 'None. Installs for your account, no admin'],
 ];
 
-const COMPARE: [string, string, string, string, string][] = [
-  ['Runs on', 'Windows 10 and 11', 'Windows 10 and 11', 'Windows (a separate macOS edition exists)', 'macOS only'],
-  ['Scrolling strip of windows', 'Yes, it is the core idea', 'No', 'Yes, one of several layouts (single monitor)', 'Yes'],
-  ['Fixed zones', 'Yes, with Shift+drag snapping', 'Yes, it is the core idea, with a visual zone editor', 'Tiling layouts such as BSP, columns, rows and grid', 'Varies by app'],
-  ['Stacks, tabs and a fit-to-screen grid', 'Yes', 'No', 'Stacks; grid layout', 'Varies by app'],
-  ['How you set it up', 'Settings app; works on first run', 'Settings app and zone editor', 'Config file, command line and a separate hotkey program', 'Varies by app'],
-  ['Price', '14-day trial, then a one-time licence', 'Free and open source', 'Free for personal use; paid licence for use at work', 'From free to a one-time licence'],
-];
+// Real customer quotes only, with their permission. The section stays hidden while this is empty.
+const QUOTES: { quote: string; name: string; role: string }[] = [];
 
 const FAQ: { q: string; a: React.ReactNode }[] = [
   {
     q: 'Can Strider lose my windows?',
     a: (
-      <>
-        <p>
-          No. When you quit, every window goes back to the place and size it had before Strider started. If Strider crashes, it restores your windows
-          before it closes, and if it is ever killed outright, the next start brings back any window it had moved off screen.
-        </p>
-      </>
+      <p>
+        No. When you quit, every window goes back to the place and size it had before Strider started. If Strider crashes, it restores your windows
+        before it closes, and if it is ever killed outright, the next start brings back any window it had moved off screen.
+      </p>
     ),
   },
   {
     q: 'What happens when the trial ends?',
     a: (
       <p>
-        You get {TRIAL_DAYS} days with every feature. After that Strider asks for a licence key before it arranges windows again. Your settings and
-        layouts are kept, so adding a key carries on where you left off.
+        You get {TRIAL_DAYS} days with every feature. After that Strider puts your windows back where they were and asks for a licence key before it
+        arranges them again. Your settings and layouts are kept, so adding a key carries on where you left off.
       </p>
     ),
   },
@@ -129,19 +155,24 @@ const FAQ: { q: string; a: React.ReactNode }[] = [
     a: <p>One PC at a time. If you get a new PC, deactivate Strider on the old one in its settings and activate it on the new one, or email support and we will free it for you.</p>,
   },
   {
-    q: 'What do I need to run it?',
-    a: <p>Windows 10 (version 1809 or later) or Windows 11 on a 64-bit Intel or AMD PC. Strider uses WebView2 for its settings window, which Windows 11 already has and Windows 10 installs automatically.</p>,
+    q: 'Do the shortcuts clash with my other apps?',
+    a: (
+      <p>
+        The two-key shortcuts use CapsLock, which no app uses as a shortcut key, so they never clash. Shift+CapsLock still toggles Caps Lock. Every
+        Ctrl+Alt shortcut can be changed, and Strider tells you if one is already taken.
+      </p>
+    ),
   },
   {
     q: 'Does it work with games and fullscreen video?',
-    a: <p>Yes. Anything in fullscreen, including games and browsers in F11, is left alone. Strider re-tiles it when it leaves fullscreen.</p>,
+    a: <p>Yes. Anything in fullscreen, including games and browsers in F11, is left alone. Strider tiles it again when it leaves fullscreen.</p>,
   },
   {
     q: 'Does Strider collect any data?',
     a: (
       <p>
         No. Strider has no analytics or tracking. The only time it goes online is to check a licence key, and then it sends only the key and a device
-        name. The <a href="/privacy/">privacy policy</a> has the details.
+        name. The <Link href="/privacy/">privacy policy</Link> has the details.
       </p>
     ),
   },
@@ -149,7 +180,8 @@ const FAQ: { q: string; a: React.ReactNode }[] = [
     q: 'Can I get a refund?',
     a: (
       <p>
-        Yes. If Strider is not right for you, email <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a> within 14 days of buying for a full refund. See <a href="/terms/">terms and refunds</a>.
+        Yes. If Strider is not right for you, email <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a> within 14 days of buying for a full refund.
+        See <Link href="/terms/">terms and refunds</Link>.
       </p>
     ),
   },
@@ -158,7 +190,7 @@ const FAQ: { q: string; a: React.ReactNode }[] = [
     a: (
       <p>
         Yes. Every shortcut is also a command you can run from a script, a launcher or a <code>strider://</code> link, for example{' '}
-        <code>strider-app.exe --cmd bento</code>.
+        <code>strider-app.exe --cmd bento</code>. The <Link href="/guide/#automation">guide</Link> lists them.
       </p>
     ),
   },
@@ -171,78 +203,116 @@ export default function Home() {
       <main id="main">
         <section className="hero" aria-labelledby="hero-title">
           <div className="wrap">
+            <Link href="/release-notes/" className="release">
+              <b>New</b> Strider 2.0 is here →
+            </Link>
+            <span className="eyebrow">Scrolling window manager for Windows</span>
             <h1 id="hero-title" className="display">
-              {TAGLINE.split('. ').map((line, i, all) => (
-                <span key={line} className="line">
-                  {i < all.length - 1 ? `${line}.` : line}{' '}
-                </span>
-              ))}
+              Every window gets room to breathe.
             </h1>
             <p className="lede">
-              Strider puts every window on one endless horizontal strip, each at a size you can actually work in. Glide along it with the keyboard,
-              mouse wheel or touchpad. For Windows 10 and 11.
+              Strider lines your windows up on one endless strip, each at a size you can actually work in. Open ten apps or forty: none of them shrinks,
+              and none sits on top of another.
             </p>
             <div className="cta-row">
               <DownloadButtons />
-              <BuyButton />
+              <a className="btn" href="#demo">
+                Try the live demo
+              </a>
             </div>
-            <p className="cta-note">Free for {TRIAL_DAYS} days with every feature. Then one payment, no subscription.</p>
+            <p className="cta-note">Free for {TRIAL_DAYS} days, then one payment. Windows 10 and 11.</p>
           </div>
+          <Depth />
         </section>
 
-        <div className="demo-wrap" id="demo">
+        <section className="desk" id="demo" aria-labelledby="demo-title" style={{ paddingTop: 0 }}>
           <div className="wide">
-            <h2 className="sr-only">Try the strip</h2>
-            <StripDemo />
-          </div>
-        </div>
-
-        <section className="video" aria-labelledby="video-title">
-          <div className="wrap video-grid">
-            <div className="section-head" style={{ marginBottom: 0 }}>
-              <h2 id="video-title">See it on a real desktop</h2>
-              <p className="sub">Thirty seconds of Strider moving real apps: the strip, widths, stacks, bento and zones.</p>
+            <h2 id="demo-title" className="sr-only">
+              Try the strip
+            </h2>
+            <div className="desk-frame">
+              <StripDemo />
             </div>
-            <div className="video-frame">
-              {VIDEO_SRC ? (
-                <video controls preload="none" playsInline poster={VIDEO_POSTER || undefined} aria-label="Strider product tour">
-                  <source src={VIDEO_SRC} type="video/mp4" />
-                </video>
-              ) : (
-                <div className="video-placeholder">
-                  <div>
-                    <strong>The tour video is on its way</strong>
-                    <span>
-                      Meanwhile, <a href="#demo">try the live strip</a> above. It runs the same layouts.
-                    </span>
-                  </div>
-                </div>
-              )}
+            <div className="chips" aria-label="Keys in the demo">
+              <span>
+                <kbd>←</kbd>
+                <kbd>→</kbd> focus
+              </span>
+              <span>
+                <kbd>Shift</kbd>
+                <kbd>←</kbd> move
+              </span>
+              <span>
+                <kbd>R</kbd> width
+              </span>
+              <span>
+                <kbd>F</kbd> full width
+              </span>
+              <span>
+                <kbd>[</kbd>
+                <kbd>]</kbd> stack
+              </span>
+              <span>
+                <kbd>B</kbd> bento
+              </span>
+              <span>
+                <kbd>Z</kbd> zones
+              </span>
+            </div>
+            <div className="trust">
+              <span>{Shield} Written in Rust</span>
+              <span>{Shield} No injection into other apps</span>
+              <span>{Shield} No tracking, ever</span>
+              <span>{Shield} No admin rights needed</span>
+              <span>{Shield} Your windows always come back</span>
             </div>
           </div>
         </section>
 
-        <section id="features" aria-labelledby="arrange-title">
+        <section id="how" aria-labelledby="how-title">
           <div className="wrap">
             <div className="section-head">
-              <h2 id="arrange-title">Arrange windows five ways</h2>
-              <p className="lede">Mix them freely. A strip for focused work, bento when you need the whole picture, zones for a fixed setup.</p>
+              <span className="eyebrow">How it works</span>
+              <h2 id="how-title">Tiling makes windows smaller. Strider makes room.</h2>
+              <p className="lede">
+                A tiling grid gives every window a slice of one screen, so each new app makes the others smaller. Strider lays windows side by side
+                on a strip that keeps going past the edge. Open a few and see.
+              </p>
             </div>
-            <div className="rows">
+            <Versus />
+            <div className="steps">
+              {STEPS.map((s, i) => (
+                <div key={s.title}>
+                  <span className="num">0{i + 1}</span>
+                  <h3>{s.title}</h3>
+                  <p>{s.body}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        <section id="features" className="band" aria-labelledby="features-title">
+          <div className="wrap">
+            <div className="section-head">
+              <span className="eyebrow">Features</span>
+              <h2 id="features-title">The scrolling layout from Linux, built for Windows.</h2>
+              <p className="lede">
+                If you have used a scrolling window manager on Linux, you already know how this works. Strider adds what you expect from a Windows
+                app: a real settings window, a tray icon, and nothing to configure before it is useful.
+              </p>
+            </div>
+            <div className="feature-rows">
               {ARRANGE.map((f) => (
-                <article className="row-f" key={f.title}>
+                <article className="card feature-row" key={f.title}>
                   <div className="art">{f.art}</div>
                   <div>
                     <h3>{f.title}</h3>
-                    {f.body.map((p) => (
-                      <p key={p.slice(0, 24)} className="sub">
-                        {p}
-                      </p>
-                    ))}
-                    <div className="keys">
+                    <p>{f.body}</p>
+                    <div className="keyline">
                       {f.keys.map(([k, what]) => (
                         <span key={k}>
-                          <kbd>{k}</kbd> {what}
+                          <Keys combo={k} /> {what}
                         </span>
                       ))}
                     </div>
@@ -250,141 +320,86 @@ export default function Home() {
                 </article>
               ))}
             </div>
-          </div>
-        </section>
-
-        <section aria-labelledby="find-title" style={{ paddingTop: 0 }}>
-          <div className="wrap">
-            <div className="section-head">
-              <h2 id="find-title">Always know where you are</h2>
-            </div>
-            <div className="list2">
-              {FIND.map((f) => (
-                <div className="item" key={f.title}>
+            <div className="grid3">
+              {MORE.map((f) => (
+                <div className="card" key={f.title}>
                   {f.icon}
-                  <div>
-                    <h3>
-                      {f.title}
-                      {f.isNew && <span className="tag">New in 2.0</span>}
-                    </h3>
-                    <p>{f.body}</p>
-                  </div>
+                  <h3>
+                    {f.title}
+                    {f.isNew && <span className="new">New in 2.0</span>}
+                  </h3>
+                  <p>{f.body}</p>
                 </div>
               ))}
             </div>
           </div>
         </section>
 
-        <section aria-labelledby="setup-title" style={{ paddingTop: 0 }}>
+        <section id="shortcuts" aria-labelledby="shortcuts-title">
           <div className="wrap">
             <div className="section-head">
-              <h2 id="setup-title">Set it up once</h2>
-              <p className="sub">Every change in Settings applies straight away and is saved for you. Strider starts with Windows and sits quietly in the tray.</p>
-            </div>
-            <div className="list2">
-              {SETUP.map((f) => (
-                <div className="item" key={f.title}>
-                  {f.icon}
-                  <div>
-                    <h3>
-                      {f.title}
-                      {f.isNew && <span className="tag">New in 2.0</span>}
-                    </h3>
-                    <p>{f.body}</p>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        </section>
-
-        <section className="band" aria-labelledby="safety-title">
-          <div className="wrap safety">
-            <div className="section-head">
-              <h2 id="safety-title">Your windows always come back</h2>
-              <p>
-                A window manager should never leave you hunting for a window. Strider was built around that from the first line of code, and it stays
-                out of the way of the apps it arranges.
+              <span className="eyebrow">Shortcuts</span>
+              <h2 id="shortcuts-title">Two keys for everything.</h2>
+              <p className="lede">
+                Hold CapsLock and press one key. No app uses CapsLock as a shortcut key, so nothing clashes, and Shift+CapsLock still types capitals.
+                Prefer Ctrl+Alt, Vim keys or a niri layout? One click in Settings.
               </p>
             </div>
-            <ul>
-              <li>
-                <h3>Quit puts everything back</h3>
-                <p>From the hotkey or the tray, every window returns to the exact place and size it had before Strider started.</p>
-              </li>
-              <li>
-                <h3>Crashes and force-quits are covered</h3>
-                <p>
-                  A crash restores your windows before Strider closes. If it is killed outright, the next start brings back anything left off screen, and
-                  tray → Bring back off-screen windows does it any time.
-                </p>
-              </li>
-              <li>
-                <h3>A frozen app never slows it down</h3>
-                <p>Strider never waits on a hung app and never hands it keyboard focus. The app keeps its place until it recovers.</p>
-              </li>
-              <li>
-                <h3>Nothing injected into your apps</h3>
-                <p>
-                  Strider is written in Rust and uses documented Windows APIs only: no DLL injection and no hooks inside other programs. Windows glide in
-                  time with your display’s refresh, and it recovers by itself after sleep, unlocking, display changes and an Explorer restart.
-                </p>
-              </li>
-            </ul>
+            <div className="shortcut-grid">
+              {SHORTCUT_GROUPS.slice(0, 4).map((g) => (
+                <div className="card shortcut-card" key={g.title}>
+                  <h3>{g.title}</h3>
+                  <p>{g.about}</p>
+                  <ul className="shortcut-list">
+                    {g.items.map((s) => (
+                      <li key={s.what}>
+                        <span>{s.what}</span>
+                        <Keys combo={s.caps || s.ctrlAlt} />
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
+            </div>
+            <p className="caps-note">
+              Every shortcut, with its Ctrl+Alt version, is on the <Link href="/shortcuts/">shortcuts page</Link>. In the app, hold CapsLock for a
+              second to see them all on screen.
+            </p>
           </div>
         </section>
 
-        <section id="compare" aria-labelledby="compare-title">
+        <section className="band" aria-labelledby="specs-title" style={{ padding: '72px 0' }}>
           <div className="wrap">
-            <div className="section-head">
-              <h2 id="compare-title">How it compares</h2>
-              <p className="lede">Good tools, each built around a different idea. Here is where Strider fits.</p>
-            </div>
-            <div className="table-scroll" role="region" aria-labelledby="compare-title" tabIndex={0}>
-              <table>
-                <thead>
-                  <tr>
-                    <td />
-                    <th scope="col" className="col-us">
-                      Strider
-                    </th>
-                    <th scope="col">PowerToys FancyZones</th>
-                    <th scope="col">komorebi</th>
-                    <th scope="col">Scrolling window managers for Mac</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {COMPARE.map(([k, ...v]) => (
-                    <tr key={k}>
-                      <th scope="row">{k}</th>
-                      <td className="col-us">{v[0]}</td>
-                      <td>{v[1]}</td>
-                      <td>{v[2]}</td>
-                      <td>{v[3]}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-            <p className="fine">
-              Based on each project’s public documentation in December 2026. FancyZones is part of Microsoft PowerToys; komorebi is by LGUG2Z; Mac
-              examples include Paneru, OmniWM and Chain Your Mac. Names belong to their owners. Spotted something out of date? Email <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>.
-            </p>
+            <h2 id="specs-title" className="sr-only">
+              Specifications
+            </h2>
+            <dl className="specs">
+              {SPECS.map(([k, v]) => (
+                <div key={k}>
+                  <dt>{k}</dt>
+                  <dd>{v}</dd>
+                </div>
+              ))}
+            </dl>
           </div>
         </section>
 
         <section id="pricing" aria-labelledby="pricing-title">
           <div className="wrap">
             <div className="section-head">
-              <h2 id="pricing-title">One price, yours to keep</h2>
+              <span className="eyebrow">Pricing</span>
+              <h2 id="pricing-title">One payment, no subscription.</h2>
+              <p className="lede">Try everything free for {TRIAL_DAYS} days. If Strider earns its place on your PC, one payment keeps it there.</p>
             </div>
-            <div className="price-box">
+            <div className="card price-box">
               <div className="price-main">
                 <h3>Strider licence</h3>
                 <div className="price">
                   <LaunchPrice />
                 </div>
-                <LaunchNote buyers={LAUNCH_BUYERS} />
+                <div className="launch-note">
+                  <LaunchNote buyers={LAUNCH_BUYERS} />
+                </div>
                 <div className="cta-row">
                   <BuyButton primary />
                 </div>
@@ -394,7 +409,7 @@ export default function Home() {
                 <ul className="checks">
                   <li>
                     {Check}
-                    <span>Start with a {TRIAL_DAYS}-day free trial with every feature. No card needed.</span>
+                    <span>A {TRIAL_DAYS}-day free trial with every feature. No card needed.</span>
                   </li>
                   <li>
                     {Check}
@@ -422,10 +437,31 @@ export default function Home() {
           </div>
         </section>
 
-        <section id="faq" aria-labelledby="faq-title">
+        {QUOTES.length > 0 && (
+          <section aria-labelledby="quotes-title" style={{ paddingTop: 0 }}>
+            <div className="wrap">
+              <div className="section-head">
+                <h2 id="quotes-title">From people who use it.</h2>
+              </div>
+              <div className="quotes">
+                {QUOTES.map((q) => (
+                  <figure className="card" key={q.name}>
+                    <blockquote>“{q.quote}”</blockquote>
+                    <figcaption>
+                      {q.name}, {q.role}
+                    </figcaption>
+                  </figure>
+                ))}
+              </div>
+            </div>
+          </section>
+        )}
+
+        <section id="faq" className="band" aria-labelledby="faq-title">
           <div className="wrap" style={{ maxWidth: 860 }}>
             <div className="section-head">
-              <h2 id="faq-title">Questions</h2>
+              <span className="eyebrow">FAQ</span>
+              <h2 id="faq-title">Questions, answered.</h2>
             </div>
             <div className="faq">
               {FAQ.map((f) => (
@@ -436,26 +472,28 @@ export default function Home() {
               ))}
             </div>
             <p className="fine">
-              Something else? Email <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>. You will hear back from the developer.
+              Something else? Email <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a> and you will hear back from the developer.
             </p>
           </div>
         </section>
 
-        <section id="get" className="closing" aria-labelledby="get-title" style={{ paddingTop: 0 }}>
-          <div className="wrap closing-box">
-            <div>
-              <h2 id="get-title">Give your windows some room</h2>
-              <p className="sub" style={{ marginTop: 10 }}>
-                Free for {TRIAL_DAYS} days. Windows 10 and 11.
-              </p>
-            </div>
-            <div className="cta-row" style={{ marginTop: 0 }}>
+        <section id="get" className="closing" aria-labelledby="get-title">
+          <div className="wrap">
+            <h2 id="get-title" className="display">
+              Give your windows some room.
+            </h2>
+            <p className="lede" style={{ marginTop: 22 }}>
+              Free for {TRIAL_DAYS} days with every feature. Windows 10 and 11.
+            </p>
+            <div className="cta-row">
               <DownloadButtons />
+              <BuyButton />
             </div>
           </div>
         </section>
       </main>
       <Footer />
+      <TourVideo />
     </>
   );
 }

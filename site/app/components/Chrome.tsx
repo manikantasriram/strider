@@ -24,15 +24,16 @@ export function Header() {
           Strider
         </Link>
         <nav className="nav" aria-label="Main">
-          <a href="/#demo">Try it</a>
+          <a href="/#how">How it works</a>
           <a href="/#features">Features</a>
-          <a href="/#compare">Compare</a>
+          <a href="/#shortcuts">Shortcuts</a>
           <a href="/#pricing">Pricing</a>
+          <Link href="/guide/">Guide</Link>
           <a href="/#faq">FAQ</a>
         </nav>
         <div className="top-actions">
           <ThemeToggle />
-          <a className="btn btn-primary btn-small" href="/#get">
+          <a className="btn btn-primary btn-small" href="/#pricing">
             Get Strider
           </a>
         </div>
@@ -41,34 +42,91 @@ export function Header() {
   );
 }
 
+const FOOT: { title: string; links: [string, string][] }[] = [
+  {
+    title: 'Product',
+    links: [
+      ['Download', '/#get'],
+      ['Pricing', '/#pricing'],
+      ['Features', '/#features'],
+      ['Release notes', '/release-notes/'],
+    ],
+  },
+  {
+    title: 'Help',
+    links: [
+      ['User guide', '/guide/'],
+      ['Keyboard shortcuts', '/shortcuts/'],
+      ['FAQ', '/#faq'],
+      ['Support', '/support/'],
+    ],
+  },
+  {
+    title: 'Company',
+    links: [
+      ['About', '/about/'],
+      ['Privacy policy', '/privacy/'],
+      ['Terms and refunds', '/terms/'],
+    ],
+  },
+];
+
 export function Footer() {
   return (
     <footer className="foot">
-      <div className="wrap foot-in">
-        <div>
-          <p>
-            Built by <a href={AUTHOR_URL}>{AUTHOR}</a>
-          </p>
-          <p style={{ marginTop: 6 }}>© 2026 {AUTHOR}. Strider is not affiliated with Microsoft.</p>
+      <div className="wrap">
+        <div className="foot-grid">
+          <div className="foot-brand">
+            <Link href="/" className="brand" aria-label="Strider home">
+              <Logo />
+              Strider
+            </Link>
+            <p>A scrolling window manager for Windows 10 and 11. Every window side by side, at a size you can work in.</p>
+          </div>
+          {FOOT.map((col) => (
+            <nav key={col.title} aria-label={col.title}>
+              <h4>{col.title}</h4>
+              <ul>
+                {col.links.map(([label, href]) => (
+                  <li key={href}>
+                    <Link href={href}>{label}</Link>
+                  </li>
+                ))}
+              </ul>
+            </nav>
+          ))}
         </div>
-        <nav aria-label="Footer">
-          <Link href="/privacy/">Privacy</Link>
-          <Link href="/terms/">Terms and refunds</Link>
+        <div className="foot-base">
+          <span>
+            © 2026 <a href={AUTHOR_URL}>{AUTHOR}</a>. Strider is not affiliated with Microsoft.
+          </span>
           <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>
-        </nav>
+        </div>
       </div>
     </footer>
   );
 }
 
-export function LegalPage({ title, updated, children }: { title: string; updated: string; children: React.ReactNode }) {
+/** A plain reading page: guide, privacy, terms and the rest. */
+export function LegalPage({
+  title,
+  updated,
+  intro,
+  children,
+}: {
+  title: string;
+  updated?: string;
+  intro?: React.ReactNode;
+  children: React.ReactNode;
+}) {
   return (
     <>
       <Header />
       <main id="main" className="doc">
         <div className="wrap" style={{ maxWidth: 780 }}>
           <h1>{title}</h1>
-          <p className="updated">Last updated {updated}</p>
+          {updated && <p className="updated">Last updated {updated}</p>}
+          {intro && <p className="intro">{intro}</p>}
           {children}
         </div>
       </main>

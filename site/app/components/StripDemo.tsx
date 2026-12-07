@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState } from 'react';
+import './strip-demo.css';
 
 /*
  * A small, faithful model of Strider's strip, running in the browser.

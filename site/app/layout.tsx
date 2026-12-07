@@ -1,11 +1,13 @@
 import type { Metadata, Viewport } from 'next';
-import { Archivo } from 'next/font/google';
+import { JetBrains_Mono, Outfit } from 'next/font/google';
 import { SiteAnalytics } from './components/SiteAnalytics';
 import { ANALYTICS, DESCRIPTION, SITE_URL } from './site';
 import './globals.css';
 
-// Self-hosted at build time (visitors never contact Google). The width axis gives the extra-wide headlines.
-const archivo = Archivo({ subsets: ['latin'], display: 'swap', variable: '--font-archivo', axes: ['wdth'] });
+// Both fonts are self-hosted at build time, so visitors never contact Google.
+// Outfit: a clean geometric sans for everything. JetBrains Mono: keys and code only.
+const outfit = Outfit({ subsets: ['latin'], display: 'swap', variable: '--font-sans' });
+const mono = JetBrains_Mono({ subsets: ['latin'], display: 'swap', variable: '--font-mono', weight: ['400', '500'] });
 
 const title = 'Strider: a scrolling window manager for Windows';
 
@@ -34,8 +36,8 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   themeColor: [
-    { media: '(prefers-color-scheme: light)', color: '#eef1f6' },
-    { media: '(prefers-color-scheme: dark)', color: '#0f1727' },
+    { media: '(prefers-color-scheme: light)', color: '#f5f6f8' },
+    { media: '(prefers-color-scheme: dark)', color: '#0b0d12' },
   ],
   colorScheme: 'light dark',
 };
@@ -57,7 +59,7 @@ const jsonLd = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" data-theme="light" className={archivo.variable} suppressHydrationWarning>
+    <html lang="en" data-theme="dark" className={`${outfit.variable} ${mono.variable}`} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />

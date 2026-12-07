@@ -1,0 +1,129 @@
+import type { Metadata } from 'next';
+import Link from 'next/link';
+import { LegalPage } from '../components/Chrome';
+import { SUPPORT_EMAIL, TRIAL_DAYS } from '../site';
+
+export const metadata: Metadata = {
+  title: 'User guide',
+  description: 'How to install Strider, use the strip, stacks, bento and zones, set it up, script it, and get your windows back.',
+  alternates: { canonical: '/guide/' },
+};
+
+export default function Guide() {
+  return (
+    <LegalPage title="User guide" intro="Everything Strider does, in the order you will meet it. Ten minutes to read; the basics take two.">
+      <nav className="card toc" aria-label="On this page">
+        <strong>On this page</strong>
+        <ol>
+          <li><a href="#install">Install</a></li>
+          <li><a href="#strip">The strip</a></li>
+          <li><a href="#widths">Widths</a></li>
+          <li><a href="#stacks">Stacks and tabs</a></li>
+          <li><a href="#bento">Bento and zones</a></li>
+          <li><a href="#find">Finding windows</a></li>
+          <li><a href="#settings">Settings</a></li>
+          <li><a href="#automation">Automation</a></li>
+          <li><a href="#safety">Getting windows back</a></li>
+          <li><a href="#licence">Licence</a></li>
+        </ol>
+      </nav>
+
+      <h2 id="install">1. Install</h2>
+      <p>
+        Run the installer. It installs for your account only, with no admin rights, and adds Strider to the Start menu. Strider starts in the tray
+        (bottom right of the taskbar) and your open windows line up on the strip. It starts with Windows from then on; turn that off in Settings →
+        General.
+      </p>
+      <p>You need Windows 10 (version 1809 or later) or Windows 11 on a 64-bit PC. Everything is free for {TRIAL_DAYS} days.</p>
+
+      <h2 id="strip">2. The strip</h2>
+      <p>
+        Every normal window joins one horizontal strip. New windows open to the right of the one you are using, and closing a window closes the
+        gap. Windows past the edge of the screen stay live, so switching to them is instant.
+      </p>
+      <ul>
+        <li>Move focus: <code>CapsLock+←/→</code> or <code>Ctrl+Alt+←/→</code>, or click any window.</li>
+        <li>Move the window along the strip: <code>CapsLock+A/D</code> or <code>Ctrl+Alt+Shift+←/→</code>, or drag its title bar.</li>
+        <li>Pan with the mouse: hold <code>Ctrl+Alt</code> and turn the wheel. The strip settles on the nearest window.</li>
+        <li>Each display and each virtual desktop has its own strip. <code>CapsLock+M</code> sends a window to the next display.</li>
+      </ul>
+
+      <h2 id="widths">3. Widths</h2>
+      <p>
+        <code>CapsLock+R</code> cycles a window through width presets (25, 33, 50, 66 and 75% by default; edit them in Settings → General).{' '}
+        <code>CapsLock+F</code> makes it full width and <code>CapsLock+C</code> centres it. Drag an edge to any width and Strider keeps it. An app
+        that refuses a size keeps its own width and the rest of the strip flows around it.
+      </p>
+
+      <h2 id="stacks">4. Stacks and tabs</h2>
+      <p>
+        <code>CapsLock+[</code> or <code>]</code> puts the window into the column on its left or right, so they share the height.{' '}
+        <code>CapsLock+=</code> and <code>-</code> make it taller or shorter, <code>CapsLock+0</code> evens them out, and <code>CapsLock+X</code>{' '}
+        pops it back out. <code>CapsLock+T</code> turns the stack into tabs with a clickable tab bar.
+      </p>
+
+      <h2 id="bento">5. Bento and zones</h2>
+      <p>
+        <code>CapsLock+B</code> fits every window on the display into one grid that exactly fills the screen. Press again for Focus (one big tile),
+        then Columns. Drag a tile edge and its neighbour gives up the space. <code>Ctrl+Alt+Shift+B</code> (or <code>CapsLock+B</code> once more)
+        puts every window back on the strip.
+      </p>
+      <p>
+        <code>CapsLock+Z</code> turns zones on for a display: fixed areas such as a wide centre, main and side, columns, rows or a grid up to 6 by 6.{' '}
+        <code>CapsLock+Tab</code> picks the next layout. Hold Shift while dragging a window to see the zones and drop it into one.
+      </p>
+
+      <h2 id="find">6. Finding windows</h2>
+      <ul>
+        <li><strong>Dot island:</strong> one dot per window at the bottom of the screen. Hover for the title, click to jump, drag to reorder.</li>
+        <li><strong>Overview</strong> (<code>CapsLock+O</code>): every window as a live thumbnail.</li>
+        <li><strong>Jump search</strong> (<code>CapsLock+Space</code>): type part of a title or app name and press Enter.</li>
+        <li><strong>Attention</strong> (<code>CapsLock+G</code>): go to the window flashing its taskbar button.</li>
+        <li><strong>Undo</strong> (<code>CapsLock+U</code>): take back the last layout change, up to 30 per display.</li>
+        <li><strong>Focus mode</strong> (<code>CapsLock+/</code>): centre the window at a comfortable width and dim the rest.</li>
+      </ul>
+      <p>
+        Hold CapsLock for a second to see every shortcut on screen. The full list is on the <Link href="/shortcuts/">shortcuts page</Link>.
+      </p>
+
+      <h2 id="settings">7. Settings</h2>
+      <p>Click the tray icon. Every change applies at once and is saved for you.</p>
+      <table>
+        <tbody>
+          <tr><th scope="row">General</th><td>Start with Windows, gaps, alignment, width presets, animation speed, wheel panning.</td></tr>
+          <tr><th scope="row">Windows</th><td>Your strips live, with each app’s icon. Click a window to shape it. Saved layouts.</td></tr>
+          <tr><th scope="row">Look</th><td>Focus border, dimming, the dot island and your Windows accent colour.</td></tr>
+          <tr><th scope="row">Hotkeys</th><td>The CapsLock key, presets (Default, Vim, niri, PaperWM) and every Ctrl+Alt shortcut.</td></tr>
+          <tr><th scope="row">Zones</th><td>Zone layouts with live previews, or a custom grid.</td></tr>
+          <tr><th scope="row">Rules</th><td>Per-app rules: always float, a set width, a fixed slot, pinned left or right.</td></tr>
+          <tr><th scope="row">Displays</th><td>Turn Strider off for a display, and display profiles (beta).</td></tr>
+          <tr><th scope="row">Licence</th><td>Trial status, buy, activate or move your licence.</td></tr>
+        </tbody>
+      </table>
+
+      <h2 id="automation">8. Automation</h2>
+      <p>Every action can run from a script, a launcher or a link. A second launch hands the command to the running copy:</p>
+      <ul>
+        <li><code>strider-app.exe --cmd bento</code></li>
+        <li><code>strider://pop-out-all</code></li>
+        <li><code>strider-app.exe --layout-save &quot;Coding&quot;</code> and <code>strider-app.exe --layout &quot;Coding&quot;</code></li>
+      </ul>
+      <p>Action names are the ids shown on the Hotkeys page, such as <code>focus-left</code>, <code>width-up</code> and <code>next-display</code>.</p>
+
+      <h2 id="safety">9. Getting windows back</h2>
+      <ul>
+        <li>Quitting (<code>Ctrl+Alt+Shift+Q</code> or tray → Quit) puts every window back exactly where it was.</li>
+        <li>If Strider crashes, it restores your windows before it closes and writes <code>%APPDATA%\Strider\crash.log</code>.</li>
+        <li>If it is killed outright, the next start brings back windows left off screen. Tray → Bring back off-screen windows does it any time.</li>
+        <li>A frozen app never slows Strider down, and fullscreen games and videos are never moved.</li>
+      </ul>
+
+      <h2 id="licence">10. Licence</h2>
+      <p>
+        After {TRIAL_DAYS} days, Strider puts your windows back and asks for a licence before arranging them again. Buy from Settings → Licence or
+        this site, then paste the key from your receipt email. A licence is for one PC at a time; press Deactivate on the old PC to move it. It is
+        checked about once a day and keeps working offline for 14 days. Questions: <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>.
+      </p>
+    </LegalPage>
+  );
+}
