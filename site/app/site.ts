@@ -22,8 +22,9 @@ export const PAYMENT_PROVIDER = process.env.NEXT_PUBLIC_PAYMENT_PROVIDER || 'Dod
 export const PROVIDER = PAYMENT_PROVIDER || 'our payment provider';
 export const PROVIDER_START = PAYMENT_PROVIDER || 'Our payment provider';
 
-/** Direct download of the NSIS installer (e.g. a GitHub release asset). Empty = "Coming soon". */
-export const DOWNLOAD_URL = process.env.NEXT_PUBLIC_DOWNLOAD_URL || '';
+/** Direct download of the NSIS installer for Windows x64. */
+export const DOWNLOAD_URL = process.env.NEXT_PUBLIC_DOWNLOAD_URL ||
+  'https://github.com/manikantasriram/strider/releases/download/v2.0.2/Strider_2.0.2_x64-setup.exe';
 
 /** The 30-second product video (an .mp4 in public/media). Empty = a placeholder pointing to the live demo. */
 export const VIDEO_SRC = process.env.NEXT_PUBLIC_VIDEO_SRC || '';
