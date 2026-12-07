@@ -27,11 +27,12 @@ export const VIDEO_SRC = process.env.NEXT_PUBLIC_VIDEO_SRC || '';
 export const VIDEO_POSTER = process.env.NEXT_PUBLIC_VIDEO_POSTER || '';
 
 /**
- * Vercel Web Analytics (cookieless page-view counts). Turn it on in the Vercel dashboard first
- * (project striderwm, Analytics tab, Enable), then set this to true or set NEXT_PUBLIC_ANALYTICS=1.
- * While it is off in the dashboard, loading the script would only log a 404 in the browser console.
+ * Vercel Web Analytics (cookieless page-view counts) and Speed Insights (real-world loading speed).
+ * On by default; set NEXT_PUBLIC_ANALYTICS=0 to turn both off. Each must also be enabled once in the
+ * Vercel dashboard (project striderwm: Analytics tab and Speed Insights tab); until then the scripts
+ * only log a 404 in the browser console and collect nothing.
  */
-export const ANALYTICS = process.env.NEXT_PUBLIC_ANALYTICS === '1';
+export const ANALYTICS = process.env.NEXT_PUBLIC_ANALYTICS !== '0';
 
 export const PRICE = 19;
 export const LAUNCH_PRICE = 12;

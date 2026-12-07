@@ -103,8 +103,8 @@ export default function Privacy() {
           keep the site running.
         </li>
         <li>
-          We may count page views with Vercel Web Analytics, which works without cookies and does not identify you. Addresses are recorded without
-          any query string, so a licence key in an address can never reach it.
+          We count page views with Vercel Web Analytics and measure how fast pages load with Vercel Speed Insights. Both work without cookies and
+          do not identify you. Addresses are recorded without any query string, so a licence key in an address can never reach them.
         </li>
       </ul>
 

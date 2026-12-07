@@ -1748,4 +1748,20 @@ Build: debug. Suites run in order, test windows only. **18 passed, 0 failed.**
 | The installed app no longer contains `strider.app/buy` and does contain Dodo's test host | searched the installed exe | PASS |
 | The website builds with the new `/thanks/` page, and privacy names Dodo Payments | `out/thanks/index.html` present; privacy page names Dodo | PASS |
 
-Not yet tested: a full test purchase (checkout with Dodo's test card, the key arriving on `/thanks/`, activation and deactivation in the app). It needs the owner's go-ahead to submit Dodo's checkout form.
+## Full test purchase through Dodo (test mode), 7 December 2026
+
+Run with the owner's go-ahead, in Dodo's test mode with Dodo's published test cards; no real money moved. Activation steps used two throwaway Strider homes standing in for two PCs.
+
+| Check | Actual | Result |
+|---|---|---|
+| Declined card: India test Visa charged in USD | Dodo returned `status=failed` to `/thanks/`; the page said the payment didn't go through and nothing was charged | PASS (failure path) |
+| Checkout with the US test Visa (4242…), USD 12.00 | Dodo returned to `/thanks/` with `status=succeeded` and the licence key | PASS |
+| The thank-you page shows the key and clears it from the address | key shown with a Copy button; address afterwards `/thanks/` | PASS |
+| PC A activates the key (real call to `test.dodopayments.com`) | `licensed`, key hint ending 71f7 | PASS |
+| PC A's daily check | still `licensed` | PASS |
+| PC B activates the same key (licence limit is 1 PC) | refused: activation limit reached | PASS |
+| PC A deactivates | back to the trial | PASS |
+| PC B activates after that | `licensed` | PASS |
+| PC B deactivates (key left free) | back to the trial | PASS |
+
+The debug build used for the activation steps predates the reworded limit message; the installed release shows "already active on another PC".
