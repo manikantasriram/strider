@@ -1,10 +1,10 @@
 {
   "provider": "dodo",
   "dodo": {
-    "environment": "test",
-    "product_id": "pdt_0NtXqQHHMpW1e3OpoZt4v"
+    "environment": "live",
+    "product_id": "pdt_0NtYUZ44jYkBJ6uHroCaf"
   },
-  "checkout_url": "https://test.checkout.dodopayments.com/buy/pdt_0NtXqQHHMpW1e3OpoZt4v?quantity=1&redirect_url=https%3A%2F%2Fstriderwm.vercel.app%2Fthanks%2F",
+  "checkout_url": "https://checkout.dodopayments.com/buy/pdt_0NtYUZ44jYkBJ6uHroCaf?quantity=1&redirect_url=https%3A%2F%2Fstriderwm.vercel.app%2Fthanks%2F",
   "price": "$19",
   "launch_price": "$12",
   "launch_note": "Launch price for the first 500 buyers or until 21 December 2026"
