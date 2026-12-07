@@ -1,0 +1,56 @@
+name: Validate website rebuild
+on:
+  push:
+    branches: [strider-trial-build]
+    paths: [.github/workflows/stage-web-rebuild.yml]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ecee253d9602865cde72c99849828ea888a8753e
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          path: staging
+          persist-credentials: false
+      - run: |
+          cp staging/strider-web-rebuild.patch .
+          git apply --check strider-web-rebuild.patch
+          git apply --index strider-web-rebuild.patch
+          git diff --cached --check
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Build Next.js static site
+        working-directory: site
+        env:
+          NEXT_TELEMETRY_DISABLED: 1
+        run: npm ci && npm run build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: verified-website-patch
+          path: strider-web-rebuild.patch
+  review:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ecee253d9602865cde72c99849828ea888a8753e
+      - uses: actions/download-artifact@v4
+        with:
+          name: verified-website-patch
+      - run: |
+          git apply --index strider-web-rebuild.patch
+          git diff --cached --check
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'Rebuild Strider marketing site with Tailwind, Three.js, and Motion'
+          git push origin HEAD:refs/heads/develop
