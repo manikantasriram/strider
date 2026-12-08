@@ -1,18 +1,17 @@
 import ProductSchema, { productFaq } from './components/ProductSchema';
 import { Footer, Header } from './components/Chrome';
 import StripDemo from './components/StripDemo';
-import HeroScene from './components/HeroScene';
+import WorkspaceReel from './components/WorkspaceReel';
 import LaunchActions from './components/LaunchActions';
 import Toolkit from './components/Toolkit';
 import Versus from './components/Versus';
 import Keys from './components/Keys';
 import TourVideo from './components/TourVideo';
 import { BentoArt, StacksArt, StripArt, WidthsArt, ZonesArt, icons } from './components/Diagrams';
-import { DownloadButtons } from './components/GetButtons';
 import StriderPricing from './components/StriderPricing';
 import { landingPages } from './landing-pages';
 import { SHORTCUT_GROUPS } from './shortcuts-data';
-import { DOWNLOAD_URL, PROVIDER, SUPPORT_EMAIL } from './site';
+import { CHECKOUT_URL, DOWNLOAD_URL, PROVIDER, SUPPORT_EMAIL } from './site';
 
 const Check = (
   <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
@@ -188,23 +187,23 @@ export default function Home() {
             <section className="hero" aria-labelledby="hero-title">
               <span className="eyebrow">Scrolling window manager for Windows</span>
               <h1 id="hero-title" className="display">
-                Your windows, <span className="hero-os">in reach.</span>
+                Room for <span className="hero-os">every app.</span>
               </h1>
               <p className="lede">
-                Strider is a scrolling window manager for Windows. Line up your apps in a horizontal strip, keep the widths you choose, and jump to the window you need.
+                Keep your editor wide, your references close, and your terminal one shortcut away. Strider turns Windows into a horizontal workspace you can scroll.
               </p>
-              <LaunchActions downloadUrl={DOWNLOAD_URL} />
-              <p className="cta-note">Free 14-day trial. Windows 10 and 11.</p>
+              <LaunchActions downloadUrl={DOWNLOAD_URL} checkoutUrl={CHECKOUT_URL} />
+              <p className="cta-note">Free for 14 days. Buy once to keep it. Windows 10 and 11.</p>
             </section>
 
-            <HeroScene />
+            <WorkspaceReel />
 
             <div className="trust">
               <span>{Shield} Written in Rust</span>
               <span>{Shield} No injection into other apps</span>
-              <span>{Shield} No tracking, ever</span>
+              <span>{Shield} No desktop tracking</span>
               <span>{Shield} No admin rights needed</span>
-              <span>{Shield} Your windows always come back</span>
+              <span>{Shield} Restore windows on quit</span>
             </div>
           </div>
         </div>
@@ -214,12 +213,13 @@ export default function Home() {
         <section className="demo-section" id="demo" aria-labelledby="demo-title">
           <div className="wrap">
             <div className="section-head">
-              <h2 id="demo-title">Take the window manager for a spin</h2>
-              <p className="lede">Move between windows, switch to Bento Grid, or try custom zones. All 18 controls are available below the demo.</p>
+              <h2 id="demo-title">Try it with seven windows</h2>
+              <p className="lede">Open another window and see how the strip makes room. Try Bento Grid when you need everything in view.</p>
             </div>
             <div className="desk-frame">
               <StripDemo />
             </div>
+            <LaunchActions downloadUrl={DOWNLOAD_URL} checkoutUrl={CHECKOUT_URL} location="demo" />
           </div>
         </section>
 
@@ -374,11 +374,11 @@ export default function Home() {
           <div className="wrap">
             <div className="section-head">
               <span className="eyebrow">Pricing</span>
-              <h2 id="pricing-title">A one-time licence for your PC</h2>
-              <p className="lede">Try Strider free for 14 days. One payment keeps it running on one PC.</p>
+              <h2 id="pricing-title">Make it your everyday workspace</h2>
+              <p className="lede">Try everything for 14 days. When you’re ready, one payment unlocks Strider for one PC and includes 2.x updates.</p>
             </div>
             <StriderPricing />
-            <p className="cta-note">Secure checkout by {PROVIDER}. The 14-day refund policy is in the <a href="/terms/">terms</a>.</p>
+            <p className="cta-note">Checkout by {PROVIDER}. Activate your key from the receipt. Read the <a href="/terms/">14-day refund policy</a>.</p>
           </div>
         </section>
 
@@ -431,14 +431,12 @@ export default function Home() {
         <section id="get" className="closing" aria-labelledby="get-title">
           <div className="wrap">
             <h2 id="get-title" className="display">
-              Try Strider on your own workspace
+              Give your busiest workspace more room
             </h2>
             <p className="lede">
               Free 14-day trial. Windows 10 and 11.
             </p>
-            <div className="cta-row">
-              <DownloadButtons />
-            </div>
+            <LaunchActions downloadUrl={DOWNLOAD_URL} checkoutUrl={CHECKOUT_URL} location="closing" />
           </div>
         </section>
       </main>

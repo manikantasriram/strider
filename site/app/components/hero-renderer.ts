@@ -1,146 +1,142 @@
 import {
-  BoxGeometry, CanvasTexture, Group, Mesh, MeshBasicMaterial, OrthographicCamera,
-  PlaneGeometry, Scene, SRGBColorSpace, WebGLRenderer,
+  AmbientLight, BufferGeometry, CatmullRomCurve3, Color, DirectionalLight, DoubleSide,
+  Float32BufferAttribute, Group, Mesh, MeshStandardMaterial, OrthographicCamera, Scene,
+  Vector3, WebGLRenderer,
 } from 'three';
 
-const palette = {
-  body: '#15223c', edge: '#6c8bc7', bar: '#263a63', text: '#eaf1ff',
-  blue: '#83afff', violet: '#aa9bff', green: '#7bddce', amber: '#f4c27c',
-};
+const LENGTH_SEGMENTS = 96;
+const WIDTH_SEGMENTS = 12;
+const FRONT = new Vector3(0, 0, 1);
 
-type Panel = 'Editor' | 'Terminal' | 'Browser' | 'Dock';
+function createRibbon(points: Vector3[], width: number, colors: [string, string, string]) {
+  const path = new CatmullRomCurve3(points);
+  const positions: number[] = [];
+  const vertexColors: number[] = [];
+  const triangles: number[] = [];
+  const edge = new Color(colors[0]);
+  const middle = new Color(colors[1]);
+  const tip = new Color(colors[2]);
+  const color = new Color();
+  const row = WIDTH_SEGMENTS + 1;
 
-function windowTexture(type: Panel, width: number, height: number) {
-  const canvas = document.createElement('canvas');
-  canvas.width = width;
-  canvas.height = height;
-  const ctx = canvas.getContext('2d')!;
-  const center = (point: number) => Math.round(point * height);
-  const focused = type === 'Browser';
-  function rect(x: number, y: number, w: number, h: number, color: string) {
-    ctx.fillStyle = color;
-    ctx.fillRect(x * width, y * height, w * width, h * height);
-  }
-  if (type === 'Dock') {
-    ctx.beginPath();
-    ctx.roundRect(3, 3, width - 6, height - 6, height / 2);
-    ctx.fillStyle = '#182740';
-    ctx.fill();
-    ctx.strokeStyle = '#6c8bc7';
-    ctx.lineWidth = 3;
-    ctx.stroke();
-    for (let i = 0; i < 5; i++) {
-      ctx.beginPath();
-      ctx.roundRect(width * (.14 + .155 * i), height * .38, width * (i === 2 ? .12 : .047), height * .24, height * .12);
-      ctx.fillStyle = i === 2 ? palette.amber : palette.edge;
-      ctx.fill();
-    }
-  } else {
-    ctx.fillStyle = palette.body;
-    ctx.fillRect(0, 0, width, height);
-    rect(0, 0, 1, .13, palette.bar);
-    rect(.04, .046, .027, .044, focused ? palette.amber : palette.blue);
-    ctx.font = '600 24px monospace';
-    ctx.fillStyle = palette.text;
-    ctx.fillText(type, width * .092, center(.087));
-    for (let i = 0; i < 3; i++) {
-      ctx.beginPath();
-      ctx.arc(width * (.86 + i * .04), height * .068, 4, 0, Math.PI * 2);
-      ctx.strokeStyle = palette.edge;
-      ctx.lineWidth = 2;
-      ctx.stroke();
-    }
-    if (type === 'Browser') {
-      rect(.04, .18, .92, .077, '#293d60');
-      rect(.04, .31, .92, .43, '#293d6b');
-      [0.18, .28, .23, .36, .32, .43, .52].forEach((h, i) => {
-        rect(.09 + .065 * i, .686 - h * .59, .047, h * .59, i === 6 ? palette.amber : palette.blue);
-      });
-      rect(.58, .41, .27, .028, '#bed4ff');
-      rect(.58, .49, .30, .019, palette.edge);
-      rect(.58, .55, .24, .019, palette.edge);
-      for (let i = 0; i < 3; i++) rect(.04 + i * .313, .80, .29, .133, '#273a5b');
-    } else if (type === 'Editor') {
-      rect(0, .13, .225, .87, '#1b2d4b');
-      for (let i = 0; i < 8; i++) {
-        rect(.05, .2 + i * .075, .12, .012, palette.edge);
-        rect(.29 + i % 3 * .05, .2 + i * .075, (.45 - i % 4 * .07), .015,
-          [palette.blue, palette.violet, palette.green][i % 3]);
+  for (let i = 0; i <= LENGTH_SEGMENTS; i++) {
+    const along = i / LENGTH_SEGMENTS;
+    const center = path.getPoint(along);
+    const across = path.getTangent(along).cross(FRONT).normalize();
+    const taper = width * (.5 + .5 * Math.sin(Math.PI * along));
+    const twist = Math.sin(along * Math.PI * 2.1 - .55) * 1.15;
+    for (let j = 0; j <= WIDTH_SEGMENTS; j++) {
+      const lateral = j / WIDTH_SEGMENTS;
+      const offset = lateral - .5;
+      const height = Math.cos(Math.PI * offset) * taper * .16;
+      positions.push(
+        center.x + across.x * offset * taper * Math.cos(twist),
+        center.y + across.y * offset * taper * Math.cos(twist),
+        center.z + offset * taper * Math.sin(twist) + height,
+      );
+      color.copy(edge).lerp(middle, Math.pow(lateral, 2)).lerp(tip, along * along * .63);
+      vertexColors.push(color.r, color.g, color.b);
+      if (i < LENGTH_SEGMENTS && j < WIDTH_SEGMENTS) {
+        const a = i * row + j;
+        const b = a + row;
+        triangles.push(a, b, a + 1, a + 1, b, b + 1);
       }
-    } else {
-      ctx.font = '700 37px monospace';
-      ctx.fillStyle = palette.green;
-      ctx.fillText('›', width * .065, center(.285));
-      [0.63, 0.45, 0.7, 0.34, 0.56].forEach((w, i) => rect(.15, .24 + i * .104, w, .018, i === 4 ? palette.green : palette.edge));
     }
-    ctx.strokeStyle = focused ? palette.amber : palette.edge;
-    ctx.lineWidth = focused ? 5 : 3;
-    ctx.strokeRect(1, 1, width - 2, height - 2);
   }
-  const texture = new CanvasTexture(canvas);
-  texture.colorSpace = SRGBColorSpace;
-  texture.anisotropy = 4;
-  return texture;
+
+  const geometry = new BufferGeometry();
+  geometry.setAttribute('position', new Float32BufferAttribute(positions, 3));
+  geometry.setAttribute('color', new Float32BufferAttribute(vertexColors, 3));
+  geometry.setIndex(triangles);
+  geometry.computeVertexNormals();
+  return geometry;
 }
 
 export function mountHeroRenderer(host: HTMLDivElement, canvas: HTMLCanvasElement) {
   const renderer = new WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'low-power' });
   renderer.setClearColor(0, 0);
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+
   const scene = new Scene();
-  const camera = new OrthographicCamera(-4.2, 4.2, 3, -3, 0.1, 40);
-  camera.position.set(0, 0, 15);
-  const workspace = new Group();
-  workspace.rotation.set(.16, -.28, .125);
-  scene.add(workspace);
+  const camera = new OrthographicCamera(-4.5, 4.5, 2.7, -2.7, .1, 24);
+  camera.position.z = 8;
+  const sculpture = new Group();
+  scene.add(sculpture);
 
-  const disposables: Array<{ dispose(): void }> = [];
-  const side = new MeshBasicMaterial({ color: '#223557' });
-  disposables.push(side);
-  function addPanel(type: Panel, w: number, h: number, x: number, y: number, z: number) {
-    const texture = windowTexture(type, 640, Math.round(640 * h / w));
-    const front = new MeshBasicMaterial({ map: texture, transparent: type === 'Dock' });
-    const geometry = type === 'Dock' ? new PlaneGeometry(w, h) : new BoxGeometry(w, h, .10);
-    const panel = new Mesh(geometry, type === 'Dock' ? front : [side, side, side, side, front, side]);
-    panel.position.set(x, y, z);
-    disposables.push(texture, front, geometry);
-    workspace.add(panel);
-    return panel;
-  }
-  addPanel('Editor', 4.5, 3.3, -1.35, .68, -.25).rotation.y = -.05;
-  addPanel('Terminal', 2.85, 2.5, 1.82, .67, .12).rotation.y = .06;
-  const browser = addPanel('Browser', 4.7, 2.9, .56, -.25, .82);
-  const dock = addPanel('Dock', 1.91, .45, .6, -2.08, 1.13);
+  const key = new DirectionalLight('#baffeb', 3.1);
+  key.position.set(-3, 4, 4);
+  const rim = new DirectionalLight('#6b87ff', 2.4);
+  rim.position.set(4, -3, 2);
+  scene.add(new AmbientLight('#b3c8dc', .9), key, rim);
 
-  const pointer = { x: 0, y: 0 };
-  let frame = 0;
+  const material = new MeshStandardMaterial({
+    vertexColors: true,
+    side: DoubleSide,
+    metalness: .38,
+    roughness: .39,
+  });
+  const paths = [
+    {
+      points: [[-5.9, -1.7, -.3], [-3.6, -1.9, 0], [-1.7, -1.45, .4], [.1, -.5, .75], [2.3, 1.2, .2], [3.9, 1.85, -.1], [6.0, 1.5, -.5]],
+      width: 1.0,
+      colors: ['#163d45', '#7cddd0', '#547b97'],
+    },
+    {
+      points: [[-5.4, -2.3, -.55], [-3.4, -2.25, -.3], [-1.1, -1.9, .17], [.85, -.83, .40], [2.75, .75, .04], [4.15, 1.4, -.3], [5.8, 1.1, -.65]],
+      width: .66,
+      colors: ['#0b2c37', '#469e9d', '#344e91'],
+    },
+    {
+      points: [[-5.7, 1.88, -.8], [-3.9, 1.95, -.63], [-1.8, 1.15, -.45], [.25, -.2, -.48], [2.35, -.92, -.17], [4.0, -1.05, .1], [5.7, -.45, -.1]],
+      width: .64,
+      colors: ['#123146', '#6389c2', '#599f9e'],
+    },
+  ] satisfies { points: Array<[number, number, number]>; width: number; colors: [string, string, string] }[];
+  const geometry = paths.map(({ points, width, colors }) => {
+    const ribbon = createRibbon(points.map(([x, y, z]) => new Vector3(x, y, z)), width, colors);
+    sculpture.add(new Mesh(ribbon, material));
+    return ribbon;
+  });
+
   let visible = true;
   let lost = false;
-  const render = (ms: number) => {
+  let frame = 0;
+  let pointerX = 0;
+  let pointerY = 0;
+  let lastFrame = 0;
+
+  function render(now: number) {
     frame = 0;
     if (lost || !visible || document.hidden) return;
-    const time = ms / 1000;
-    workspace.rotation.y += (-.28 + pointer.x * .14 - workspace.rotation.y) * .09;
-    workspace.rotation.x += (.16 - pointer.y * .13 - workspace.rotation.x) * .09;
-    browser.position.y = -.25 + Math.sin(time * 1.2) * .08;
-    dock.position.y = -2.08 + Math.sin(time * 1.2 - .8) * .045;
+    const elapsed = Math.min(now - (lastFrame || now), 50);
+    const easing = 1 - Math.exp(-elapsed / 115);
+    lastFrame = now;
+    sculpture.rotation.x += ((pointerY * .11) - sculpture.rotation.x) * easing;
+    sculpture.rotation.y += ((pointerX * .13) - sculpture.rotation.y) * easing;
+    sculpture.position.x += ((pointerX * .22) - sculpture.position.x) * easing;
+    sculpture.position.y = Math.sin(now * .00058) * .06;
     renderer.render(scene, camera);
-    host.dataset.webgl = 'true';
+    if (!host.dataset.webgl) host.dataset.webgl = 'true';
     frame = requestAnimationFrame(render);
-  };
+  }
+
   function sync() {
-    if (visible && !document.hidden && !lost && !frame) frame = requestAnimationFrame(render);
-    else if (frame && (!visible || document.hidden || lost)) {
+    if (visible && !document.hidden && !lost) {
+      if (!frame) {
+        lastFrame = 0;
+        frame = requestAnimationFrame(render);
+      }
+    } else if (frame) {
       cancelAnimationFrame(frame);
       frame = 0;
     }
   }
+
   const watchSize = new ResizeObserver(() => {
     const { clientWidth: width, clientHeight: height } = host;
     if (!width || !height) return;
-    const ratio = width / height;
     renderer.setSize(width, height, false);
-    camera.top = 4.2 / ratio;
+    camera.top = 4.5 * height / width;
     camera.bottom = -camera.top;
     camera.updateProjectionMatrix();
     sync();
@@ -149,25 +145,34 @@ export function mountHeroRenderer(host: HTMLDivElement, canvas: HTMLCanvasElemen
     visible = entry.isIntersecting;
     sync();
   });
-  const move = (event: PointerEvent) => {
+  function move(event: PointerEvent) {
     if (event.pointerType !== 'mouse') return;
     const bounds = host.getBoundingClientRect();
-    pointer.x = (event.clientX - bounds.left) / bounds.width * 2 - 1;
-    pointer.y = (event.clientY - bounds.top) / bounds.height * 2 - 1;
-  };
-  const leave = () => { pointer.x = 0; pointer.y = 0; };
-  const loseContext = (event: Event) => {
+    if (!bounds.width || !bounds.height) return;
+    pointerX = (event.clientX - bounds.left) / bounds.width * 2 - 1;
+    pointerY = (event.clientY - bounds.top) / bounds.height * 2 - 1;
+  }
+  function leave() {
+    pointerX = 0;
+    pointerY = 0;
+  }
+  function loseContext(event: Event) {
     event.preventDefault();
     lost = true;
     delete host.dataset.webgl;
     sync();
-  };
+  }
+  function restoreContext() {
+    lost = false;
+    sync();
+  }
 
   watchSize.observe(host);
   watchViewport.observe(host);
   host.addEventListener('pointermove', move);
   host.addEventListener('pointerleave', leave);
   canvas.addEventListener('webglcontextlost', loseContext);
+  canvas.addEventListener('webglcontextrestored', restoreContext);
   document.addEventListener('visibilitychange', sync);
   return () => {
     lost = true;
@@ -177,8 +182,10 @@ export function mountHeroRenderer(host: HTMLDivElement, canvas: HTMLCanvasElemen
     host.removeEventListener('pointermove', move);
     host.removeEventListener('pointerleave', leave);
     canvas.removeEventListener('webglcontextlost', loseContext);
+    canvas.removeEventListener('webglcontextrestored', restoreContext);
     document.removeEventListener('visibilitychange', sync);
-    for (const resource of disposables) resource.dispose();
+    for (const ribbon of geometry) ribbon.dispose();
+    material.dispose();
     renderer.dispose();
     delete host.dataset.webgl;
   };

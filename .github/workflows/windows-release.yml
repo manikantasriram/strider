@@ -13,7 +13,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: cargo test --locked -p strider-core -p strider-layout
+      - run: cargo test --locked -p strider-core -p strider-layout -p strider-platform
       - run: npm ci
         working-directory: app
       - run: npm run tauri -- build

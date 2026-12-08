@@ -58,6 +58,8 @@
   font-size: 1em;
   color: var(--blue);
   background-image: linear-gradient(105deg, #a8d5ff, #9caeff 67%, #d3bdff);
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
 }
 
 :root[data-theme='light'] .hero .hero-os {
@@ -82,19 +84,6 @@
 .launch-hero .hero-scene {
   max-width: 43rem;
 }
-
-.hero-webgl {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  opacity: 0;
-  transition: opacity .3s ease;
-  pointer-events: none;
-}
-.hero-scene[data-webgl='true'] .hero-webgl { opacity: 1; }
-.hero-scene[data-webgl='true'] .scene-camera { visibility: hidden; }
-.hero-scene[data-webgl='true'] .scene-floor { opacity: .7; }
 
 .toolkit-card {
   box-shadow: 0 18px 40px -35px #142750a0;
@@ -146,8 +135,88 @@
 }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
-  .hero-webgl { transition: none; }
   .home .vs-row,
   .home .vs-win,
   .home .faq summary::after { transition: none; }
+}
+
+.workspace-reel {
+  min-width: 0;
+  align-self: center;
+}
+
+.reel-viewport {
+  touch-action: pan-y;
+  isolation: isolate;
+}
+
+.workspace-reel .hero-scene {
+  width: 100%;
+  margin-inline: auto;
+  aspect-ratio: 1.47;
+}
+
+.reel-console {
+  margin-top: .6rem;
+  padding: .65rem;
+  border: 1px solid var(--line-2);
+  border-radius: 16px;
+  background: var(--surface);
+  box-shadow: 0 20px 44px -33px #020615a8;
+}
+
+.reel-controls,
+.reel-frames {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .375rem;
+}
+
+.reel-controls { justify-content: space-between; }
+
+.reel-controls button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .45rem;
+  min-height: 44px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  padding: .45rem .7rem;
+  color: var(--ink);
+  background: var(--bg-2);
+  font: inherit;
+  font-size: .875rem;
+  cursor: pointer;
+}
+
+.reel-controls button:hover { border-color: var(--blue); }
+.reel-controls button[aria-pressed='true'] {
+  color: var(--blue);
+  background: var(--blue-soft);
+  border-color: var(--blue);
+}
+.reel-console p {
+  margin: .5rem .25rem 0;
+  color: var(--sub);
+  font-size: .875rem;
+}
+
+@media (max-width: 520px) {
+  .workspace-reel .hero-scene { aspect-ratio: 1.35; }
+  .reel-frames { flex: 1; }
+  .reel-controls button { padding-inline: .5rem; }
+}
+
+.pricing-options .published-price { margin-top: .4rem; }
+.pricing-options .published-price strong {
+  color: var(--ink);
+  font-size: clamp(2.4rem, 5vw, 3.75rem);
+  line-height: .95;
+  letter-spacing: -.07em;
+}
+.pricing-options .published-price span {
+  color: var(--sub);
+  font-size: .85rem;
 }
