@@ -1,4 +1,4 @@
-name: Validate and package Strider 2.0.5
+name: Validate and package Strider 2.0.6
 on:
   push:
     branches: [develop]
@@ -13,11 +13,16 @@ jobs:
         run: git config --global core.autocrlf false
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.sha }}
+          ref: fb0dd41ee92cf80b20e99fa967828f679d500662
           persist-credentials: false
-      - name: Apply the installer fix
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          path: staging
+          persist-credentials: false
+      - name: Apply release source
         run: |
-          git apply --index strider-desktop-205.patch
+          git apply --index staging/strider-market-206.patch
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           git diff --cached --check
       - uses: actions/setup-node@v4
@@ -28,20 +33,51 @@ jobs:
         working-directory: app
       - run: npm run tauri -- build
         working-directory: app
-      - name: Smoke-test the Windows tray app
+      - name: Install and start the release on a clean Windows runner
         run: |
-          $exe = (Resolve-Path target/release/strider-app.exe).Path
+          $installer = (Resolve-Path target/release/bundle/nsis/Strider_2.0.6_x64-setup.exe).Path
+          $setup = Start-Process -FilePath $installer -ArgumentList '/S' -Wait -PassThru
+          if ($setup.ExitCode -ne 0) { throw "NSIS install failed: $($setup.ExitCode)" }
+          $exe = Join-Path $env:LOCALAPPDATA 'Strider\strider-app.exe'
+          if (!(Test-Path $exe)) { throw "Installed Strider executable does not exist." }
           $app = Start-Process -FilePath $exe -ArgumentList '--only strider-testwin.exe --settings' -PassThru
           try {
-            if ($app.WaitForExit(8000)) { throw "Strider exited during startup ($($app.ExitCode))." }
-            Write-Host 'Strider remained running after launching with its settings window.'
+            if ($app.WaitForExit(10000)) { throw "Strider exited during startup ($($app.ExitCode))." }
+            Write-Host 'Installed Strider remained running after startup.'
           } finally {
             if (!$app.HasExited) { Stop-Process -Id $app.Id }
           }
       - uses: actions/upload-artifact@v4
         with:
           name: strider-installer
-          path: target/release/bundle/nsis/Strider_2.0.5_x64-setup.exe
+          path: target/release/bundle/nsis/Strider_2.0.6_x64-setup.exe
+          if-no-files-found: error
+  capture:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: fb0dd41ee92cf80b20e99fa967828f679d500662
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          path: staging
+          persist-credentials: false
+      - name: Record the real desktop on Windows
+        run: |
+          if (!(Get-Command ffmpeg -ErrorAction SilentlyContinue)) {
+            choco install ffmpeg --yes --no-progress
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            $env:Path += ";${env:ChocolateyInstall}\bin"
+          }
+          git apply --include=scripts/record-workspace.ps1 staging/strider-market-206.patch
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          ./scripts/record-workspace.ps1 -Installer site/public/downloads/Strider_2.0.5_x64-setup.exe
+      - uses: actions/upload-artifact@v4
+        with:
+          name: strider-desktop-recording
+          path: workspace-recording/
           if-no-files-found: error
   prepare-release:
     needs: windows
@@ -52,6 +88,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}
+          fetch-depth: 0
       - uses: actions/download-artifact@v4
         with:
           name: strider-installer
@@ -59,9 +96,12 @@ jobs:
       - name: Verify artifact and update download manifests
         shell: bash
         run: |
-          git apply --check strider-desktop-205.patch
-          git apply --index strider-desktop-205.patch
-          git rm strider-desktop-205.patch
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git merge --no-edit fb0dd41ee92cf80b20e99fa967828f679d500662
+          git apply --check strider-market-206.patch
+          git apply --index strider-market-206.patch
+          git rm strider-market-206.patch
           python - <<'PY'
           from pathlib import Path
           import hashlib
@@ -69,7 +109,7 @@ jobs:
           import re
 
           root = Path("site/public/downloads")
-          exe = root / "Strider_2.0.5_x64-setup.exe"
+          exe = root / "Strider_2.0.6_x64-setup.exe"
           binary = exe.read_bytes()
           if not binary.startswith(b"MZ") or len(binary) < 500_000:
               raise ValueError("Expected a Windows NSIS executable")
@@ -78,11 +118,11 @@ jobs:
           entries = [line for line in checksums.read_text().splitlines() if not line.endswith(exe.name)]
           checksums.write_text(f"{digest}  {exe.name}\n" + "\n".join(entries) + "\n")
           for path in Path("packaging/winget").glob("*.yaml"):
-              payload = path.read_text().replace("2.0.4", "2.0.5")
+              payload = path.read_text().replace("2.0.5", "2.0.6")
               path.write_text(re.sub(r"InstallerSha256: [0-9A-Fa-f]+", f"InstallerSha256: {digest.upper()}", payload))
           scoop = Path("packaging/scoop/strider.json")
           manifest = json.loads(scoop.read_text())
-          manifest["version"] = "2.0.5"
+          manifest["version"] = "2.0.6"
           installer = manifest["architecture"]["64bit"]
           installer.update(url=f"https://striderwm.vercel.app/downloads/{exe.name}", hash=digest)
           scoop.write_text(json.dumps(manifest, indent=2) + "\n")
@@ -95,5 +135,5 @@ jobs:
         run: |
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git commit -m 'Package Strider 2.0.5 with fixed Windows PC identification'
+          git commit -m 'Package Strider 2.0.6 with interactive onboarding and streamlined checkout'
           git push origin HEAD:refs/heads/develop
