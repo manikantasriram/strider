@@ -57,7 +57,7 @@ jobs:
           import hashlib
           import re
 
-          html = Path('site/out/index.html').read_text()
+          html = Path('site/out/index.html').read_text().replace('<!-- -->', '')
           assert '/media/strider-workspace.mp4' in html
           assert 'Open another app.' in html
           assert 'Try free for 14 days' in html
