@@ -30,11 +30,11 @@ export default function Guide() {
       <h2 id="install">1. Install</h2>
       <p>
         Run the installer. It installs for your account only, with no admin rights, and adds Strider to the Start menu. Strider starts in the tray
-        (bottom right of the taskbar) and your open windows line up on the strip. It starts with Windows from then on; turn that off in Settings →
-        General.
+        (bottom right of the taskbar) and your open windows line up on the strip. The first-run tour helps you switch windows, try Bento, and save a layout. Manage startup in Settings → General.
       </p>
       <p>You need Windows 10 (version 1809 or later) or Windows 11 on a 64-bit PC. Everything is free for {TRIAL_DAYS} days.</p>
 
+      <p>Strider’s installer is unsigned, so Windows may display a SmartScreen warning. You can verify the file against the published checksum.</p>
       <p>Compare the installer’s SHA-256 with the <a href="/downloads/SHA256SUMS.txt">published checksum</a>. In PowerShell, run <code>Get-FileHash .\Strider_2.0.6_x64-setup.exe -Algorithm SHA256</code>.</p>
 
       <h2 id="strip">2. The strip</h2>
