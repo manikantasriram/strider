@@ -1,4 +1,5 @@
 import ThemeToggle from './ThemeToggle';
+import MobileNavigation from './MobileNavigation';
 import ScrollShadow from './ScrollShadow';
 import { AUTHOR, AUTHOR_URL, SUPPORT_EMAIL } from '../site';
 
@@ -41,16 +42,10 @@ export function Header() {
         <div className="top-actions">
           <ThemeToggle />
           <a className="btn btn-primary btn-small" href="/#pricing">
-            Buy Strider
+            <span className="nav-buy-full">Buy Strider</span>
+            <span className="nav-buy-mobile">Pricing</span>
           </a>
-          <details className="mobile-menu">
-            <summary className="menu-trigger" aria-label="Open navigation">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
-                <path d="M4 6h16M4 12h16M4 18h16" />
-              </svg>
-            </summary>
-            <nav className="menu-links" aria-label="Main"><NavLinks /></nav>
-          </details>
+          <MobileNavigation links={NAV} />
         </div>
       </div>
     </header>

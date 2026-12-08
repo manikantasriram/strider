@@ -111,7 +111,6 @@
   min-height: 44px;
 }
 
-.home .tier,
 .home .feature-row,
 .doc .toc,
 .home .closing .wrap {
@@ -205,20 +204,7 @@
 
 @media (max-width: 520px) {
   .workspace-reel .hero-scene { aspect-ratio: 1.35; }
-  .reel-frames { flex: 1; }
-  .reel-controls button { padding-inline: .5rem; }
-}
 
-.pricing-options .published-price { margin-top: .4rem; }
-.pricing-options .published-price strong {
-  color: var(--ink);
-  font-size: clamp(2.4rem, 5vw, 3.75rem);
-  line-height: .95;
-  letter-spacing: -.07em;
-}
-.pricing-options .published-price span {
-  color: var(--sub);
-  font-size: .85rem;
 }
 
 .home .hero .display {
@@ -247,30 +233,124 @@
 }
 .workspace-film figcaption { margin: .6rem .25rem 0; color: var(--sub); font-size: .875rem; }
 
+.pricing-wrap { max-width: 52rem; }
+.pricing-wrap .section-head { margin-bottom: clamp(1.25rem, 3vw, 2rem); }
+
 .personal-offer {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 13rem);
-  align-items: center;
-  gap: 1.5rem;
-  max-width: 46rem;
-  padding: clamp(1.25rem, 4vw, 2.5rem);
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, .9fr);
+  gap: clamp(1.5rem, 4vw, 2.75rem);
+  align-items: start;
+  padding: clamp(1.25rem, 3.2vw, 2.5rem);
+  border: 1px solid var(--line-2);
+  border-radius: var(--radius-l);
+  background: var(--surface);
+  box-shadow: 0 16px 40px -34px #14275090;
 }
-.personal-offer ul { padding-inline-start: 1.25rem; color: var(--sub); }
-.personal-offer .published-price { margin: 0; }
-.personal-offer .published-price strong {
+
+.offer-summary, .offer-benefits { min-width: 0; }
+.offer-summary h3 { margin: 0; font-size: 1.375rem; line-height: 1.2; }
+.offer-seat { margin-top: .3rem; color: var(--sub); line-height: 1.4; }
+
+.personal-offer .published-price {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: .35rem .65rem;
+  margin: 1.25rem 0 1.05rem;
+}
+
+.published-price strong {
   color: var(--ink);
-  font-size: clamp(2.75rem, 5vw, 4rem);
-  line-height: 1;
+  font-size: clamp(3.3rem, 7vw, 4.5rem);
+  font-weight: 750;
+  line-height: .96;
   letter-spacing: -.07em;
 }
-.personal-offer .published-price span { color: var(--sub); }
-.personal-offer .offer-action > .btn { min-height: 44px; }
+
+.published-price span { color: var(--sub); font-size: .9375rem; }
+.offer-actions { display: grid; gap: .625rem; }
+.offer-actions .btn {
+  min-height: 48px;
+  justify-content: center;
+  text-decoration: none;
+  text-align: center;
+}
+
+.offer-download-note,
+.personal-offer .cta-note {
+  margin: .75rem 0 0;
+  color: var(--sub);
+  font-size: .875rem;
+  line-height: 1.5;
+}
+
+.offer-benefits {
+  padding-inline-start: clamp(1rem, 3vw, 2rem);
+  border-inline-start: 1px solid var(--line);
+}
+
+.offer-benefits h4 { margin: 0; color: var(--ink); font-size: 1rem; }
+.offer-features {
+  display: grid;
+  gap: .875rem;
+  margin: .9rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.offer-features li {
+  display: flex;
+  align-items: flex-start;
+  gap: .6rem;
+  color: var(--sub);
+  line-height: 1.45;
+}
+
+.offer-features svg { flex: 0 0 auto; margin-top: .1em; color: var(--blue); }
+.offer-checkout {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .25rem 1rem;
+  margin-top: .65rem;
+  color: var(--sub);
+  font-size: .875rem;
+}
+
+.offer-checkout p { margin: 0; }
+.offer-checkout a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  text-decoration: underline;
+  text-underline-offset: .2em;
+}
+
+@media (max-width: 680px) {
+  .personal-offer { grid-template-columns: minmax(0, 1fr); gap: 1.125rem; }
+  .offer-benefits {
+    border-inline-start: 0;
+    border-top: 1px solid var(--line);
+    padding: 1.125rem 0 0;
+  }
+
+  .spotlight .trust { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .65rem .875rem; }
+  .spotlight .trust span { align-items: flex-start; font-size: .875rem; line-height: 1.4; }
+  .spotlight .trust svg { flex-shrink: 0; margin-top: .05em; }
+
+  .home .launch-actions { display: grid; grid-template-columns: minmax(0, 1fr); width: 100%; }
+  .home .launch-actions .btn { min-height: 48px; justify-content: center; text-align: center; }
+}
 
 @media (max-width: 520px) {
   .home .hero .display { font-size: clamp(2.55rem, 10.2vw, 3.35rem); }
-  .personal-offer { grid-template-columns: minmax(0, 1fr); gap: 1rem; }
   .workspace-film video { transform: none; }
+  .reel-controls { display: grid; grid-template-columns: minmax(0, 1fr); gap: .5rem; }
+  .reel-frames { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .5rem; }
+  .reel-controls button { padding-inline: .375rem; }
 }
+
 @media (prefers-reduced-motion: reduce) {
   .workspace-film video { transform: none; transition: none; }
 }

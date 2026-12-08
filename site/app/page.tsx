@@ -12,7 +12,7 @@ import { BentoArt, StacksArt, StripArt, WidthsArt, ZonesArt, icons } from './com
 import StriderPricing from './components/StriderPricing';
 import { landingPages } from './landing-pages';
 import { SHORTCUT_GROUPS } from './shortcuts-data';
-import { APP_VERSION, CHECKOUT_URL, DOWNLOAD_URL, PROVIDER, SUPPORT_EMAIL, VIDEO_SRC, VIDEO_POSTER } from './site';
+import { APP_VERSION, CHECKOUT_URL, DOWNLOAD_URL, SUPPORT_EMAIL, VIDEO_SRC, VIDEO_POSTER } from './site';
 
 const Check = (
   <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
@@ -378,14 +378,12 @@ export default function Home() {
         </section>
 
         <section id="pricing" aria-labelledby="pricing-title">
-          <div className="wrap">
+          <div className="wrap pricing-wrap">
             <div className="section-head">
-              <span className="eyebrow">Pricing</span>
-              <h2 id="pricing-title">Keep the workspace you tried</h2>
-              <p className="lede">Use every feature for 14 days. When you’re ready, buy a licence for one PC.</p>
+              <h2 id="pricing-title">Buy Strider</h2>
+              <p className="lede">Try every feature free for 14 days, then buy once to keep your workspace.</p>
             </div>
             <StriderPricing />
-            <p className="cta-note">Checkout by {PROVIDER}. Activate your key from the receipt. Read the <a href="/terms/">14-day refund policy</a>.</p>
           </div>
         </section>
 

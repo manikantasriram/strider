@@ -73,7 +73,8 @@
   min-height: 44px;
 }
 
-.mobile-menu {
+.mobile-menu,
+.nav-buy-mobile {
   display: none;
 }
 
@@ -120,7 +121,8 @@
     border-radius: var(--radius-s);
   }
 
-  .menu-links a:hover {
+  .menu-links a:hover,
+  .menu-links a:focus-visible {
     background: var(--surface-2);
   }
 }
@@ -203,8 +205,7 @@
 .home .versus,
 .home .feature-rows,
 .home .grid3,
-.home .shortcut-grid,
-.home .tier-grid {
+.home .shortcut-grid {
   gap: var(--grid-gap);
 }
 
@@ -213,7 +214,7 @@
   gap: clamp(1.25rem, 3.6vw, 2.75rem);
 }
 
-.home :is(.feature-row, .grid3 .card, .versus .card, .shortcut-card, .tier) {
+.home :is(.feature-row, .grid3 .card, .versus .card, .shortcut-card) {
   min-width: 0;
   padding: var(--card-space);
 }
@@ -288,41 +289,6 @@
 #pricing {
   background: var(--bg-2);
   border-block: 1px solid var(--line);
-}
-
-.home .tier-grid {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-}
-
-.home .tier {
-  display: flex;
-  flex-direction: column;
-  gap: .8rem;
-}
-
-.home .tier:first-child {
-  border-color: var(--blue);
-  background: linear-gradient(145deg, var(--blue-soft), transparent 60%), var(--surface);
-}
-
-.home .tier h3 {
-  font-size: 1.35rem;
-}
-
-.home .tier p {
-  color: var(--sub);
-}
-
-.home .tier .tier-price {
-  color: var(--ink);
-  font-size: 1.1rem;
-  font-weight: 600;
-}
-
-.home .tier .btn,
-.home .tier .tier-unavailable {
-  margin-top: auto;
-  align-self: stretch;
 }
 
 .home .faq {
@@ -407,10 +373,6 @@
     font-size: clamp(1.75rem, 6vw, 2.25rem);
   }
 
-  .home .tier-grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
   .shortcut-list li {
     flex-wrap: wrap;
     gap: .5rem .75rem;
@@ -420,17 +382,32 @@
     font-size: .725rem;
     letter-spacing: .08em;
   }
+
+  .home .table-scroll table {
+    table-layout: fixed;
+    min-width: 0;
+    font-size: .875rem;
+  }
+
+  .home .table-scroll :is(th, td) {
+    padding: .625rem .5rem;
+    overflow-wrap: anywhere;
+  }
+
+  .home .table-scroll thead th:first-child { width: 26%; }
 }
 
 @media (max-width: 450px) {
-  .top-actions > .btn {
-    display: none;
+  .top-actions .btn-small {
+    padding-inline: .625rem;
+    background: var(--surface);
+    border-color: var(--line-2);
+    color: var(--ink);
+    font-size: .875rem;
   }
 
-  .hero .cta-row > .btn,
-  .closing .cta-row > .btn {
-    width: 100%;
-  }
+  .nav-buy-full { display: none; }
+  .nav-buy-mobile { display: inline; }
 
   .home .closing .cta-row {
     margin-top: 1.5rem;
