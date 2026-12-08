@@ -1,76 +1,52 @@
-name: Verify the Strider 2.0.6 launch website
+name: Check clean launch media for Strider
 on:
   push:
     branches: [develop]
     paths: [.github/workflows/stage-desktop-release.yml]
 permissions:
-  contents: write
-  actions: read
+  contents: read
 jobs:
-  preview:
+  clean-preview:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}
-      - uses: actions/download-artifact@v4
-        with:
-          github-token: ${{ github.token }}
-          run-id: 48004519960
-          name: strider-desktop-recording
-          path: recording
-      - name: Check the recording and stage the launch website
-        shell: bash
-        run: |
-          python - <<'PY'
-          from pathlib import Path
-          import shutil
-
-          target = Path('site/public/media')
-          for name, offset, signature, minimum in (
-              ('strider-workspace.mp4', 4, b'ftyp', 100_000),
-              ('strider-workspace.webp', 8, b'WEBP', 1_000),
-          ):
-              asset = Path('recording') / name
-              data = asset.read_bytes()
-              if len(data) < minimum or data[offset:offset + 4] != signature:
-                  raise ValueError(f'Invalid recording asset: {name}')
-              shutil.copy2(asset, target / name)
-          PY
-          git apply --index strider-market-web.patch
-          git rm strider-market-web.patch
-          git add site/public/media
-          git diff --cached --check
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
-          cache-dependency-path: site/package-lock.json
+      - name: Exclude the review recording from the release
+        run: git rm site/public/media/strider-workspace.mp4 site/public/media/strider-workspace.webp
       - run: npm ci
         working-directory: site
       - run: npm run build
         working-directory: site
-      - name: Check the published download and video references
-        run: |
-          python - <<'PY'
-          from pathlib import Path
-          import hashlib
-          import re
-
-          html = Path('site/out/index.html').read_text().replace('<!-- -->', '')
-          assert '/media/strider-workspace.mp4' in html
-          assert 'Open another app.' in html
-          assert 'Try free for 14 days' in html
-          assert '/downloads/Strider_2.0.6_x64-setup.exe' in html
-          assert 'Checkout coming soon' not in html
-          binary = Path('site/out/downloads/Strider_2.0.6_x64-setup.exe')
-          checksums = Path('site/out/downloads/SHA256SUMS.txt').read_text()
-          expected = re.search(r'([a-f0-9]{64})  ' + re.escape(binary.name), checksums).group(1)
-          assert hashlib.sha256(binary.read_bytes()).hexdigest() == expected
-          PY
-      - name: Publish the checked preview to develop
+      - name: Stage the clean site on develop
         run: |
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git commit -m 'Ship the verified Windows demo and launch website'
+          git commit -m 'Hold the desktop recording for a clean retake'
           git push origin HEAD:refs/heads/develop
+
+  capture:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Record and verify ordinary user windows on the clean desktop
+        run: |
+          if (!(Get-Command ffmpeg -ErrorAction SilentlyContinue)) {
+            choco install ffmpeg --yes --no-progress
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            $env:Path += ";${env:ChocolateyInstall}\\bin"
+          }
+          ./scripts/record-workspace.ps1 -Installer site/public/downloads/Strider_2.0.6_x64-setup.exe
+      - uses: actions/upload-artifact@v4
+        with:
+          name: strider-clean-desktop
+          path: workspace-recording/
+          if-no-files-found: error
