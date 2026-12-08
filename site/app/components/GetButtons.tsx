@@ -1,5 +1,4 @@
-import { CHECKOUT_URL, DOWNLOAD_URL } from '../site';
-import LaunchPrice from './LaunchPrice';
+import { CHECKOUT_URL, DOWNLOAD_URL, PRICE } from '../site';
 
 const DownIcon = (
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
@@ -39,7 +38,7 @@ export function DownloadButtons({ size = '' }: { size?: string }) {
 export function BuyButton({ size = '', primary = false }: { size?: string; primary?: boolean }) {
   return (
     <Maybe href={CHECKOUT_URL} className={`btn ${primary ? 'btn-primary' : 'btn-quiet'} ${size}`} label="Buy a Strider licence">
-      Buy a licence, <LaunchPrice short />
+      Buy a licence for ${PRICE}
     </Maybe>
   );
 }

@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, type PointerEvent } from 'react';
+import { useEffect, useRef, type PointerEvent, type ReactNode } from 'react';
 import { AppWindow, Braces, PanelsTopLeft, Settings2, Wifi } from 'lucide-react';
 import './hero-scene.css';
 
@@ -74,7 +74,7 @@ function BrowserWindow() {
   );
 }
 
-export default function HeroScene({ view }: { view: string }) {
+export default function HeroScene({ view, children }: { view: string; children?: ReactNode }) {
   const hostRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
@@ -119,10 +119,10 @@ export default function HeroScene({ view }: { view: string }) {
     };
   }, []);
   return (
-    <div ref={hostRef} className="hero-scene" data-view={view} aria-hidden="true" onPointerMove={tint} onPointerLeave={reset}>
+    <div ref={hostRef} className="hero-scene" data-view={view} aria-hidden={children ? undefined : true} onPointerMove={tint} onPointerLeave={reset}>
       <div className="desktop-wallpaper" />
       <canvas className="hero-webgl" ref={canvasRef} />
-      <div className="desktop-frame">
+      {children ?? <div className="desktop-frame">
         <div className="desktop-rail">
           <EditorWindow />
           <BrowserWindow />
@@ -140,7 +140,7 @@ export default function HeroScene({ view }: { view: string }) {
           </div>
           <span className="desktop-status"><Wifi size={13} /> <span>10:42</span></span>
         </div>
-      </div>
+      </div>}
     </div>
   );
 }

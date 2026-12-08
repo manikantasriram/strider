@@ -420,7 +420,13 @@ button { transition: background-color 140ms var(--ease), color 140ms var(--ease)
 @media (prefers-reduced-motion: reduce) { .attn-badge { animation: none; } }
 
 /* ---- first-run tour ---- */
-.tour-backdrop { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; background: rgba(0, 0, 0, .38); backdrop-filter: blur(6px); }
+.tour-dialog { padding: 0; border: 0; border-radius: 16px; overflow: auto; color: var(--text); background: var(--card); }
+.tour-dialog::backdrop { background: #050b1694; }
+.tour-step { margin: 0; }
+.tour-name { display: grid; gap: 6px; margin-top: 6px; }
+.tour-name .layout-name { width: 100%; }
+.tour-actions { margin-top: 8px; flex-wrap: wrap; }
+.trial-reminder { background: var(--accent-soft); color: var(--text); }
 .tour-card { width: min(460px, calc(100vw - 40px)); padding: 26px 26px 20px; border-radius: 16px; background: var(--card); box-shadow: var(--shadow-up); display: grid; gap: 10px; }
 .tour-step { font-size: 12px; font-weight: 600; color: var(--accent); }
 .tour-title { margin: 0; font: 700 22px/1.2 "DM Sans Variable", "Segoe UI", system-ui, sans-serif; letter-spacing: -.015em; }

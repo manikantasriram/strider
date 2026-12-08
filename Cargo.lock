@@ -3284,14 +3284,14 @@ checksum = "ff7589a1859b09232522bb9edf076ca7fcf14ded96685d3fa629db73023ffbb7"
 
 [[package]]
 name = "strider"
-version = "2.0.5"
+version = "2.0.6"
 dependencies = [
  "strider-core",
 ]
 
 [[package]]
 name = "strider-app"
-version = "2.0.5"
+version = "2.0.6"
 dependencies = [
  "serde",
  "serde_json",
@@ -3305,7 +3305,7 @@ dependencies = [
 
 [[package]]
 name = "strider-core"
-version = "2.0.5"
+version = "2.0.6"
 dependencies = [
  "base64 0.23.1",
  "hmac",
@@ -3319,11 +3319,11 @@ dependencies = [
 
 [[package]]
 name = "strider-layout"
-version = "2.0.5"
+version = "2.0.6"
 
 [[package]]
 name = "strider-platform"
-version = "2.0.5"
+version = "2.0.6"
 dependencies = [
  "strider-layout",
  "windows",
@@ -3331,7 +3331,7 @@ dependencies = [
 
 [[package]]
 name = "strider-probe"
-version = "2.0.5"
+version = "2.0.6"
 dependencies = [
  "strider-layout",
  "strider-platform",
@@ -3339,7 +3339,7 @@ dependencies = [
 
 [[package]]
 name = "strider-testwin"
-version = "2.0.5"
+version = "2.0.6"
 dependencies = [
  "windows",
 ]

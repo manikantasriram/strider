@@ -9,6 +9,16 @@ export const metadata: Metadata = {
 
 const RELEASES: { version: string; date: string; items: string[] }[] = [
   {
+    version: '2.0.6',
+    date: '8 December 2026',
+    items: [
+      'The first-run tour now lets you scroll, try Bento and save a layout using your own windows.',
+      'Apply any of your ten most recent saved layouts directly from the system tray.',
+      'The app shows a quiet reminder in Settings when three days or fewer remain in the trial.',
+      'The website and app show the same $12 one-time Personal licence.',
+    ],
+  },
+  {
     version: '2.0.5',
     date: '8 December 2026',
     items: [

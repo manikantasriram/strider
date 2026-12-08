@@ -7,7 +7,7 @@ size. You move along the strip with the keyboard, mouse wheel or touchpad
 instead of digging through overlapping windows. It's inspired by PaperWM,
 niri and ChainYourMac, built natively for Windows.
 
-Version **2.0.5** · Built by [Manikanta Sriram](https://manikantasriram.vercel.app/) · [Release notes](https://striderwm.vercel.app/release-notes/) · [Website and live demo](https://striderwm.vercel.app/)
+Version **2.0.6** · Built by [Manikanta Sriram](https://manikantasriram.vercel.app/) · [Release notes](https://striderwm.vercel.app/release-notes/) · [Website and live demo](https://striderwm.vercel.app/)
 
 ---
 
@@ -71,7 +71,7 @@ Version **2.0.5** · Built by [Manikanta Sriram](https://manikantasriram.vercel.
 
 ## Install
 
-1. Download and run [Strider_2.0.5_x64-setup.exe](https://striderwm.vercel.app/downloads/Strider_2.0.5_x64-setup.exe) for Windows x64. It installs for your account only (no admin rights) into
+1. Download and run [Strider_2.0.6_x64-setup.exe](https://striderwm.vercel.app/downloads/Strider_2.0.6_x64-setup.exe) for Windows x64. It installs for your account only (no admin rights) into
    `%LOCALAPPDATA%\Strider\` and adds a **Strider** shortcut to the Start menu.
 2. Strider starts in the **tray** (bottom-right of the taskbar), and your open windows line up on the strip.
 3. From now on it starts with Windows automatically. Turn that off in **Settings → General → Startup** if you prefer.
@@ -80,16 +80,14 @@ To uninstall: **Windows Settings → Apps → Strider**, or run `%LOCALAPPDATA%\
 
 Requirements: Windows 10 (1809+) or Windows 11, x64. WebView2 (included in Windows 11, and installed automatically on Windows 10 if missing).
 
-The first time it starts, settings opens with a one-minute tour. To upgrade from
-2.0.3 or 2.0.4, exit Strider from the tray and run the 2.0.5 installer. Your settings stay
-in your Windows profile.
+On first run, Settings opens a short tour. Open two apps to try scrolling and Bento, then save the arrangement. To upgrade, exit Strider from the tray and run the 2.0.6 installer. Your settings stay in your Windows profile.
 
-To check the download, run `Get-FileHash .\Strider_2.0.5_x64-setup.exe -Algorithm SHA256` in PowerShell and compare the result with the [published SHA-256 checksum](https://striderwm.vercel.app/downloads/SHA256SUMS.txt).
+To check the download, run `Get-FileHash .\Strider_2.0.6_x64-setup.exe -Algorithm SHA256` in PowerShell and compare the result with the [published SHA-256 checksum](https://striderwm.vercel.app/downloads/SHA256SUMS.txt).
 
 ### Pricing and licence
 
 - **14 days free**, with every feature.
-- Personal (one PC) is a **one-time licence: $19** ($12 launch price from launch day, 7 December 2026, for the first 500 buyers or until 21 December 2026). No subscription; free 2.x updates.
+- Personal costs **$12 USD once** for one PC and includes 2.x updates.
 - Buy from the link in **Settings → Licence**, then paste the key from your receipt email there. Payments and keys are handled by [Dodo Payments](https://dodopayments.com).
 - The licence is checked online about once a day and keeps working **offline for 14 days** after the last check.
 - To move it to another PC, press **Deactivate** in Settings → Licence on the old one first.
@@ -108,7 +106,7 @@ Release manifests are in [packaging/winget](packaging/winget) and [packaging/sco
 
 - **Move between windows:** `Ctrl+Alt+←` / `Ctrl+Alt+→`, or click any window, or hold `Ctrl+Alt` and turn the mouse wheel.
 - **Settings:** left-click the tray icon. Every change applies immediately and is saved automatically, so there's no Save button.
-- **Pause, rescue or quit:** right-click the tray icon.
+- **Saved layouts, pause, rescue or quit:** right-click the tray icon. Select a saved layout to arrange its currently open windows.
 - **See where you are:** the dot island appears at the bottom of the screen whenever the strip moves. Hold `Ctrl+Alt` to keep it up, or hover it and click a dot.
 - **Quit:** `Ctrl+Alt+Shift+Q` or tray → Quit. Every window goes back exactly where it was before Strider took over.
 
@@ -464,7 +462,7 @@ Every change is tested at three levels before it ships.
 
 The static Next.js site in `site/` uses Tailwind CSS, Motion and a playable workspace preview. It slides between an editor, browser and a capture of Strider Settings, with a lazy-loaded Three.js parallax backdrop. The preview stays usable without WebGL and respects reduced-motion preferences. The website and Windows settings use DM Sans and matching light and dark palettes. The site includes crawlable comparison and feature pages, an XML sitemap, robots directives, social previews, product and FAQ structured data, and `llms.txt` summaries. Set `NEXT_PUBLIC_GSC_VERIFICATION` for Google Search Console ownership verification.
 
-Personal is the configured Dodo product. Pro Duo (2 PCs, $19 launch / $29 regular) and Team (5 PCs, $69 launch / $99 regular) are displayed as planned until their checkout URLs, amounts and activation entitlements are configured. Regional estimates are enabled per country using `STRIDER_PPP_RATE_<COUNTRY>` and optional `STRIDER_PPP_COUPON_<COUNTRY>`. Configure real discount codes in Dodo before advertising them.
+Personal is the live Dodo product. Keep the displayed USD price, app configuration and Dodo checkout in sync when changing the offer. Regional estimates are enabled per country using `STRIDER_PPP_RATE_<COUNTRY>` and optional `STRIDER_PPP_COUPON_<COUNTRY>`. Configure real discount codes in Dodo before advertising them.
 
 The [launch kit](docs/launch/launch-kit.md) and [X posts](docs/launch/x-posts.md) are ready for review.
 

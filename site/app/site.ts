@@ -23,18 +23,14 @@ export const PROVIDER = PAYMENT_PROVIDER || 'our payment provider';
 export const PROVIDER_START = PAYMENT_PROVIDER || 'Our payment provider';
 
 /** Direct download of the NSIS installer for Windows x64. */
-export const APP_VERSION = '2.0.5';
+export const APP_VERSION = '2.0.6';
 export const DOWNLOAD_URL = process.env.NEXT_PUBLIC_DOWNLOAD_URL || `/downloads/Strider_${APP_VERSION}_x64-setup.exe`;
 
 /** The 30-second product video (an .mp4 in public/media). Empty = a placeholder pointing to the live demo. */
 export const VIDEO_SRC = process.env.NEXT_PUBLIC_VIDEO_SRC || '';
 export const VIDEO_POSTER = process.env.NEXT_PUBLIC_VIDEO_POSTER || '';
 
-export const PRICE = 19;
-export const LAUNCH_PRICE = 12;
-export const LAUNCH_BUYERS = 500;
-/** Last day of the launch price (inclusive, ISO date). After this day the site shows the full price. */
-export const LAUNCH_ENDS = process.env.NEXT_PUBLIC_LAUNCH_ENDS || '2026-12-21';
+export const PRICE = 12;
 export const TRIAL_DAYS = 14;
 
 export const AUTHOR = 'Manikanta Sriram';

@@ -1,4 +1,4 @@
-import { APP_VERSION, DESCRIPTION, DOWNLOAD_URL, LAUNCH_ENDS, LAUNCH_PRICE, PRICE, SITE_URL } from '../site';
+import { APP_VERSION, DESCRIPTION, DOWNLOAD_URL, PRICE, SITE_URL } from '../site';
 
 export const productFaq = [
   ['How do I install Strider?', 'Download the Windows x64 installer and run it on Windows 10 (1809 or later) or Windows 11. Strider opens from the system tray.'],
@@ -9,7 +9,6 @@ export const productFaq = [
 ] as const;
 
 export default function ProductSchema() {
-  const launch = Date.now() <= Date.parse(`${LAUNCH_ENDS}T23:59:59Z`);
   const data = [
     { '@context': 'https://schema.org', '@type': 'WebSite', name: 'Strider', url: SITE_URL },
     {
@@ -24,7 +23,7 @@ export default function ProductSchema() {
       downloadUrl: new URL(DOWNLOAD_URL, SITE_URL).toString(),
       offers: [
         { '@type': 'Offer', name: '14-day free trial', price: '0', priceCurrency: 'USD' },
-        { '@type': 'Offer', name: 'Personal (one PC)', price: String(launch ? LAUNCH_PRICE : PRICE), priceCurrency: 'USD', ...(launch ? { priceValidUntil: LAUNCH_ENDS } : {}) },
+        { '@type': 'Offer', name: 'Personal (one PC)', price: String(PRICE), priceCurrency: 'USD' },
       ],
     },
     {
