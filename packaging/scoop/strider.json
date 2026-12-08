@@ -1,5 +1,5 @@
 {
-  "version": "2.0.5",
+  "version": "2.0.6",
   "description": "A scrolling window manager for Windows 10 and 11.",
   "homepage": "https://striderwm.vercel.app/",
   "license": {
@@ -8,8 +8,8 @@
   },
   "architecture": {
     "64bit": {
-      "url": "https://striderwm.vercel.app/downloads/Strider_2.0.5_x64-setup.exe",
-      "hash": "8c6bd0f24a13a7b70ce30c0292fac1f65b17347c2d882c1d2ca4989e9fd254b7"
+      "url": "https://striderwm.vercel.app/downloads/Strider_2.0.6_x64-setup.exe",
+      "hash": "b7e5d44ee44e79c996519a198c778f9e8b6863164baef3f4f00c406772a7af85"
     }
   },
   "installer": {

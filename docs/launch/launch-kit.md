@@ -3,7 +3,7 @@
 ## Product Hunt
 
 **Tagline**
-A scrolling window manager for Windows
+Open another app. Keep your editor wide.
 
 **Description**
 Strider gives Windows 10 and 11 a horizontal strip for your apps. Scroll to any window, switch to a Bento Grid, or snap to custom zones. Use CapsLock shortcuts and native Settings to make it your own. Try every feature free for 14 days.
@@ -14,7 +14,7 @@ Hey Product Hunt, I’m Manikanta. I built Strider because I wanted my editor, b
 
 Strider runs on Windows 10 and 11. Hold CapsLock with an arrow to move between windows. Try CapsLock+B to open the Bento Grid, or CapsLock+Space to search by app or window title. I’d love to hear which Windows app behaves differently in your setup.
 
-The download starts a 14-day trial. A Personal licence is a one-time purchase for one PC.
+The download starts a 14-day trial. Personal is $12 USD once for one PC and includes 2.x updates.
 
 **Gallery shot list**
 
@@ -64,3 +64,17 @@ Check the community’s current platform and self-promotion rules before submitt
 
 **Post**
 Windows 11, Strider, Windows Terminal and VS Code. The Apps in the clip live on one horizontal strip and keep their widths. I’m the author of Strider. The setup uses CapsLock+arrow for focus and CapsLock+B to switch to the Bento Grid. The app is commercial with a 14-day trial. https://striderwm.vercel.app/
+
+## December sales check
+
+Count completed paid Personal orders in Dodo and exclude complimentary keys,
+test payments and refunds. The target is 25 paid licences by December 31.
+Keep the advertised $12 USD price consistent with the live checkout.
+
+- Start with Windows developers who use one screen. Capture the install and
+  first-use steps with five willing testers and ask where they hesitated.
+- Pin the short desktop demo on X. Follow up with one scrolling clip and one
+  Bento clip. Share them only where project launches are allowed.
+- Compare weekly Vercel visits and referrers with Dodo's completed orders.
+  Record whether testers reach the trial and the first layout in their own words.
+- Publish a user quote only after they agree to its wording and attribution.

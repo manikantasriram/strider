@@ -1,5 +1,14 @@
 # Strider X post bank
 
+## Pinned launch post
+
+Opening a third app shouldn't shrink your editor. Strider puts Windows apps on a strip you can scroll. Need everything in view? Switch to Bento Grid.
+
+Windows 10/11. Try all features for 14 days, then $12 once for one PC.
+https://striderwm.vercel.app/
+
+## Follow-up posts
+
 1. My editor used to get narrower every time I opened another app. I built Strider so windows keep their width and the workspace scrolls. Here’s what opening a fourth app looks like. https://striderwm.vercel.app/
 
 2. CapsLock is doing some real work on my PC now. Hold it and tap an arrow to move between windows. Shift+CapsLock still toggles caps normally.

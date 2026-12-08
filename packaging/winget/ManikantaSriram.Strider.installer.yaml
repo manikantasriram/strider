@@ -1,10 +1,10 @@
 PackageIdentifier: ManikantaSriram.Strider
-PackageVersion: 2.0.5
+PackageVersion: 2.0.6
 InstallerType: nullsoft
 Scope: user
 Installers:
 - Architecture: x64
-  InstallerUrl: https://striderwm.vercel.app/downloads/Strider_2.0.5_x64-setup.exe
-  InstallerSha256: 8C6BD0F24A13A7B70CE30C0292FAC1F65B17347C2D882C1D2CA4989E9FD254B7
+  InstallerUrl: https://striderwm.vercel.app/downloads/Strider_2.0.6_x64-setup.exe
+  InstallerSha256: B7E5D44EE44E79C996519A198C778F9E8B6863164BAEF3F4F00C406772A7AF85
 ManifestType: installer
 ManifestVersion: 1.9.0

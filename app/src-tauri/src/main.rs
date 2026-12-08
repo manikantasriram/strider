@@ -19,7 +19,7 @@ use strider_core::{
     Action, Command, CoreHandle, License, LicenseState, Options, Report, SUPPORT_EMAIL, Settings,
     TRIAL_DAYS, key_names,
 };
-use tauri::menu::{MenuBuilder, MenuItem, MenuItemBuilder};
+use tauri::menu::{MenuBuilder, MenuItem, MenuItemBuilder, Submenu, SubmenuBuilder};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{AppHandle, Emitter, Manager, RunEvent, State, WebviewUrl, WebviewWindowBuilder, Wry};
 use tauri_plugin_autostart::{MacosLauncher, ManagerExt};
@@ -34,6 +34,7 @@ struct StriderApp {
     /// paused until a key is entered.
     locked: Mutex<bool>,
     license_item: MenuItem<Wry>,
+    layouts_menu: Submenu<Wry>,
 }
 
 #[derive(Clone, Serialize)]
@@ -42,8 +43,6 @@ struct LicensePayload {
     status: LicenseState,
     allowed: bool,
     price: String,
-    launch_price: String,
-    launch_note: String,
     support_email: &'static str,
     trial_days: i64,
     /// "mock" until a real store is set up in config/license.json.
@@ -60,8 +59,6 @@ fn license_payload(l: &License) -> LicensePayload {
         allowed: status.allows_tiling(),
         status,
         price: l.config.price.clone(),
-        launch_price: l.config.launch_price.clone(),
-        launch_note: l.config.launch_note.clone(),
         support_email: SUPPORT_EMAIL,
         trial_days: TRIAL_DAYS,
         provider: if l.config.is_mock() {
@@ -420,13 +417,14 @@ fn open_settings_at(app: &AppHandle, page: Option<&str>) {
     };
     // Opens hidden; the page shows it after its first paint (no white
     // flash). If the page can't, it is shown anyway after a moment.
+    let maximized = page.is_some() || lock(&app.state::<StriderApp>().settings).tour_done;
     let built = WebviewWindowBuilder::new(app, "settings", WebviewUrl::App(url.into()))
         .title("Strider settings")
         .inner_size(780.0, 640.0)
         .min_inner_size(640.0, 520.0)
         .center()
-        // Opens maximized; the 780x640 size above is what "Restore down" uses.
-        .maximized(true)
+        // Keep the first-run tour compact so other windows are visible behind it.
+        .maximized(maximized)
         // Windows 11 Mica behind the page: the sidebar shows it through,
         // like macOS vibrancy. Older Windows just gets the solid colour.
         .transparent(true)
@@ -443,7 +441,6 @@ fn open_settings_at(app: &AppHandle, page: Option<&str>) {
                 std::thread::sleep(std::time::Duration::from_millis(1500));
                 if !w.is_visible().unwrap_or(true) {
                     let _ = w.show();
-                    let _ = w.maximize();
                     let _ = w.set_focus();
                 }
             });
@@ -506,8 +503,11 @@ fn second_launch(app: &AppHandle, argv: Vec<String>) {
     let value = |flag: &str| argv.windows(2).find(|w| w[0] == flag).map(|w| w[1].clone());
     if let Some(name) = value("--layout-save") {
         let core = app.state::<StriderApp>().core.clone();
+        let app = app.clone();
         std::thread::spawn(move || {
-            core.ask(move |tx| Command::SaveLayout(name, tx));
+            if core.ask(move |tx| Command::SaveLayout(name, tx)).is_some_and(|result| result.is_ok()) {
+                let _ = refresh_layout_menu(&app);
+            }
         });
         return;
     }
@@ -534,12 +534,30 @@ fn layouts_list() -> Vec<strider_core::layouts::LayoutInfo> {
     strider_core::layouts::list()
 }
 
+const SAVED_LAYOUT_ACTION: &str = "saved-layout/";
+
+fn refresh_layout_menu(app: &AppHandle) -> tauri::Result<()> {
+    let state = app.state::<StriderApp>();
+    let submenu = &state.layouts_menu;
+    while submenu.remove_at(0)?.is_some() {}
+    let manage = MenuItemBuilder::with_id("manage-layouts", "Manage saved layouts…").build(app)?;
+    submenu.append(&manage)?;
+    for layout in strider_core::layouts::list().into_iter().take(10) {
+        let id = format!("{SAVED_LAYOUT_ACTION}{}", layout.name);
+        let item = MenuItemBuilder::with_id(id, layout.name.replace('&', "&&")).build(app)?;
+        submenu.append(&item)?;
+    }
+    Ok(())
+}
+
 #[tauri::command]
-fn layout_save(state: State<StriderApp>, name: String) -> Result<usize, String> {
-    state
+fn layout_save(app: AppHandle, state: State<StriderApp>, name: String) -> Result<usize, String> {
+    let windows = state
         .core
         .ask(move |tx| Command::SaveLayout(name, tx))
-        .ok_or_else(no_answer)?
+        .ok_or_else(no_answer)??;
+    let _ = refresh_layout_menu(&app);
+    Ok(windows)
 }
 
 #[tauri::command]
@@ -559,8 +577,10 @@ fn save_display_profile(state: State<StriderApp>) -> Result<String, String> {
 }
 
 #[tauri::command]
-fn layout_delete(name: String) -> Result<(), String> {
-    strider_core::layouts::delete(&name)
+fn layout_delete(app: AppHandle, name: String) -> Result<(), String> {
+    strider_core::layouts::delete(&name)?;
+    let _ = refresh_layout_menu(&app);
+    Ok(())
 }
 
 #[tauri::command]
@@ -615,6 +635,8 @@ const WINDOW_ACTIONS: &[&str] = &[
     "pop-out",
     "toggle-tabs",
     "next-display",
+    "bento",
+    "undo",
 ];
 
 /// Act on one window from the Windows page: `op` is "focus", "width"
@@ -762,8 +784,9 @@ fn main() {
                 MenuItemBuilder::with_id("rescue", "Bring back off-screen windows").build(app)?;
             let quit_item = MenuItemBuilder::with_id("quit", "Quit Strider").build(app)?;
             let license_item = MenuItemBuilder::with_id("license", "Licence…").build(app)?;
+            let layouts_menu = SubmenuBuilder::new(app, "Saved layouts").build()?;
             let menu = MenuBuilder::new(app)
-                .items(&[&settings_item, &pause_item, &rescue_item])
+                .items(&[&settings_item, &pause_item, &rescue_item, &layouts_menu])
                 .separator()
                 .items(&[&license_item])
                 .separator()
@@ -779,6 +802,23 @@ fn main() {
                 .on_menu_event(|app, event| match event.id().as_ref() {
                     "settings" => open_settings(app),
                     "license" => open_settings_at(app, Some("license")),
+                    "manage-layouts" => open_settings_at(app, Some("windows")),
+                    id if id.starts_with(SAVED_LAYOUT_ACTION) => {
+                        let name = id[SAVED_LAYOUT_ACTION.len()..].to_string();
+                        let core = app.state::<StriderApp>().core.clone();
+                        std::thread::spawn(move || {
+                            let message = match core.ask({
+                                let name = name.clone();
+                                move |tx| Command::ApplyLayout(name, tx)
+                            }) {
+                                Some(Ok(0)) => format!("Open the apps in {name} and try again."),
+                                Some(Ok(_)) => format!("Applied {name}"),
+                                Some(Err(error)) => error,
+                                None => no_answer(),
+                            };
+                            core.send(Command::Notify(message));
+                        });
+                    }
                     "pause" => {
                         let paused = *app
                             .state::<StriderApp>()
@@ -817,7 +857,9 @@ fn main() {
                 // the licence page) if activation is required.
                 locked: Mutex::new(false),
                 license_item,
+                layouts_menu,
             });
+            refresh_layout_menu(app.handle())?;
             start_license_watch(app.handle().clone());
             // One-time tip: where to find every shortcut.
             {

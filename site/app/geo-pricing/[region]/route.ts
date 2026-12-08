@@ -1,4 +1,4 @@
-import { LAUNCH_PRICE, LAUNCH_ENDS, PRICE } from '../../site';
+import { PRICE } from '../../site';
 
 const currencies = {"IN": "INR", "BR": "BRL", "ID": "IDR", "PH": "PHP", "MX": "MXN"} as const;
 type Region = keyof typeof currencies;
@@ -14,7 +14,7 @@ export async function GET(_: Request, { params }: { params: Promise<{ region: st
   const rate = Number(process.env[`STRIDER_PPP_RATE_${region}`]);
   const coupon = process.env[`STRIDER_PPP_COUPON_${region}`];
   const currency = currencies[region];
-  const usd = Date.now() <= Date.parse(`${LAUNCH_ENDS}T23:59:59Z`) ? LAUNCH_PRICE : PRICE;
+  const usd = PRICE;
   return Response.json(currency && Number.isFinite(rate) && rate > 0
     ? { currency, estimate: usd * rate, coupon }
     : null);

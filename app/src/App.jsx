@@ -209,6 +209,12 @@ export default function App() {
             <button className="btn primary" onClick={() => setPage('license')}>{license.status.state === 'expired' ? 'Buy or enter key' : 'Check licence'}</button>
           </div>
         )}
+        {license?.status.state === 'trial' && license.status.daysLeft <= 3 && page !== 'license' &&
+          <div className="banner trial-reminder" role="status">
+            <span>{license.status.daysLeft} day{license.status.daysLeft === 1 ? '' : 's'} left in your Strider trial.</span>
+            <button className="btn" onClick={() => setPage('license')}>View licence</button>
+          </div>
+        }
         {/* Like macOS System Settings: the old page goes at once and the new
             one eases in. (An exit fade held the next page back for up to a
             second after the long Hotkeys page.) */}
@@ -239,8 +245,8 @@ export default function App() {
         {page === 'license' && license && <License license={license} setLicense={setLicense} setStatus={setStatus} />}
         {page === 'about' && <About boot={boot} report={report} setStatus={setStatus} />}
         </motion.div>
-        {boot.showTour && !settings.tourDone && (
-          <Tour license={license} setPage={setPage} onDone={() => { update({ tourDone: true }, { now: true }); setPage('general') }} />
+        {boot.showTour && !settings.tourDone && license?.allowed && (
+          <Tour paused={paused} onDone={() => { update({ tourDone: true }, { now: true }); setPage('windows') }} />
         )}
       </main>
     </div>
@@ -248,39 +254,90 @@ export default function App() {
   )
 }
 
-/** The first-run tour: five short steps, each on the page it talks about,
- *  ending on the trial status. About a minute. */
-function Tour({ license, setPage, onDone }) {
-  const [i, setI] = useState(0)
-  const s = license?.status
-  const trial = s?.state === 'trial'
-    ? `You have ${s.daysLeft} day${s.daysLeft === 1 ? '' : 's'} of your ${license.trialDays}-day free trial left, with everything unlocked.`
-    : s?.state === 'licensed' ? 'Your licence is active on this PC. Thank you!' : 'Your trial has ended.'
-  const steps = [
-    { page: 'general', title: 'Welcome to Strider', body: 'Your windows sit side by side on an endless strip that scrolls. Nothing overlaps, nothing gets lost behind other windows.' },
-    { page: 'hotkeys', title: 'Two keys for everything', body: 'Hold CapsLock and press one key: arrows move focus, A and D move a window, B makes a bento grid, U undoes. Hold CapsLock on its own to see the full list.' },
-    { page: 'windows', title: 'Your windows, live', body: 'Click a window here to shape it: width, pin, stack or a rule for its app. Save the whole arrangement as a layout and bring it back in one click.' },
-    { page: 'general', title: 'Find anything fast', body: 'CapsLock+O shows every window at once. CapsLock+Space finds any window by typing a few letters of its name.' },
-    { page: 'license', title: 'Try everything free', body: `${trial} After that, one licence keeps Strider going: ${license?.launchPrice ?? '$12'} at launch, no subscription.` },
+/** Let new users try the strip and Bento on the windows already open. */
+function Tour({ paused, onDone }) {
+  const [step, setStep] = useState(0)
+  const [busy, setBusy] = useState(false)
+  const [notice, setNotice] = useState('')
+  const [name, setName] = useState('')
+  const [undoTarget, setUndoTarget] = useState(null)
+  const dialog = useRef(null)
+  const title = useRef(null)
+  const copy = [
+    ['Slide to the next window', 'Open two windows on the same display. Scroll right to bring the next one into view at its current width.'],
+    ['Fit everything on one screen', 'Switch to Bento Grid to see the windows on this display together.'],
+    ['Save a layout you can come back to', 'Name the arrangement and choose it from Saved layouts in the tray any time these windows are open.'],
   ]
-  const last = i === steps.length - 1
-  useEffect(() => { setPage(steps[i].page) }, [i]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => { dialog.current?.showModal() }, [])
+  useEffect(() => { title.current?.focus() }, [step])
+
+  async function act(op) {
+    setBusy(true)
+    setNotice('')
+    try {
+      if (paused) throw new Error('Resume tiling from the tray first.')
+      if (op === 'save') {
+        const label = name.trim()
+        const canonical = (value) => value.trim().replace(/[^\p{L}\p{N}_-]/gu, '-').replace(/^-+|-+$/g, '').replace(/[A-Z]/g, char => char.toLowerCase())
+        if ((await api.layoutsList()).some(layout => canonical(layout.name) === canonical(label))) {
+          throw new Error('That layout name is already saved. Choose another.')
+        }
+        await api.layoutSave(label)
+        onDone()
+        return
+      }
+
+      const strips = await api.getStrips()
+      const active = strips.find(strip => strip.primary && strip.columns.length >= 2)
+        ?? strips.find(strip => strip.columns.length >= 2)
+      if (!active && op !== 'undo') throw new Error('Open two windows on the same display and try again.')
+      const column = op === 'focus'
+        ? (active.focused + 1) % active.columns.length
+        : active?.focused
+      const windows = active?.columns[column]?.windows
+      const target = op === 'undo' ? undoTarget : (windows?.find(window => window.active) ?? windows?.[0])?.id
+      if (!target || !(await api.windowOp(target, op))) throw new Error('Strider could not arrange that window. Try again with your windows open.')
+      if (op === 'undo') {
+        setUndoTarget(null)
+        setStep(1)
+      } else {
+        if (op === 'bento') setUndoTarget(target)
+        setStep(step + 1)
+      }
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : String(error))
+    } finally {
+      setBusy(false)
+    }
+  }
+
   return (
-    <motion.div className="tour-backdrop" initial={{ opacity: 0 }} animate={{ opacity: 1 }} role="dialog" aria-modal="true" aria-label="Strider tour">
-      <motion.div className="tour-card" key={i} initial={{ opacity: 0, y: 14, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }}>
-        <div className="tour-step">Step {i + 1} of {steps.length}</div>
-        <h2 className="tour-title">{steps[i].title}</h2>
-        <p className="tour-body">{steps[i].body}</p>
-        <div className="tour-foot">
-          <div className="tour-dots" aria-hidden>{steps.map((_, k) => <span key={k} className={k === i ? 'on' : ''} />)}</div>
-          <div className="btn-row">
-            {!last && <button className="btn" onClick={onDone}>Skip</button>}
-            {i > 0 && <button className="btn" onClick={() => setI(i - 1)}>Back</button>}
-            <button className="btn primary" onClick={() => (last ? onDone() : setI(i + 1))}>{last ? 'Start using Strider' : 'Next'}</button>
-          </div>
+    <dialog ref={dialog} className="tour-dialog" aria-labelledby="tour-title" onCancel={event => {
+      event.preventDefault()
+      if (!busy) onDone()
+    }}>
+      <motion.div className="tour-card" key={step} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}>
+        <p className="tour-step">Step {step + 1} of {copy.length}</p>
+        <h2 id="tour-title" className="tour-title" ref={title} tabIndex={-1}>{copy[step][0]}</h2>
+        <p className="tour-body">{copy[step][1]}</p>
+        {step === 2 && <div className="tour-name">
+          <label htmlFor="tour-layout-name">Layout name</label>
+          <input id="tour-layout-name" className="layout-name" list="tour-layout-ideas" maxLength={40}
+            value={name} onChange={event => setName(event.target.value)} placeholder="e.g. Coding" />
+          <datalist id="tour-layout-ideas"><option value="Coding" /><option value="Meetings" /><option value="Focus" /></datalist>
+        </div>}
+        {notice && <p className="form-error-row" role="alert">{notice}</p>}
+        <div className="btn-row tour-actions">
+          <button type="button" className="btn" onClick={onDone} disabled={busy}>Skip tour</button>
+          {undoTarget && <button type="button" className="btn" disabled={busy} onClick={() => act('undo')}>Undo Bento</button>}
+          <button type="button" className="btn primary" disabled={busy || (step === 2 && !name.trim())}
+            onClick={() => act(['focus', 'bento', 'save'][step])}>
+            {busy ? 'Working…' : ['Scroll right', 'Switch to Bento', 'Save layout'][step]}
+          </button>
         </div>
       </motion.div>
-    </motion.div>
+    </dialog>
   )
 }
 
@@ -1190,7 +1247,7 @@ function License({ license, setLicense, setStatus }) {
 
       {s.state !== 'licensed' && (
         <Section title="Buy Strider" hint="One licence for one PC, yours to keep, with free updates for every version 2 release.">
-          <Row label={<><span className="price-now">{license.launchPrice}</span> <span className="price-was">{license.price}</span></>} sub={license.launchNote}>
+          <Row label={<span className="price-now">{license.price} USD</span>} sub="One-time payment">
             <button className="btn primary" onClick={() => api.openCheckout().catch((e) => setErr(String(e)))}>Buy Strider</button>
           </Row>
         </Section>

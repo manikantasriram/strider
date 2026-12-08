@@ -753,6 +753,10 @@ export default function StripDemo() {
 
   return (
     <div className="demo" style={{ ['--spring' as string]: SPRING }}>
+      <div className="demo-start">
+        <button type="button" className="btn btn-primary" onClick={() => cmd('open')}>Open another window</button>
+        <p>Watch Strider make room on the strip.</p>
+      </div>
       <div
         ref={stageRef}
         className={`stage${s.measured ? ' ready' : ''}${live || !settled ? ' live' : ''}`}

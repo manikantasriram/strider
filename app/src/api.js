@@ -123,7 +123,7 @@ const mock = {
     defaults: Object.fromEntries(ACTIONS.map(([id, , d]) => [id, d])),
     autostart: mockAutostart,
     settingsPath: 'C:\\Users\\you\\AppData\\Roaming\\Strider\\settings.json',
-    version: '2.0.5 (browser preview)',
+    version: '2.0.6 (browser preview)',
     showTour: new URLSearchParams(location.search).has('tour'),
     capsKeys: [['Left', 'focus left'], ['Right', 'focus right'], ['A', 'move left'], ['D', 'move right'], ['R', 'cycle width'], ['F', 'full width'], ['B', 'bento grid / pop out all'], ['U', 'undo the last layout change'], ['O', 'overview: see every window'], ['Space', 'jump search: find any window'], ['1', 'jump']],
   }),
@@ -163,6 +163,7 @@ const mock = {
     const ci = cols.findIndex((c) => c.windows.some((w) => w.id === id))
     if (ci < 0) return delay(false)
     const c = cols[ci]
+    if (op === 'bento' || op === 'undo') mockStrips[0].mode = op === 'bento' ? 'bento' : 'strip'
     if (op === 'width') c.width = value
     if (op === 'toggle-full') c.width = c.width >= 99 ? 50 : 100
     if (op === 'pin-left' || op === 'pin-right') { const side = op.slice(4); c.pinned = c.pinned === side ? null : side }
@@ -205,7 +206,7 @@ let mockLic = { state: 'trial', daysLeft: 9 }
 function mockLicense() {
   return {
     status: mockLic, allowed: mockLic.state === 'trial' || mockLic.state === 'licensed',
-    price: '$19', launchPrice: '$12', launchNote: 'Launch price for the first 500 buyers or until 21 December 2026',
+    price: '$12',
     supportEmail: 'strider.support@gmail.com', trialDays: 14, provider: 'mock',
   }
 }
@@ -217,7 +218,6 @@ export function showWindow() {
   if (!isTauri) return
   const w = getCurrentWindow()
   w.show()
-    .then(() => w.maximize())
     .then(() => w.setFocus())
     .catch(() => {})
 }

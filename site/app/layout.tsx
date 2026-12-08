@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import { DM_Sans, JetBrains_Mono } from 'next/font/google';
 import HashScroll from './components/HashScroll';
+import { SiteAnalytics } from './components/SiteAnalytics';
 import { DESCRIPTION, SITE_URL } from './site';
 import './globals.css';
 import './responsive.css';
@@ -50,6 +51,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         </a>
         {children}
         <HashScroll />
+        <SiteAnalytics />
       </body>
     </html>
   );

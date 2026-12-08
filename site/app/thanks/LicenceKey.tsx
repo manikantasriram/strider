@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { SUPPORT_EMAIL } from '../site';
+import { DOWNLOAD_URL, SUPPORT_EMAIL } from '../site';
 
 type Result = { status: string; keys: string[] } | null;
 
@@ -62,7 +62,9 @@ export function LicenceKey() {
         <p style={{ marginTop: 24 }}>Look for your licence key in the Dodo Payments receipt. If the receipt has not arrived, check your order status.</p>
       )}
 
-      <h2>Activate it</h2>
+      <h2>Install and activate Strider</h2>
+      <p><a className="btn btn-primary" href={DOWNLOAD_URL}>Download for Windows</a></p>
+      <p>If Windows asks about the unsigned installer, check the file in the <a href="/guide/#install">installation guide</a>.</p>
       <ol>
         <li>Click the Strider icon in the tray (bottom-right of the taskbar) to open its settings.</li>
         <li>Open the <strong>Licence</strong> page.</li>

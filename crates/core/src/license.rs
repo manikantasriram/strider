@@ -71,9 +71,9 @@ impl Default for LicenseConfig {
             dodo: DodoConfig::default(),
             // The website (never a domain Strider doesn't own).
             checkout_url: "https://striderwm.vercel.app/".into(),
-            price: "$19".into(),
+            price: "$12".into(),
             launch_price: "$12".into(),
-            launch_note: "Launch price for the first 500 buyers or until 21 December 2026".into(),
+            launch_note: "One-time payment for one PC".into(),
         }
     }
 }
@@ -900,7 +900,7 @@ mod tests {
     #[test]
     fn the_compiled_in_config_parses() {
         let c = LicenseConfig::current();
-        assert_eq!(c.price, "$19");
+        assert_eq!(c.price, "$12");
         assert_eq!(c.launch_price, "$12");
     }
 

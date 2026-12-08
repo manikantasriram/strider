@@ -2,16 +2,17 @@ import ProductSchema, { productFaq } from './components/ProductSchema';
 import { Footer, Header } from './components/Chrome';
 import StripDemo from './components/StripDemo';
 import WorkspaceReel from './components/WorkspaceReel';
+import WorkspaceFilm from './components/WorkspaceFilm';
+import { existsSync } from 'node:fs';
 import LaunchActions from './components/LaunchActions';
 import Toolkit from './components/Toolkit';
 import Versus from './components/Versus';
 import Keys from './components/Keys';
-import TourVideo from './components/TourVideo';
 import { BentoArt, StacksArt, StripArt, WidthsArt, ZonesArt, icons } from './components/Diagrams';
 import StriderPricing from './components/StriderPricing';
 import { landingPages } from './landing-pages';
 import { SHORTCUT_GROUPS } from './shortcuts-data';
-import { CHECKOUT_URL, DOWNLOAD_URL, PROVIDER, SUPPORT_EMAIL } from './site';
+import { APP_VERSION, CHECKOUT_URL, DOWNLOAD_URL, PROVIDER, SUPPORT_EMAIL, VIDEO_SRC, VIDEO_POSTER } from './site';
 
 const Check = (
   <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
@@ -187,16 +188,22 @@ export default function Home() {
             <section className="hero" aria-labelledby="hero-title">
               <span className="eyebrow">Scrolling window manager for Windows</span>
               <h1 id="hero-title" className="display">
-                Room for <span className="hero-os">every app.</span>
+                Open another app. <span className="hero-os">Keep your editor wide.</span>
               </h1>
               <p className="lede">
-                Keep your editor wide, your references close, and your terminal one shortcut away. Strider turns Windows into a horizontal workspace you can scroll.
+                Strider puts your Windows apps side by side. Scroll from your code to your docs and terminal, or fit everything on one screen with Bento Grid.
               </p>
               <LaunchActions downloadUrl={DOWNLOAD_URL} checkoutUrl={CHECKOUT_URL} />
-              <p className="cta-note">Free for 14 days. Buy once to keep it. Windows 10 and 11.</p>
+              <p className="cta-note">Windows 10/11 x64 · 14-day trial · No card required</p>
+              <p className="install-note">Version {APP_VERSION} · <a href="/guide/#install">Installer, SmartScreen and checksum</a></p>
             </section>
 
-            <WorkspaceReel />
+            {VIDEO_SRC || existsSync('public/media/strider-workspace.mp4')
+              ? <WorkspaceFilm
+                  src={VIDEO_SRC || '/media/strider-workspace.mp4'}
+                  poster={VIDEO_POSTER || '/media/strider-workspace.webp'}
+                />
+              : <WorkspaceReel />}
 
             <div className="trust">
               <span>{Shield} Written in Rust</span>
@@ -208,13 +215,11 @@ export default function Home() {
           </div>
         </div>
 
-        <Toolkit />
-
         <section className="demo-section" id="demo" aria-labelledby="demo-title">
           <div className="wrap">
             <div className="section-head">
-              <h2 id="demo-title">Try it with seven windows</h2>
-              <p className="lede">Open another window and see how the strip makes room. Try Bento Grid when you need everything in view.</p>
+              <h2 id="demo-title">Open another window and see what moves</h2>
+              <p className="lede">Try the scrolling strip first. Use Bento Grid when you want every window in view.</p>
             </div>
             <div className="desk-frame">
               <StripDemo />
@@ -222,6 +227,8 @@ export default function Home() {
             <LaunchActions downloadUrl={DOWNLOAD_URL} checkoutUrl={CHECKOUT_URL} location="demo" />
           </div>
         </section>
+
+        <Toolkit />
 
         <section id="how" aria-labelledby="how-title">
           <div className="wrap">
@@ -295,7 +302,7 @@ export default function Home() {
               <span className="eyebrow">Shortcuts</span>
               <h2 id="shortcuts-title">Move, resize and find windows with two keys</h2>
               <p className="lede">
-                Hold CapsLock and press one key. No app uses CapsLock as a shortcut key, so nothing clashes, and Shift+CapsLock still types capitals.
+                Hold CapsLock and press one key. Strider uses CapsLock for its shortcut layer. Shift+CapsLock still toggles capital letters.
                 Prefer Ctrl+Alt, Vim keys or a niri layout? One click in Settings.
               </p>
             </div>
@@ -374,8 +381,8 @@ export default function Home() {
           <div className="wrap">
             <div className="section-head">
               <span className="eyebrow">Pricing</span>
-              <h2 id="pricing-title">Make it your everyday workspace</h2>
-              <p className="lede">Try everything for 14 days. When you’re ready, one payment unlocks Strider for one PC and includes 2.x updates.</p>
+              <h2 id="pricing-title">Keep the workspace you tried</h2>
+              <p className="lede">Use every feature for 14 days. When you’re ready, buy a licence for one PC.</p>
             </div>
             <StriderPricing />
             <p className="cta-note">Checkout by {PROVIDER}. Activate your key from the receipt. Read the <a href="/terms/">14-day refund policy</a>.</p>
@@ -441,7 +448,6 @@ export default function Home() {
         </section>
       </main>
       <Footer />
-      <TourVideo />
     </>
   );
 }
