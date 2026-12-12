@@ -34,7 +34,7 @@ main.home .intro-stage {
   margin:0 auto;
 }
 .home .studio .studio-actions button { font-size:.9rem; padding-inline:16px; }
-.home .studio .studio-actions button:hover { background:var(--surface-2); color:var(--ink); }
+.home .studio .studio-actions button[aria-pressed=false]:hover { background:var(--surface-2); color:var(--ink); }
 .home .studio .studio-actions button[aria-pressed=true] { background:var(--ink); color:var(--bg); }
 .home .studio .studio-actions .play-tour {
   background-color:var(--blue-soft);
@@ -43,7 +43,7 @@ main.home .intro-stage {
   overflow:hidden;
   min-width:113px;
 }
-.home .studio .play-tour:hover { box-shadow:inset 0 0 0 1px var(--blue); }
+.home .studio .studio-actions .play-tour:hover { color:var(--blue); background:var(--blue-soft); box-shadow:inset 0 0 0 1px var(--blue); }
 .home .play-tour span { position:absolute; inset:auto 0 0; height:3px; background:var(--blue); transform:scaleX(0); transform-origin:left; }
 .home .studio-stage::before {
   content:'';

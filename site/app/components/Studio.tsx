@@ -122,11 +122,12 @@ export default function Studio() {
   }
   function toggleTour() {
     if (playing) { setPlaying(false); return; }
+    const demo = host.current?.parentElement;
+    const bounds = demo?.getBoundingClientRect();
+    if (demo && bounds && (bounds.bottom > innerHeight || bounds.top < 76)) {
+      demo.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
+    }
     if (cue === null) {
-      const demo = host.current?.parentElement;
-      if (demo && (demo.getBoundingClientRect().bottom > innerHeight || demo.getBoundingClientRect().top < 76)) {
-        demo.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
-      }
       setFinished(false);
       setIncoming(mode === 0 && focus !== 0 ? 3 - focus : undefined);
       setView(tour[0].view);
@@ -162,12 +163,29 @@ export default function Studio() {
     };
     const visibility = () => { if (document.hidden) setPlaying(false); };
     document.addEventListener('visibilitychange', visibility);
-    const observer = 'IntersectionObserver' in window ? new IntersectionObserver(([entry]) => {
-      if (!entry.isIntersecting) setPlaying(false);
+    // A short viewport may show Play before the windows have scrolled
+    // into view. Only a genuine exit should pause a running tour.
+    let started = false;
+    let arrival: number | undefined;
+    function begin() {
+      if (started) return;
+      started = true;
+      window.clearTimeout(arrival);
+      frame = requestAnimationFrame(tick);
+    }
+    const observer = 'IntersectionObserver' in window ? new IntersectionObserver(entries => {
+      for (const entry of entries) {
+        if (entry.isIntersecting) begin();
+        else if (started) setPlaying(false);
+      }
     }) : null;
-    if (host.current) observer?.observe(host.current);
-    frame = requestAnimationFrame(tick);
+    if (observer && host.current) {
+      // If the visitor interrupts the scroll, leave the tour ready to resume.
+      arrival = window.setTimeout(() => setPlaying(false), 1800);
+      observer.observe(host.current);
+    } else begin();
     return () => {
+      window.clearTimeout(arrival);
       cancelAnimationFrame(frame);
       observer?.disconnect();
       document.removeEventListener('visibilitychange', visibility);
