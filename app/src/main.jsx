@@ -4,6 +4,7 @@ import App from './App.jsx'
 import '@fontsource-variable/dm-sans/wght.css'
 import '@fontsource/jetbrains-mono/latin-400.css'
 import './styles.css'
+import './workspace.css'
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>

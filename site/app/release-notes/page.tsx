@@ -12,9 +12,13 @@ const RELEASES: { version: string; date: string; items: string[] }[] = [
     version: '2.0.7',
     date: '12 December 2026',
     items: [
-      'Quick Pair puts two unpinned windows on the same display side by side in Strip mode. Choose Wide left, Equal or Wide right in Settings → Windows.',
+      'Quick Pair puts two unpinned windows on the same display side by side in Strip mode. Drag the divider from 25% to 75% or pick a preset in Settings → Windows.',
       'Swap the two selections before applying. The split can be undone in one step, including when both windows came from the same tab group.',
       'A stale or invalid pair leaves the existing layout intact.',
+      'Use Ctrl+K in Settings to switch windows, apply saved layouts and find commands.',
+      'Star and filter saved layouts. Confirm before replacing or deleting one.',
+      'Try Compact, Deep work or Present under General, then restore your previous look in the same session.',
+      'Already on 2.0.7? If Settings has no Ctrl+K button, quit Strider from the tray and reinstall the current build.',
     ],
   },
   {

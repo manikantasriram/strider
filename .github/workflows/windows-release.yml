@@ -3,23 +3,75 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+env:
+  INSTALLER: Strider_2.0.7_x64-setup.exe
 jobs:
   build:
     runs-on: windows-latest
+    timeout-minutes: 40
     steps:
-      - uses: actions/checkout@v4
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v6
         with:
           node-version: 22
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target/release/deps
+            target/release/.fingerprint
+            target/release/build
+          key: desktop-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}-v2
       - run: cargo test --locked -p strider-core -p strider-layout -p strider-platform
       - run: npm ci
         working-directory: app
       - run: npm run tauri -- build
         working-directory: app
+      - run: cargo build --release --locked -p strider-testwin
+      - name: Collect the Windows build and desktop test harness
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Path test-package | Out-Null
+          Copy-Item target/release/bundle/nsis/$env:INSTALLER test-package
+          Copy-Item target/release/strider-app.exe,target/release/strider-testwin.exe,scripts/desktop-e2e.cjs test-package
+          Get-FileHash test-package/$env:INSTALLER
       - uses: actions/upload-artifact@v4
         with:
           name: strider-windows-installer
           path: target/release/bundle/nsis/*_x64-setup.exe
           if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: desktop-test-package
+          path: test-package
+          retention-days: 2
+          if-no-files-found: error
+  installed:
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v4
+        with:
+          name: desktop-test-package
+          path: test-package
+      - name: Exercise a same-version reinstall and the installed WebView
+        shell: pwsh
+        run: |
+          7z e -y -otest-package/payload "test-package/$env:INSTALLER" strider-app.exe -r
+          if ($LASTEXITCODE -ne 0 -or !(Test-Path test-package/payload/strider-app.exe)) { throw 'Could not extract the packaged app for verification' }
+          npm install --prefix test-package --no-save --ignore-scripts --no-audit --no-fund playwright-core@1.56.1
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Copy-Item (Get-Command node.exe).Source test-package
+          ./scripts/test-installed.ps1 -Build test-package

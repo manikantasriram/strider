@@ -11,9 +11,18 @@ Version **2.0.7** · Built by [Manikanta Sriram](https://manikantasriram.vercel.
 
 ---
 
+## Workspace update · 2.0.7
+
+The workspace refresh keeps the 2.0.7 version. To identify the new build, check for the **Ctrl+K** search control in Settings. For a manual update, quit Strider in the tray, download the current installer and run it again. Choose reinstall if prompted. Compare the file against the latest SHA-256 before installing. Version-based package managers may skip a same-version refresh.
+
+- **Ctrl+K** in Settings finds open windows, saved layouts, actions and settings. Use the arrow keys and Enter to choose or Escape to close.
+- **General → Workspace presets** switches between Compact, Deep work and Present. Restore your initial appearance in the same settings session.
+- **Windows → Saved layouts** filters by name or app. Star favorites on this PC. Replacing or deleting a layout asks for confirmation.
+- Click a window tile to edit its settings without switching apps. Choose **Bring to front** to focus it.
+
 ## Quick Pair in 2.0.7
 
-Open **Settings → Windows** in Strip mode. On one display choose two unpinned windows, pick Wide left, Equal or Wide right and select **Pair windows**. Swap exchanges the selections. Undo with the default Ctrl+Alt+U. Save the result in **Saved layouts** below the strip.
+Open **Settings → Windows** in Strip mode. On one display choose two unpinned windows, drag the divider to choose a split between 25% and 75% or use a preset, then select **Pair windows**. Swap exchanges the selections. Undo with the default Ctrl+Alt+U. Save the result in **Saved layouts** below the strip.
 
 [Try the interactive workspace](https://striderwm.vercel.app/#play) · [Split-screen guide](https://striderwm.vercel.app/guides/split-screen-windows/) · [Restore a saved layout](https://striderwm.vercel.app/guides/save-window-layouts/)
 
@@ -64,7 +73,7 @@ Open **Settings → Windows** in Strip mode. On one display choose two unpinned 
 | **Display profiles** (beta) | Remember an arrangement for a set of screens; plugging the same screens in again restores it. |
 | **Attention** | A window that flashes its taskbar button gets a red dot in the island, a badge in settings and a notice; `CapsLock+G` / `Ctrl+Alt+G` goes to it. |
 | **Focus mode** | `CapsLock+/` / `Ctrl+Alt+Shift+F` centres the window at a comfortable width and dims everything else; again to leave. |
-| **Windows page** | A live picture of every strip in settings: click a window to bring it forward, then set its width, pin, move, stack, or make a rule for its app. |
+| **Windows page** | Select a window to change its width, pin it, move it, stack it or create a rule. Choose Bring to front to switch to it. |
 | **Keymap presets** | One click for Default, Vim (`H J K L`), niri-style or PaperWM-style shortcuts. |
 | **Touchpad swipes** (experimental, off by default) | Three- and four-finger swipes on a precision touchpad: pan the strip, overview, move windows, bento. Parked for 2.0: it needs Windows' own three- and four-finger swipes set to "Nothing", and it hasn't had a final hardware test. Two-finger scrolling with `Ctrl+Alt` held works everywhere. |
 | **Floating** | Dialogs, tool windows and pop-ups float on top automatically. Any window can be floated out of the strip and back. |
@@ -451,7 +460,7 @@ Every change is tested at three levels before it ships.
 
 | Version | Date | Highlights |
 |---|---|---|
-| **2.0.7** | 12 December 2026 | Quick Pair, reversible two-window splits, interactive web preview, installation checklist and guides. |
+| **2.0.7** | 12 December 2026 | Adjustable Quick Pair, Ctrl+K search, layout favorites, workspace presets, interactive web preview and installation guides. |
 | **2.0.6** | 8 December 2026 | First-run tour and saved layouts from the tray. |
 | **2.0.5** | 8 December 2026 | Windows identification fix for trial and licence activation. |
 | **2.0.2** | 7 December 2026 | **Connected to Dodo Payments** (test mode while the account is verified), with **one PC per licence**: the app checks keys with Dodo's licence API and the Buy button opens Dodo's checkout for the Strider product. After paying, buyers land on the new website page `/thanks/`, which shows their key (read from the address bar in the browser only, never sent anywhere) and how to activate it. The Buy button no longer points at `strider.app`, a domain Strider doesn't own. The website now names Dodo Payments as the seller on its pricing, privacy and terms pages. Tested: a full test purchase with Dodo's test card (key shown on `/thanks/`, activated, refused on a second PC, deactivated), a real call to Dodo's test server with an unknown key, 154 unit tests including one that checks the shipped store settings, and the licence suite (18/18). | Code clean-up, no change in behaviour. Removed code nothing used (`Combo::with_ctrl`, `Island::body_rect`, and a `checkoutUrl` value sent to the settings window that it never read; the Buy button asks the app to open the checkout instead). Items in `strider-core` that were marked public but unreachable from outside the crate are now `pub(crate)`, so the compiler reports them if they ever become unused. Two needless path qualifications removed in the test-window tool. **New: a crash log.** If Strider ever crashes, the message, thread and a backtrace are written to `%APPDATA%\Strider\crash.log` (before, a release build had no console, so the message was lost); the crash handler now starts first thing, before any window is touched. Package metadata corrected: the licence field now says proprietary, matching the `LICENSE` file (it wrongly said MIT), and three crate descriptions no longer mention old development milestones. Every gate (fmt, clippy with warnings as errors, 153 unit tests), the full release audit (139/139 after one test fix), the licence suite (18/18), 8 back-to-back restarts and the live test on real windows (11/11) were rerun. |

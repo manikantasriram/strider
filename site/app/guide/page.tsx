@@ -50,9 +50,12 @@ export default function Guide() {
       </ul>
 
       <h3 id="quick-pair">Pair two windows</h3>
-      <p>In Strip mode, go to Settings → Windows. Pick two unpinned windows on the same display. Select Wide left, Equal or Wide right, then Pair windows. Swap reverses the choices. Press Ctrl+Alt+U to undo the last change with the default bindings.</p>
+      <p>In Strip mode, go to Settings → Windows. Pick two unpinned windows on the same display. Drag the divider from 25% to 75% or choose a preset, then select Pair windows. Swap reverses the choices. Press Ctrl+Alt+U to undo the last change with the default bindings.</p>
       <p><a href="/guides/split-screen-windows/">See the split-screen walkthrough</a> or <a href="/guides/save-window-layouts/">save and restore this arrangement</a>.</p>
 
+      <h3>Find a window or saved layout</h3>
+      <p>Press <code>Ctrl+K</code> in Settings. Type an app, a window title or a layout name. Use the arrow keys and Enter to choose a result. Press Escape to close search.</p>
+      <p>In Windows, star a saved layout to keep it at the top. Under General, try Compact, Deep work or Present. Restore previous look brings back your original appearance during the same session.</p>
       <h2 id="widths">3. Widths</h2>
       <p>
         <code>CapsLock+R</code> cycles a window through width presets (25, 33, 50, 66 and 75% by default; edit them in Settings → General).{' '}
