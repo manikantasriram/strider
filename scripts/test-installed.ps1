@@ -56,7 +56,7 @@ try {
             }
             New-Item -ItemType Directory -Path "$qa\scripts","$qa\site\public\downloads" -Force | Out-Null
             Copy-Item $PSCommandPath "$qa\scripts\test-installed.ps1"
-            Copy-Item "$root\site\public\downloads\Strider_2.0.7_x64-setup.exe" "$qa\site\public\downloads"
+            Copy-Item "$root\site\public\downloads\Strider_2.0.8_x64-setup.exe" "$qa\site\public\downloads"
             Copy-Item $Build "$qa\test-package" -Recurse
             $argsQA = '-NoProfile -NonInteractive -File "' + $qa + '\scripts\test-installed.ps1" -Build "' + $qa + '\test-package" -Interactive -StandardUser'
             $child = Start-Process "$PSHOME\powershell.exe" -ArgumentList $argsQA -Credential $cred -LoadUserProfile -WorkingDirectory $qa -PassThru -Wait
@@ -69,8 +69,8 @@ try {
     'PASS ordinary Windows user' | Set-Content $log
     $exe = Join-Path $env:LOCALAPPDATA 'Strider\strider-app.exe'
     if (Test-Path $exe) { throw 'Use a clean test runner.' }
-    $setup = 'Strider_2.0.8_x64-setup.exe'
-    $old = Join-Path $root "site\public\downloads\Strider_2.0.7_x64-setup.exe"
+    $setup = 'Strider_2.0.9_x64-setup.exe'
+    $old = Join-Path $root "site\public\downloads\Strider_2.0.8_x64-setup.exe"
     $new = Join-Path $Build $setup
     function Install-Desktop([string]$file, [string]$flags) {
         $install = Start-Process -FilePath $file -ArgumentList $flags -Wait -PassThru
@@ -89,7 +89,7 @@ try {
         $updated = Install-Desktop $new '/S /UPDATE'
     }
     if ($updated -ne $payload) { throw 'Installed binary differs from the new NSIS payload.' }
-    'PASS existing 2.0.7 updated to the tested build' | Add-Content $log
+    'PASS existing 2.0.8 updated to the tested build' | Add-Content $log
     $sample = Start-Process (Join-Path $Build 'strider-testwin.exe') -ArgumentList '3' -PassThru
     Start-Sleep -Seconds 2
     $port = Get-Random -Minimum 18000 -Maximum 42000

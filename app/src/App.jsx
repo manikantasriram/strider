@@ -9,6 +9,7 @@ import {
 import { Clock, History, Templates, WorkspaceAction } from './Studio'
 import { readLocal, saveLocal } from './recipes'
 import { api, isTauri, showWindow, floating } from './api'
+import { FullScreen, DeskTools } from './Desk'
 import QuickFind from './QuickFind'
 import { layoutKey, readFavorites, orderedLayouts, matches, appName, focusedId, profiles, activeProfile, appearance } from './workspace'
 
@@ -89,6 +90,16 @@ if (isTauri) document.documentElement.classList.add('mica')
 const MODS = ['Ctrl', 'Win', 'Alt', 'Shift']
 
 export default function App() {
+  const [narrow, setNarrow] = useState(() => window.innerWidth < 760)
+  const [expanded, setExpanded] = useState(false)
+  const [collapsed, setCollapsed] = useState(false)
+  const rail = narrow ? !expanded : collapsed
+  useEffect(() => {
+    const size = matchMedia('(max-width:759px)')
+    const resize = () => { setNarrow(size.matches); setExpanded(false) }
+    size.addEventListener('change', resize)
+    return () => size.removeEventListener('change', resize)
+  }, [])
   const [boot, setBoot] = useState(null) // keys, defaults, path, version
   const [settings, setSettings] = useState(null)
   const [report, setReport] = useState(null)
@@ -231,8 +242,19 @@ export default function App() {
   const shortcut = id => report.hotkeys.find(k => k.action === id)?.combo || 'Set shortcut'
   return (
     <MotionConfig transition={SPRING} reducedMotion="user">
-    <div className="shell">
-      <nav className="side" aria-label="Strider settings">
+    <div className={'shell' + (rail ? ' compact-nav' : '') + (expanded && narrow ? ' flyout' : '')}
+      onKeyDown={e => { if (e.key === 'Escape' && expanded) { e.preventDefault(); setExpanded(false) } }}>
+      {expanded && narrow && <button className="dismiss-rail" aria-label="Dismiss sidebar" onClick={() => setExpanded(false)}/>}
+      <nav className="side" aria-label="Strider settings" onClick={e => {
+        if (narrow && e.target.closest('.nav,.license-link,.find-trigger')) setExpanded(false)
+      }}>
+        <div className="desk-buttons">
+          <button className="btn icon" aria-label={rail ? 'Expand sidebar' : 'Collapse sidebar'} title={rail ? 'Expand sidebar' : 'Collapse sidebar'}
+            aria-expanded={!rail} onClick={() => narrow ? setExpanded(!expanded) : setCollapsed(!collapsed)}>
+            <PanelLeft aria-hidden/>
+          </button>
+          <FullScreen onError={setError}/>
+        </div>
         <div className="brand">
           <StripMark />
           <div>
@@ -243,13 +265,13 @@ export default function App() {
             </div>
           </div>
         </div>
-        <button className="search find-trigger" aria-keyshortcuts="Control+k" onClick={() => setSearchOpen(true)}>
+        <button className="search find-trigger" aria-label={rail ? "Search" : undefined} title="Search (Ctrl+K)" aria-keyshortcuts="Control+k" onClick={() => setSearchOpen(true)}>
           <Search size={15} aria-hidden/> Search <kbd aria-hidden>Ctrl K</kbd>
         </button>
         {navigation.map(([id,label,Icon],i) => (
           <div key={id} style={{display:'contents'}}>
             {(i === 0 || i === 3) && <div className="nav-group">{i === 0 ? 'Workspace' : 'Preferences'}</div>}
-            <button className={'nav ' + (section[0] === id ? 'on' : '')} onClick={() => setPage(id)} aria-current={section[0] === id ? 'page' : undefined}>
+            <button aria-label={label} title={rail ? label : undefined} className={'nav ' + (section[0] === id ? 'on' : '')} onClick={() => setPage(id)} aria-current={section[0] === id ? 'page' : undefined}>
               {section[0] === id && <motion.span layoutId="nav-pill" className="nav-pill" aria-hidden />}
               <span className="nav-tile"><Icon strokeWidth={1.8} aria-hidden /></span>
               <span className="nav-label">{label}</span>
@@ -267,7 +289,7 @@ export default function App() {
         </div>
       </nav>
 
-      <main className="content" ref={content}>
+      <main className="content" ref={content} inert={narrow && expanded}>
         {license && !license.allowed && page !== 'license' && (
           <div className="banner" role="alert">
             <span>{license.status.state === 'expired' ? 'Your trial has ended. Activate a licence to resume tiling.' : 'Strider needs to check your licence, so tiling is paused.'}</span>
@@ -285,7 +307,7 @@ export default function App() {
             second after the long Hotkeys page.) */}
         <motion.div
           key={page}
-          className="page"
+          className="page" data-view={page}
           initial={{ opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0, transition: { type: 'spring', stiffness: 520, damping: 42, mass: 0.7 } }}
         >
@@ -594,6 +616,12 @@ function Windows({ privacy, togglePrivacy, navigate, revision, paused, settings,
     ...c, windows:c.windows.map((w,j) => ({ ...w, title:appName(w.exe) + ' · ' + (i+1) + '.' + (j+1) }))
   })) })) : source
   const [sel, setSel] = useState(null)
+  const inspector = useRef(null)
+  useEffect(() => {
+    if (!sel) return
+    const frame = requestAnimationFrame(() => inspector.current?.scrollIntoView({ block:'nearest', behavior:'instant' }))
+    return () => cancelAnimationFrame(frame)
+  }, [sel])
   const [err, setErr] = useState('')
 
   const request = useRef(0)
@@ -650,12 +678,13 @@ function Windows({ privacy, togglePrivacy, navigate, revision, paused, settings,
       {paused && <Section title="Paused"><div className="row empty">Tiling is paused, so no windows are in the strip. Resume in Settings → General.</div></Section>}
       {err && <p className="form-error" role="alert">{err}</p>}
 
+      <div className={'desk-grid' + (paused ? ' empty-desk' : '')}>
+      <div className="desktops">
       {!paused && !strips && !err && <p className="hint" role="status">Finding your windows…</p>}
       {!paused && strips && strips.length === 0 && <Section title="Strip"><div className="strip-empty">No displays are being tiled.</div></Section>}
       {!paused && (strips ?? []).map((s, si) => {
-        const total = Math.max(100, s.columns.reduce((a, c) => a + c.width, 0))
         return (
-          <section className="section" key={s.display}>
+          <section className="section display-section" key={s.display}>
             <div className="card">
               <div className="display-head">
                 <Monitor size={15} aria-hidden />
@@ -665,13 +694,13 @@ function Windows({ privacy, togglePrivacy, navigate, revision, paused, settings,
               </div>
               <QuickPair strip={s} refresh={refresh} />
               {s.columns.length === 0 ? <div className="strip-empty">No windows here yet.</div> : (
-                <motion.div className="strip-view" layout>
+                <motion.div className={'strip-view' + (s.columns.length > 6 ? ' crowded' : '')} layout>
                   {s.columns.map((c, ci) => (
                     <motion.div
                       layout
                       key={c.windows.map((w) => w.id).join('-')}
                       className={`col-view ${s.focused === ci ? 'focused' : ''}`}
-                      style={{ flex: `${c.width} 1 0`, minWidth: total > 100 ? `max(92px, ${(c.width / total) * 70}%)` : 92 }}
+                      style={{ flex: `${c.width} 1 0` }}
                       initial={{ opacity: 0, scale: 0.94 }}
                       animate={{ opacity: 1, scale: 1 }}
                     >
@@ -707,10 +736,13 @@ function Windows({ privacy, togglePrivacy, navigate, revision, paused, settings,
         )
       })}
 
+      {!picked && !paused && all.length > 0 && <p className="hint">Select a window to edit it. Press Ctrl+K to switch apps.</p>}
+      </div>
+      <div className="home-aside">
       <AnimatePresence mode="popLayout">
         {picked && !paused && (
-          <motion.section className="section" key="inspector" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 8 }}>
-            <h2>Selected window</h2>
+          <motion.section ref={inspector} className="section selected-window" key="inspector" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 8 }}>
+            <div className="actions-heading"><h2>Selected window</h2><button className="quiet" aria-label="Close window controls" onClick={() => setSel(null)}><X size={16} aria-hidden/></button></div>
             <div className="card inspector">
               <div className="insp-head">
                 <AppIcon exe={picked.exe} src={iconOf(picked.exe)} />
@@ -757,7 +789,10 @@ function Windows({ privacy, togglePrivacy, navigate, revision, paused, settings,
           </motion.section>
         )}
       </AnimatePresence>
-      {!picked && !paused && all.length > 0 && <p className="hint">Select a window to edit it. Press Ctrl+K to switch apps.</p>}
+      {!paused && <DeskTools items={all} icons={iconOf} navigate={navigate} selected={sel}
+        select={id => setSel(sel === id ? null : id)} refresh={refresh} revision={revision}/>}
+      </div>
+      </div>
 
     </>
   )
@@ -826,6 +861,7 @@ function SavedLayouts({ paused, setStatus, onApplied, privacy, shortcut }) {
     <header className="page-head"><h1>Workspaces</h1>
       <p>Save every display. Pin one setup to <kbd>{shortcut}</kbd>.</p>
     </header>
+    <div className="workspace-columns">
     <Section title="Saved layouts" hint="Start opens supported apps. Apply only moves open windows.">
       <form className="row layout-form" onSubmit={e => { e.preventDefault(); if (name.trim()) run('save', name.trim()) }}>
         <input className="layout-name" value={name} onChange={e => setName(e.target.value)} placeholder="Name this layout" aria-label="Layout name" maxLength={40} />
@@ -864,6 +900,7 @@ function SavedLayouts({ paused, setStatus, onApplied, privacy, shortcut }) {
     <Templates paused={paused || busy} privacy={privacy} onApplied={label => {
       setName(label); show('Split applied. Save the current layout to keep it.'); onApplied()
     }}/>
+    </div>
     </>
   )
 }

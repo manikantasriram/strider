@@ -418,11 +418,12 @@ fn open_settings_at(app: &AppHandle, page: Option<&str>) {
     };
     // Opens hidden; the page shows it after its first paint (no white
     // flash). If the page can't, it is shown anyway after a moment.
-    let maximized = false;
+    // Use the available work area after onboarding. The tour stays compact.
+    let maximized = settings_tour_done(&app.state::<StriderApp>()) || !only_from_args().is_empty();
     let built = WebviewWindowBuilder::new(app, "settings", WebviewUrl::App(url.into()))
         .title("Strider settings")
         .inner_size(960.0, 700.0)
-        .min_inner_size(640.0, 520.0)
+        .min_inner_size(420.0, 400.0)
         .center()
         // Keep the first-run tour compact so other windows are visible behind it.
         .maximized(maximized)
