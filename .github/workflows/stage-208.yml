@@ -1,0 +1,50 @@
+name: Stage the tested Strider 2.0.8 installer
+on:
+  push:
+    branches: [develop]
+    paths: ['.github/workflows/stage-208.yml']
+permissions:
+  contents: write
+  actions: read
+jobs:
+  stage:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/download-artifact@v4
+        with:
+          name: strider-windows-installer
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          run-id: 48996385325
+          path: candidate
+      - name: Check the exact tested binary and publish it on develop
+        run: |
+          set -euo pipefail
+          echo '518e5201775e3defbefc05d8a638554265a079b0cd431971b650f83eb3a7d60f  candidate/Strider_2.0.8_x64-setup.exe' | sha256sum -c -
+          python - <<'PY'
+          from pathlib import Path
+          import hashlib
+          file = Path('candidate/Strider_2.0.8_x64-setup.exe')
+          data = file.read_bytes()
+          assert data.startswith(b'MZ') and len(data) > 500000
+          target = Path('site/public/downloads')/file.name
+          assert not target.exists()
+          target.write_bytes(data)
+          new = hashlib.sha256(data).hexdigest()
+          sums = target.with_name("SHA256SUMS.txt")
+          old = hashlib.sha256(target.with_name('Strider_2.0.7_x64-setup.exe').read_bytes()).hexdigest()
+          sums.write_text(f"{new}  {file.name}\n"+sums.read_text())
+          for p in [Path('packaging/scoop/strider.json'), *Path('packaging/winget').glob('ManikantaSriram.Strider*.yaml')]:
+              text = p.read_text().replace('2.0.7', '2.0.8').replace(old,new).replace(old.upper(),new.upper())
+              assert '2.0.8' in text
+              if 'installer.yaml' in p.name or 'json' in p.name:
+                  assert new in text.lower()
+              p.write_text(text)
+          PY
+          git add site/public/downloads/Strider_2.0.8_x64-setup.exe site/public/downloads/SHA256SUMS.txt packaging/scoop/strider.json packaging/winget
+          git diff --cached --check
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'Stage Windows-tested Strider 2.0.8, SHA-256 and package manifests'
+          git push origin HEAD:refs/heads/develop
