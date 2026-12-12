@@ -1,12 +1,14 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { AnimatePresence, MotionConfig, motion } from 'motion/react'
 import {
-  AlignCenter, AppWindow, ArrowLeft, ArrowRight, Columns2, Info, KeyRound, Keyboard, LayoutDashboard, ListChecks,
+  House, Layers, Settings2, Workflow, EyeOff, Focus, ArrowUpRight, AlignCenter, AppWindow, ArrowLeft, ArrowRight, Columns2, Info, KeyRound, Keyboard, LayoutDashboard, ListChecks,
   Mail, Maximize2, Monitor, MonitorUp, Palette, PanelLeft, PanelRight, PanelsTopLeft, Pin, RefreshCw, Search,
   SlidersHorizontal, SquareSplitHorizontal, Ungroup, ArrowLeftRight, Undo2,
   LayoutGrid, Star, X, PanelTop, Scan, BookOpen,
 } from 'lucide-react'
-import { api, isTauri, showWindow } from './api'
+import { Clock, History, Templates, WorkspaceAction } from './Studio'
+import { readLocal, saveLocal } from './recipes'
+import { api, isTauri, showWindow, floating } from './api'
 import QuickFind from './QuickFind'
 import { layoutKey, readFavorites, orderedLayouts, matches, appName, focusedId, profiles, activeProfile, appearance } from './workspace'
 
@@ -16,11 +18,12 @@ const SPRING = { type: 'spring', stiffness: 460, damping: 38, mass: 0.9 }
 // Sidebar like macOS System Settings: groups, coloured icon tiles, and
 // keywords so the search box finds a page by what's on it.
 const PAGES = [
+  { id:'workspaces', label:'Workspaces', icon:Layers, keys:'launch apps templates favorite pinned saved layouts groups restore share' },
   { id: 'general', label: 'General', icon: SlidersHorizontal, color: '#8e8e93', group: 'Strider', keys: 'startup pause gap animation width presets scroll restore layout height appearance profile compact present deep work' },
-  { id: 'windows', label: 'Windows', icon: AppWindow, color: '#0a84ff', group: 'Strider', keys: 'live strip columns focus pin move stack width float arrange control pair layout saved favorite favourite split ratio bento undo' },
-  { id: 'look', label: 'Look', icon: Palette, color: '#ff375f', group: 'Strider', keys: 'border colour color dim indicator island dots theme' },
-  { id: 'hotkeys', label: 'Hotkeys', icon: Keyboard, color: '#5e5ce6', group: 'Strider', keys: 'shortcuts keys keyboard combo overview search' },
-  { id: 'zones', label: 'Zones', icon: LayoutDashboard, color: '#30b0c7', group: 'Layout', keys: 'fancyzones grid snap drag layout priority' },
+  { id: 'windows', label: 'Home', icon: AppWindow, color: '#0a84ff', group: 'Strider', keys: 'windows timeline focus live strip columns focus pin move stack width float arrange control pair layout saved favorite favourite split ratio bento undo' },
+  { id: 'look', label: 'Appearance', icon: Palette, color: '#ff375f', group: 'Strider', keys: 'border colour color dim indicator island dots theme' },
+  { id: 'hotkeys', label: 'Shortcuts', icon: Keyboard, color: '#5e5ce6', group: 'Strider', keys: 'hotkeys shortcuts keys keyboard combo overview search' },
+  { id: 'zones', label: 'Layouts', icon: LayoutDashboard, color: '#30b0c7', group: 'Layout', keys: 'zones fancyzones grid snap drag layout priority' },
   { id: 'rules', label: 'Rules', icon: ListChecks, color: '#ff9f0a', group: 'Layout', keys: 'apps float tile width slot exception' },
   { id: 'displays', label: 'Displays', icon: Monitor, color: '#34c759', group: 'Layout', keys: 'monitor screen multi display' },
   { id: 'license', label: 'Licence', icon: KeyRound, color: '#ffcc00', group: 'Account', keys: 'trial buy key activate purchase license' },
@@ -28,6 +31,11 @@ const PAGES = [
 ]
 
 /** A stable colour per app, for its little tile on the Windows page. */
+const navigation = [
+  ['windows','Home',House], ['workspaces','Workspaces',Layers], ['zones','Layouts',LayoutDashboard],
+  ['hotkeys','Shortcuts',Keyboard], ['rules','Automation',Workflow,['rules','displays']],
+  ['look','Appearance',Palette], ['general','Settings',Settings2,['general','license','about']],
+]
 const APP_COLORS = ['#0a84ff', '#ff375f', '#30b0c7', '#ff9f0a', '#34c759', '#5e5ce6', '#bf5af2', '#ff453a', '#64d2ff', '#ac8e68']
 function appColor(exe) {
   let h = 0
@@ -92,7 +100,10 @@ export default function App() {
     return PAGES.some((p) => p.id === h) ? h : 'windows'
   })
   const [license, setLicense] = useState(null)
-  const [searchOpen, setSearchOpen] = useState(false)
+  const [searchOpen, setSearchOpen] = useState(floating || location.hash === '#command')
+  const [privacy, setPrivacy] = useState(() => readLocal('privacy') === 'true')
+  const section = navigation.find(([id,,,tabs]) => (tabs ?? [id]).includes(page)) ?? navigation[0]
+  const navigate = id => { if (PAGES.some(p => p.id === id)) setPage(id) }
   const [revision, setRevision] = useState(0)
   const [previousLook, setPreviousLook] = useState(null)
   const content = useRef(null)
@@ -119,16 +130,20 @@ export default function App() {
     const offs = [
       api.onPausedChanged(setPaused),
       api.onLicenseChanged(setLicense),
-      api.onOpenPage((p) => { if (PAGES.some((x) => x.id === p)) setPage(p) }),
+      api.onOpenPage(p => {
+        if (floating) return
+        if (p === 'command') { if (!document.querySelector('dialog[open]')) setSearchOpen(true) }
+        else { setSearchOpen(false); navigate(p) }
+      }),
     ]
     return () => offs.forEach((off) => off())
   }, [])
 
   useEffect(() => {
     const keys = event => {
-      if (!event.ctrlKey || event.altKey || event.shiftKey || event.key.toLowerCase() !== 'k') return
+      if (floating || !event.ctrlKey || event.altKey || event.shiftKey || event.key.toLowerCase() !== 'k') return
       event.preventDefault()
-      if (!event.repeat && !document.querySelector('.tour-dialog[open]')) setSearchOpen(open => !open)
+      if (!event.repeat && !document.querySelector('dialog[open]:not(.quick-find)')) setSearchOpen(open => !open)
     }
     window.addEventListener('keydown', keys)
     return () => window.removeEventListener('keydown', keys)
@@ -211,6 +226,9 @@ export default function App() {
     return <Skeleton />
   }
 
+  if (floating) return <div className="floating-bar"><QuickFind pages={PAGES} enabled={!paused && license?.allowed === true}
+    privacy={privacy} navigate={p => api.finishBar(p)} onClose={() => api.finishBar()} onChange={() => {}} standalone/></div>
+  const shortcut = id => report.hotkeys.find(k => k.action === id)?.combo || 'Set shortcut'
   return (
     <MotionConfig transition={SPRING} reducedMotion="user">
     <div className="shell">
@@ -221,27 +239,30 @@ export default function App() {
             <div className="brand-name">Strider</div>
             <div className="brand-sub">
               <span className={`dot ${license && !license.allowed ? 'warn' : paused ? 'off' : ''}`} aria-hidden />
-              {license && !license.allowed ? 'Trial ended' : paused ? 'Paused' : 'Tiling active'}
+              {license && !license.allowed ? 'Licence needed' : paused ? 'Paused' : 'Tiling active'}
             </div>
           </div>
         </div>
-        <button className="search find-trigger" aria-label="Quick search" aria-keyshortcuts="Control+k" onClick={() => setSearchOpen(true)}>
-          <Search size={15} aria-hidden/> Search <kbd>Ctrl K</kbd>
+        <button className="search find-trigger" aria-keyshortcuts="Control+k" onClick={() => setSearchOpen(true)}>
+          <Search size={15} aria-hidden/> Search <kbd aria-hidden>Ctrl K</kbd>
         </button>
-        {PAGES.map((p, i) => (
-          <div key={p.id} style={{ display: 'contents' }}>
-            {(i === 0 || PAGES[i - 1].group !== p.group) && <div className="nav-group">{p.group}</div>}
-            <button className={`nav ${page === p.id ? 'on' : ''}`} onClick={() => setPage(p.id)} aria-current={page === p.id ? 'page' : undefined}>
-              {page === p.id && <motion.span layoutId="nav-pill" className="nav-pill" aria-hidden />}
-              <span className="nav-tile" style={{ background: `linear-gradient(180deg, ${p.color}, color-mix(in srgb, ${p.color} 78%, #000))` }}><p.icon strokeWidth={2.1} aria-hidden /></span>
-              <span className="nav-label">{p.label}</span>
-              {p.id === 'windows' && !paused && <span className="nav-live" aria-hidden/>}
+        {navigation.map(([id,label,Icon],i) => (
+          <div key={id} style={{display:'contents'}}>
+            {(i === 0 || i === 3) && <div className="nav-group">{i === 0 ? 'Workspace' : 'Preferences'}</div>}
+            <button className={'nav ' + (section[0] === id ? 'on' : '')} onClick={() => setPage(id)} aria-current={section[0] === id ? 'page' : undefined}>
+              {section[0] === id && <motion.span layoutId="nav-pill" className="nav-pill" aria-hidden />}
+              <span className="nav-tile"><Icon strokeWidth={1.8} aria-hidden /></span>
+              <span className="nav-label">{label}</span>
             </button>
           </div>
         ))}
         <div className="side-foot">
-          {!isTauri && <div className="preview-tag">Browser preview: sample data</div>}
-          <div className="side-version">Strider {boot.version}</div>
+          <Clock/>
+          {license && <button className="license-link" onClick={() => setPage('license')}>
+            <KeyRound size={14} aria-hidden/>{license.status.state === 'trial' ? license.status.daysLeft + ' trial days left' : 'Licence'}<ArrowUpRight size={14} aria-hidden/>
+          </button>}
+          {!isTauri && <div className="preview-tag">Sample windows</div>}
+          <div className="side-version">Strider {boot.version.split(' ')[0]}</div>
           <div className={`save-status ${error ? 'bad' : ''}`} role="status">{error ?? status}</div>
         </div>
       </nav>
@@ -268,6 +289,13 @@ export default function App() {
           initial={{ opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0, transition: { type: 'spring', stiffness: 520, damping: 42, mass: 0.7 } }}
         >
+        {section[3] && <div className="section-switch">
+          <h1>{section[1]}</h1><div className="subnav" role="group" aria-label={section[1]}>
+          {section[3].map(id => <button key={id} aria-pressed={page === id} onClick={() => setPage(id)}>{PAGES.find(p => p.id === id).label}</button>)}
+          </div>
+        </div>}
+        {page === 'workspaces' && <SavedLayouts paused={paused || !license?.allowed} privacy={privacy} setStatus={setStatus}
+          shortcut={shortcut('start-workspace')} onApplied={() => setRevision(n => n+1)}/>}
         {page === 'general' && (
           <General
             settings={settings}
@@ -283,7 +311,10 @@ export default function App() {
             }}
           />
         )}
-        {page === 'windows' && <Windows revision={revision} paused={paused || license?.allowed === false} settings={settings} update={update} setStatus={setStatus} />}
+        {page === 'windows' && <Windows privacy={privacy} togglePrivacy={() => {
+          setPrivacy(!privacy)
+          if (!saveLocal('privacy', !privacy)) setStatus('Could not save title visibility')
+        }} navigate={navigate} revision={revision} paused={paused || license?.allowed === false} settings={settings} update={update} setStatus={setStatus} />}
         {page === 'look' && <Look settings={settings} update={update} systemAccent={boot.systemAccent} />}
         {page === 'hotkeys' && <Hotkeys report={report} keys={boot.keys} update={update} settings={settings} capsKeys={boot.capsKeys} defaults={boot.defaults} />}
         {page === 'zones' && <Zones settings={settings} update={update} />}
@@ -299,7 +330,7 @@ export default function App() {
           <Tour paused={paused} onDone={() => { update({ tourDone: true }, { now: true }); setPage('windows') }} />
         )}
       </main>
-      {searchOpen && <QuickFind pages={PAGES} enabled={!paused && license?.allowed === true}
+      {searchOpen && !(boot.showTour && !settings.tourDone && license?.allowed) && <QuickFind privacy={privacy} pages={PAGES} enabled={!paused && license?.allowed === true}
         navigate={setPage} onClose={() => setSearchOpen(false)} onChange={result => {
           setRevision(n => n + 1)
           if (result) setStatus(result)
@@ -500,7 +531,7 @@ function QuickPair({ strip, refresh }) {
       const success = op === 'pair' ? await api.pairWindows(left, right, percent) : await api.windowOp(target, op)
       if (success && op === 'pair') {
         setPair([left, right])
-        setNote('Paired. Undo the change above or save this layout below.')
+        setNote('Paired. Save this setup in Workspaces.')
       } else if (!success) setNote('Check both windows are still tiled and exit Focus mode before pairing.')
       await refresh()
     } catch (e) { setNote(String(e)) }
@@ -513,6 +544,7 @@ function QuickPair({ strip, refresh }) {
       <div className="actions-heading">
         <strong><Columns2 size={16} aria-hidden/> Quick Pair</strong>
         <div className="btn-row">
+          <button className="quiet" disabled={busy || !target} aria-pressed={!!strip.focusing} onClick={() => act('focus-mode')}><Focus size={14} aria-hidden/> {strip.focusing ? 'Exit Focus' : 'Focus'}</button>
           {strip.mode === 'strip' && <button className="quiet" disabled={busy || strip.columns.length < 2} onClick={() => act('bento')}><LayoutGrid size={14} aria-hidden/> Bento</button>}
           <button className="quiet" disabled={busy || !target} onClick={() => act('undo')}><Undo2 size={14} aria-hidden/> Undo</button>
         </div>
@@ -545,7 +577,7 @@ function QuickPair({ strip, refresh }) {
                 onClick={() => resize(value)}>{label}</button>
             ))}
           </div>
-          {valid ? <button className="btn primary" disabled={busy} onClick={() => act('pair')}>{busy ? 'Pairing…' : 'Pair windows'}</button>
+          {valid ? <button className="btn primary" disabled={busy || strip.focusing} onClick={() => act('pair')}>{busy ? 'Pairing…' : 'Pair windows'}</button>
             : <button className="btn" onClick={() => { setPair(null); setNote('') }}>Reset selection</button>}
         </div>
       </>}
@@ -556,8 +588,11 @@ function QuickPair({ strip, refresh }) {
 
 
 /** The live strip: every tiled window, and controls for any one of them. */
-function Windows({ revision, paused, settings, update, setStatus }) {
-  const [strips, setStrips] = useState(null)
+function Windows({ privacy, togglePrivacy, navigate, revision, paused, settings, update, setStatus }) {
+  const [source, setStrips] = useState(null)
+  const strips = privacy ? source?.map(s => ({ ...s, columns:s.columns.map((c,i) => ({
+    ...c, windows:c.windows.map((w,j) => ({ ...w, title:appName(w.exe) + ' · ' + (i+1) + '.' + (j+1) }))
+  })) })) : source
   const [sel, setSel] = useState(null)
   const [err, setErr] = useState('')
 
@@ -602,12 +637,17 @@ function Windows({ revision, paused, settings, update, setStatus }) {
 
   return (
     <>
-      <header className="page-head">
-        <h1>Windows</h1>
-        <p>Pair two apps or pick a window below to adjust its layout.</p>
+      <header className="page-head home-head">
+        <div><h1>Home</h1>
+          <p>{paused ? 'Tiling paused' : !strips ? 'Connecting…' : all.length + (all.length === 1 ? ' window' : ' windows') + ' on ' + strips.length + (strips.length === 1 ? ' display' : ' displays')}</p></div>
+        <div className="btn-row">
+          <button className="btn icon" title="Hide window titles in Strider" aria-label="Hide window titles" aria-pressed={privacy} onClick={togglePrivacy}><EyeOff aria-hidden/></button>
+          <button className="btn" aria-label="Open workspaces" onClick={() => navigate('workspaces')}><Layers size={15} aria-hidden/> Workspaces <ArrowUpRight size={14} aria-hidden/></button>
+        </div>
       </header>
+      {privacy && <p className="hint">Window titles hidden in Home, templates and search. Other apps stay visible.</p>}
 
-      {paused && <Section title="Paused"><div className="row empty">Tiling is paused, so no windows are in the strip. Resume it on the General page.</div></Section>}
+      {paused && <Section title="Paused"><div className="row empty">Tiling is paused, so no windows are in the strip. Resume in Settings → General.</div></Section>}
       {err && <p className="form-error" role="alert">{err}</p>}
 
       {!paused && !strips && !err && <p className="hint" role="status">Finding your windows…</p>}
@@ -661,6 +701,7 @@ function Windows({ revision, paused, settings, update, setStatus }) {
                   ))}
                 </motion.div>
               )}
+              <History strip={s} refresh={refresh}/>
             </div>
           </section>
         )
@@ -716,14 +757,15 @@ function Windows({ revision, paused, settings, update, setStatus }) {
           </motion.section>
         )}
       </AnimatePresence>
-      {!picked && !paused && all.length > 0 && <p className="hint"><RefreshCw size={12} aria-hidden /> Select a window to edit it. Use Ctrl+K to jump to any app.</p>}
-      <SavedLayouts paused={paused} setStatus={setStatus} onApplied={refresh} />
+      {!picked && !paused && all.length > 0 && <p className="hint">Select a window to edit it. Press Ctrl+K to switch apps.</p>}
+
     </>
   )
 }
 
 /** Save the arrangement on screen under a name, and bring it back later. */
-function SavedLayouts({ paused, setStatus, onApplied }) {
+function SavedLayouts({ paused, setStatus, onApplied, privacy, shortcut }) {
+  const [pinned, setPinned] = useState(null)
   const [list, setList] = useState([])
   const [stars, setStars] = useState(readFavorites)
   const [name, setName] = useState('')
@@ -736,8 +778,8 @@ function SavedLayouts({ paused, setStatus, onApplied }) {
   const request = useRef(0)
   async function load() {
     const id = ++request.current
-    const next = await api.layoutsList()
-    if (id === request.current) setList(next)
+    const [next,pin] = await Promise.all([api.layoutsList(), api.pinnedWorkspace()])
+    if (id === request.current) { setList(next); setPinned(pin) }
     return next
   }
   useEffect(() => { load().catch(e => setErr(String(e))) }, [])
@@ -780,7 +822,11 @@ function SavedLayouts({ paused, setStatus, onApplied }) {
   }
   const filtered = orderedLayouts(list, stars).filter(item => matches(item.name + ' ' + item.apps, filter))
   return (
-    <Section title="Saved layouts" hint="Save your window order, sizes and stacks. Star a layout to keep it at the top.">
+    <>
+    <header className="page-head"><h1>Workspaces</h1>
+      <p>Save every display. Pin one setup to <kbd>{shortcut}</kbd>.</p>
+    </header>
+    <Section title="Saved layouts" hint="Start opens supported apps. Apply only moves open windows.">
       <form className="row layout-form" onSubmit={e => { e.preventDefault(); if (name.trim()) run('save', name.trim()) }}>
         <input className="layout-name" value={name} onChange={e => setName(e.target.value)} placeholder="Name this layout" aria-label="Layout name" maxLength={40} />
         <button className="btn primary" type="submit" disabled={!name.trim() || busy || paused}>Save current layout</button>
@@ -795,6 +841,7 @@ function SavedLayouts({ paused, setStatus, onApplied }) {
       {filtered.map(l => (
         <Row key={l.name} label={l.name} sub={l.windows + (l.windows === 1 ? ' window' : ' windows') + ' · ' + (l.apps || 'No apps') + ' · ' + new Date(l.savedAt * 1000).toLocaleDateString()}>
           <div className="btn-row">
+            <WorkspaceAction layout={l.name} paused={paused || busy} shortcut={shortcut} onPin={setPinned} show={show} onApplied={onApplied} pinned={pinned === l.name}/>
             <button className="btn icon star" disabled={busy} aria-label={'Favorite ' + l.name} aria-pressed={stars.includes(l.name)}
               onClick={() => favorite(stars.includes(l.name) ? stars.filter(item => item !== l.name) : [...stars, l.name])}><Star aria-hidden/></button>
             <button className="btn" disabled={paused || busy} onClick={() => run('apply', l.name)}>Apply</button>
@@ -814,19 +861,41 @@ function SavedLayouts({ paused, setStatus, onApplied }) {
         </div>
       </dialog>}
     </Section>
+    <Templates paused={paused || busy} privacy={privacy} onApplied={label => {
+      setName(label); show('Split applied. Save the current layout to keep it.'); onApplied()
+    }}/>
+    </>
   )
 }
 
 
 function General({ settings, update, previousLook, setPreviousLook, paused, onPause, autostart, onAutostart }) {
   const [newPreset, setNewPreset] = useState('')
+  const [backup, setBackup] = useState(() => readLocal('backup'))
+  const [backupMessage, setBackupMessage] = useState('')
+  const [restore, setRestore] = useState(false)
+  function storeBackup() {
+    const data = JSON.stringify({ settings, time: Date.now() })
+    if (!saveLocal('backup', data)) { setBackupMessage('Backup unavailable on this PC.'); return }
+    setRestore(false); setBackup(data); setBackupMessage('Settings backed up on this PC.')
+  }
+  function restoreBackup() {
+    try {
+      const previous = JSON.parse(backup).settings
+      const patch = {}
+      for (const [key, value] of Object.entries(settings)) {
+        if (['autostartInitialized','tourDone','hintShown'].includes(key)) continue
+        if (Object.hasOwn(previous,key) && typeof previous[key] === typeof value && Array.isArray(previous[key]) === Array.isArray(value)) patch[key] = previous[key]
+      }
+      if (!Object.keys(patch).length) throw Error()
+      setRestore(false); setPreviousLook(null); update(patch, { now:true })
+      setBackupMessage('Check the save status before closing.')
+    } catch { setBackupMessage('Backup unreadable. Create a new backup.'); setRestore(false) }
+  }
   const presets = settings.widthPresets
   return (
     <>
-      <header className="page-head">
-        <h1>General</h1>
-        <p>Changes apply right away. There's nothing to save.</p>
-      </header>
+
 
       <section className="section">
         <div className="actions-heading"><h2>Workspace presets</h2>
@@ -849,6 +918,20 @@ function General({ settings, update, previousLook, setPreviousLook, paused, onPa
         </div>
         <p className="small preset-help">Changes spacing, dimming, borders, the indicator and motion. Restore your previous look before closing settings.</p>
       </section>
+      <Section title="Settings backup">
+        <Row label={restore ? 'Replace current preferences?' : 'Local snapshot'} sub="Includes shortcuts, rules and appearance. Excludes your licence, saved layouts and startup switch.">
+          <div className="btn-row">
+          {restore ? <>
+            <button className="btn" onClick={() => setRestore(false)}>Cancel</button>
+            <button className="btn primary" onClick={restoreBackup}>Confirm restore</button>
+          </> : <>
+            <button className="btn" onClick={storeBackup}>{backup ? 'Update backup' : 'Back up'}</button>
+            <button className="btn" disabled={!backup} onClick={() => setRestore(true)}>Restore</button>
+          </>}
+          </div>
+        </Row>
+        {backupMessage && <div role="status" className="layout-note">{backupMessage}</div>}
+      </Section>
       <Section title="Startup">
         <Row label="Start Strider with Windows" sub="On by default. Strider runs quietly in the tray from sign-in with your saved settings, so you never need to keep this window open.">
           <Toggle checked={autostart} onChange={onAutostart} label="Start with Windows" />
@@ -945,7 +1028,7 @@ function Touchpad({ settings, update }) {
             <button className="btn primary" onClick={() => api.openTouchpadSettings().catch(() => {})}>Open touchpad settings</button>
           </Row>
           {GESTURES.map(([n, arrow, what, sub]) => (
-            <Row key={`${n}${arrow}`} label={<span className="gesture-label"><span className="fingers" aria-label={`${n} fingers`}>{Array.from({ length: n }, (_, i) => <i key={i} />)}</span><b className="gesture-arrow">{arrow}</b>{what}</span>} sub={sub} />
+            <Row key={`${n}${arrow}`} label={<span className="gesture-label"><span className="fingers" role="img" aria-label={`${n} fingers`}>{Array.from({ length: n }, (_, i) => <i key={i} />)}</span><b className="gesture-arrow">{arrow}</b>{what}</span>} sub={sub} />
           ))}
         </>
       )}
@@ -957,7 +1040,7 @@ function Look({ settings, update, systemAccent }) {
   return (
     <>
       <header className="page-head">
-        <h1>Look</h1>
+        <h1>Appearance</h1>
         <p>Help your eyes find the window you're working in.</p>
       </header>
       <Section title="Colour">
@@ -1036,6 +1119,8 @@ const KEY_PRESETS = [
 function Hotkeys({ report, keys, update, settings, capsKeys = [], defaults = {} }) {
   // The combos active right now; editing one row sends all of them.
   const active = Object.fromEntries(report.hotkeys.filter((h) => h.combo).map((h) => [h.action, h.combo]))
+  const [filter, setFilter] = useState('')
+  const shown = report.hotkeys.filter(h => matches([h.label,h.action,h.combo,h.requested].join(' '),filter))
   const capsOn = settings.capsLayer !== false
 
   function change(action, combo) {
@@ -1045,10 +1130,14 @@ function Hotkeys({ report, keys, update, settings, capsKeys = [], defaults = {} 
   return (
     <>
       <header className="page-head">
-        <h1>Hotkeys</h1>
-        <p>Two ways to drive Strider: hold CapsLock and press one key, or use the Ctrl+Alt shortcuts below.</p>
+        <h1>Shortcuts</h1>
+        <p>Find a command or change a key combination.</p>
       </header>
-      <Section title="Two-key shortcuts: CapsLock + key" hint="CapsLock becomes the Strider key. Nothing else on Windows uses it, so these never clash with an app. Shift+CapsLock still turns Caps Lock on and off. Hold CapsLock on its own to see this list on screen.">
+      <label className="filter-layouts command-filter"><Search size={15} aria-hidden/>
+        <input type="search" value={filter} onChange={e=>setFilter(e.target.value)} aria-label="Filter shortcuts" placeholder="Find a command or key…"/>
+      </label>
+      {!filter && <>
+      <Section title="CapsLock shortcuts" hint="Hold CapsLock to see this list. Shift+CapsLock still toggles capitals.">
         <Row label="Use CapsLock as the Strider key" sub="Off: CapsLock works as it always did, and only the Ctrl+Alt shortcuts below work.">
           <Toggle checked={capsOn} onChange={(v) => update({ capsLayer: v }, { now: true })} label="CapsLock as the Strider key" />
         </Row>
@@ -1063,7 +1152,7 @@ function Hotkeys({ report, keys, update, settings, capsKeys = [], defaults = {} 
           </div>
         )}
       </Section>
-      <Section title="Presets" hint="One click sets the Ctrl+Alt shortcuts below to a familiar style. Only the keys each preset is about change; everything else keeps its shortcut.">
+      <Section title="Presets" hint="Choose a familiar set of keyboard bindings.">
         <div className="preset-grid">
           {KEY_PRESETS.map((p) => (
             <button key={p.id} className="preset-card" onClick={() => {
@@ -1076,10 +1165,12 @@ function Hotkeys({ report, keys, update, settings, capsKeys = [], defaults = {} 
           ))}
         </div>
       </Section>
+      </>}
       <h2 className="sub-head">Ctrl+Alt shortcuts</h2>
       <section className="section">
         <div className="card">
-          {report.hotkeys.map((h) => {
+          {!shown.length && <div role="status" className="row empty">No matching shortcuts.</div>}
+          {shown.map((h) => {
             const value = parseCombo(h.ok ? h.combo : h.requested)
             const needsMod = !['Ctrl', 'Win', 'Alt'].some((m) => value.mods.has(m))
             return (
@@ -1186,8 +1277,8 @@ function Zones({ settings, update }) {
   return (
     <>
       <header className="page-head">
-        <h1>Zones</h1>
-        <p>Split a display into fixed zones, like FancyZones. Every window lives in a zone; hold Shift while dragging a window to drop it into another.</p>
+        <h1>Layouts</h1>
+        <p>Press Ctrl+Alt+Z to use zones on the active display.</p>
       </header>
 
       <Section title="Layout" hint="Used when you turn zones on. Ctrl+Alt+Shift+Z cycles through these while zones are on.">
@@ -1215,7 +1306,7 @@ function Zones({ settings, update }) {
         </Row>
       </Section>
 
-      <Section title="Snapping">
+      <Section title="Smart Snap" hint="Drop in a gap to snap to the nearest zone.">
         <Row label="Hold Shift while dragging to pick a zone" sub="On: drag normally and hold Shift to see the zones and drop into one. Off: the zones show on every drag.">
           <Toggle checked={settings.zoneSnapShift !== false} onChange={(v) => update({ zoneSnapShift: v }, { now: true })} label="Hold Shift to pick a zone" />
         </Row>
@@ -1252,10 +1343,7 @@ function Rules({ settings, update }) {
 
   return (
     <>
-      <header className="page-head">
-        <h1>Rules</h1>
-        <p>Choose apps that should always float, or give an app a fixed width or spot on the strip. Rules apply to windows that open after you add them.</p>
-      </header>
+
       <Section title="Your rules">
         {settings.rules.length === 0 && <div className="row empty">No rules yet.</div>}
         {settings.rules.map((r) => (
@@ -1309,10 +1397,7 @@ function Displays({ settings, report, update }) {
   const off = new Set(settings.disabledDisplays)
   return (
     <>
-      <header className="page-head">
-        <h1>Displays</h1>
-        <p>Every display keeps its own strip, focus and scroll position, and so does every virtual desktop. Windows stop at a display's edge instead of spilling onto the next one.</p>
-      </header>
+
       <Section title="Displays" hint="Turn Strider off for one display, such as a presentation screen.">
         {report.displays.map((d) => (
           <Row key={d.name} label={`${d.name.replace('\\\\.\\', '')}${d.primary ? ' (main)' : ''}`} sub={`${d.size} · ${d.windows} window${d.windows === 1 ? '' : 's'} in its strip`}>
@@ -1355,10 +1440,7 @@ function DisplayProfiles() {
 function About({ boot, report, setStatus }) {
   return (
     <>
-      <header className="page-head">
-        <h1>About</h1>
-        <p>A scrolling window manager: windows sit side by side on an endless strip.</p>
-      </header>
+
       <div className="about-card">
         <StripMark />
         <div>
@@ -1371,10 +1453,10 @@ function About({ boot, report, setStatus }) {
         <Row label="Windows in strips"><span className="mono">{report.windows}</span></Row>
         <Row label="Settings file" sub="Written by this window; you never need to edit it."><span className="mono small">{boot.settingsPath}</span></Row>
       </Section>
-      <Section title="Automation" hint="Every hotkey action can be run from a script, a launcher or a link.">
+      <Section title="Automation" hint="Run layout actions from a script or a link. Workspace startup requires a shortcut or the app.">
         <Row label="Command line"><span className="mono small">strider-app.exe --cmd stack-right</span></Row>
         <Row label="Link"><span className="mono small">strider://stack-right</span></Row>
-        <Row label="Action names" sub="As listed on the Hotkeys page, e.g. focus-left, width-up, bento, pop-out-all, next-display." />
+        <Row label="Action names" sub="As listed in Shortcuts, e.g. focus-left, width-up, bento, pop-out-all, next-display." />
       </Section>
       <Section title="Help">
         <Row label="Contact support" sub={<>Questions, licence help or a bug: <a className="mono small" href="mailto:strider.support@gmail.com" onClick={(e) => { e.preventDefault(); api.openSupport('feedback').catch((err) => setStatus(String(err))) }}>strider.support@gmail.com</a></>}>
@@ -1433,7 +1515,7 @@ function License({ license, setLicense, setStatus }) {
   return (
     <>
       <header className="page-head">
-        <h1>Licence</h1>
+        <h2>Licence</h2>
         <p>Try everything free for {license.trialDays} days, then buy once. No subscription.</p>
       </header>
 

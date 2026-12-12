@@ -9,7 +9,14 @@ import { getCurrentWindow } from '@tauri-apps/api/window'
 
 export const isTauri = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window
 
+export const floating = isTauri && getCurrentWindow().label === 'commands'
 const real = {
+  pinnedWorkspace: () => invoke('pinned_workspace'),
+  pinWorkspace: name => invoke('pin_workspace', { name }),
+  workspaceApps: name => invoke('workspace_apps', { name }),
+  startWorkspace: name => invoke('start_workspace', { name }),
+  rewind: (display, id) => invoke('rewind', { display, id }),
+  finishBar: page => invoke('finish_bar', { page: page ?? null }),
   getState: () => invoke('get_state'),
   applySettings: (settings) => invoke('apply_settings', { settings }),
   setPaused: (paused) => invoke('set_paused', { paused }),
@@ -45,6 +52,9 @@ function on(event, cb) {
 
 // ---- mock (browser only) ---------------------------------------------
 const ACTIONS = [
+  ['command-bar', 'open the command bar', 'Ctrl+Alt+Shift+K'],
+  ['start-workspace', 'start your pinned workspace', 'Ctrl+Alt+Shift+W'],
+  ['focus-mode', 'focus mode', 'Ctrl+Alt+Shift+F'],
   ['focus-left', 'focus left', 'Ctrl+Alt+Left'],
   ['focus-right', 'focus right', 'Ctrl+Alt+Right'],
   ['focus-up', 'focus up in stack / previous tab', 'Ctrl+Alt+Up'],
@@ -116,7 +126,13 @@ function mockReport(requested = {}) {
 }
 
 const delay = (v) => new Promise((r) => setTimeout(() => r(v), 60))
+let pinned
 const mock = {
+  pinnedWorkspace: () => delay(pinned),
+  pinWorkspace: name => { pinned = name; return delay() },
+  workspaceApps: () => delay(['Code.exe','chrome.exe']),
+  startWorkspace: () => delay('Arranged 2 windows'),
+  rewind: () => mock.windowOp(null, 'undo'),
   getState: () => delay({
     settings: mockSettings,
     report: mockReport(),
@@ -124,7 +140,7 @@ const mock = {
     defaults: Object.fromEntries(ACTIONS.map(([id, , d]) => [id, d])),
     autostart: mockAutostart,
     settingsPath: 'C:\\Users\\you\\AppData\\Roaming\\Strider\\settings.json',
-    version: '2.0.7 (browser preview)',
+    version: '2.0.8 (browser preview)',
     showTour: new URLSearchParams(location.search).has('tour'),
     capsKeys: [['Left', 'focus left'], ['Right', 'focus right'], ['A', 'move left'], ['D', 'move right'], ['R', 'cycle width'], ['F', 'full width'], ['B', 'bento grid / pop out all'], ['U', 'undo the last layout change'], ['O', 'overview: see every window'], ['Space', 'jump search: find any window'], ['1', 'jump']],
   }),
@@ -153,7 +169,7 @@ const mock = {
     return delay(6)
   },
   layoutApply: () => delay(6),
-  layoutDelete: (name) => { mockLayouts = mockLayouts.filter((l) => l.name !== name); return delay(null) },
+  layoutDelete: (name) => { if (pinned === name) pinned = null; mockLayouts = mockLayouts.filter((l) => l.name !== name); return delay(null) },
   saveDisplayProfile: () => { const name = 'display profile 1920x1080'; mockLayouts = [{ name, savedAt: Date.now() / 1000, windows: 6, displays: 1, apps: 'Code, chrome' }, ...mockLayouts.filter((l) => l.name !== name)]; return delay(name) },
   // The browser preview has no real icons: the letter tiles show instead.
   getIcons: () => delay([]),
@@ -166,6 +182,7 @@ const mock = {
     const b = available.find(w => w.id === right)
     if (!a || !b || a === b || !Number.isInteger(percent) || percent < 25 || percent > 75 || s.mode !== 'strip') return delay(false)
     beforePair = structuredClone(mockStrips)
+    s.history = [[1, 'pair windows']]
     const rest = s.columns.map(c => ({...c, windows: c.windows.filter(w => w !== a && w !== b)})).filter(c => c.windows.length)
     const col = (w, width) => ({ width, pinned: null, tabbed: false, windows: [{ ...w, active: true }] })
     mockStrips = [{ ...s, focused: 0, columns: [col(a, percent), col(b, 100 - percent), ...rest] }]
@@ -183,6 +200,7 @@ const mock = {
     if (ci < 0) return delay(false)
     const c = cols[ci]
     if (op === 'bento' || op === 'undo') mockStrips[0].mode = op === 'bento' ? 'bento' : 'strip'
+    if (op === 'focus-mode') mockStrips[0].focusing = !mockStrips[0].focusing
     if (op === 'width') c.width = value
     if (op === 'toggle-full') c.width = c.width >= 99 ? 50 : 100
     if (op === 'pin-left' || op === 'pin-right') { const side = op.slice(4); c.pinned = c.pinned === side ? null : side }

@@ -92,8 +92,8 @@ export default function Home() {
           <div className="hero-grid wrap">
           <div className="intro-copy">
             <a className="release-link" href="/release-notes/"><span>v{APP_VERSION}</span> What’s new in Strider <ArrowUpRight size={15} aria-hidden/></a>
-            <h1 id="hero-title">One screen. <span>More room.</span></h1>
-            <p>Strider is a scrolling window manager for Windows. Pair two apps, then glide to the next with a keystroke.</p>
+            <h1 id="hero-title">Your desk. <span>One shortcut.</span></h1>
+            <p>Strider is a scrolling window manager for Windows. Save your setup once. Press CapsLock+L to open supported apps and put your windows back in place.</p>
             <div className="intro-links">
               <a href={DOWNLOAD_URL} download className="btn btn-primary"><ArrowDownToLine aria-hidden/> Download for Windows</a>
               <a className="btn" href="#play"><Play aria-hidden/> Try the demo</a>
@@ -116,7 +116,7 @@ export default function Home() {
             <div className="workflow">
               <a href="/guides/split-screen-windows/"><span>01 / Quick Pair</span><strong>Write with a reference.</strong><p>Put your draft on the left and your source on the right. Drag the divider in Settings to give either app 25% to 75% of the screen.</p><ArrowUpRight aria-hidden/></a>
               <a href="/features/capslock-shortcuts/"><span>02 / Scrolling strip</span><strong>Check one more thing.</strong><p>Open a chat or a terminal. It joins the strip without shrinking your work. Hold CapsLock and tap an arrow to glide back.</p><ArrowUpRight aria-hidden/></a>
-              <a href="/guides/save-window-layouts/"><span>03 / Saved layouts</span><strong>Start here tomorrow.</strong><p>Star your writing layout. Next time, open your apps, press Ctrl+K in Settings and type its name to bring it back.</p><ArrowUpRight aria-hidden/></a>
+              <a href="/guides/save-window-layouts/"><span>03 / Saved layouts</span><strong>Start here tomorrow.</strong><p>Save your layout in Workspaces and pin it. Press CapsLock+L to launch supported apps and restore the arrangement.</p><ArrowUpRight aria-hidden/></a>
             </div>
             {(VIDEO_SRC || existsSync('public/media/strider-workspace.mp4')) &&
               <figure className="real-film"><video controls playsInline preload="none" poster={VIDEO_POSTER || '/media/strider-workspace.webp'} aria-label="Recorded Strider walkthrough on Windows">
@@ -201,7 +201,7 @@ export default function Home() {
               Get your screen back.
             </h2>
             <p className="lede">
-              Start with two open apps. Pair them in Settings → Windows.
+              Start with two open apps. Pair them in Home.
             </p>
             <LaunchActions downloadUrl={DOWNLOAD_URL} checkoutUrl={CHECKOUT_URL} location="closing" />
           </div>

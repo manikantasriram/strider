@@ -11,6 +11,7 @@
 // Release builds have no console window; debug builds keep one for logs.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod workspaces;
 use std::collections::BTreeMap;
 use std::sync::Mutex;
 
@@ -417,10 +418,10 @@ fn open_settings_at(app: &AppHandle, page: Option<&str>) {
     };
     // Opens hidden; the page shows it after its first paint (no white
     // flash). If the page can't, it is shown anyway after a moment.
-    let maximized = page.is_some() || lock(&app.state::<StriderApp>().settings).tour_done;
+    let maximized = false;
     let built = WebviewWindowBuilder::new(app, "settings", WebviewUrl::App(url.into()))
         .title("Strider settings")
-        .inner_size(920.0, 680.0)
+        .inner_size(960.0, 700.0)
         .min_inner_size(640.0, 520.0)
         .center()
         // Keep the first-run tour compact so other windows are visible behind it.
@@ -477,6 +478,9 @@ fn actions_from_args(args: &[String]) -> Vec<Action> {
         if let Some(action) = id.and_then(|s| Action::from_id(s.trim_start_matches("action/"))) {
             // Any web page can open a strider:// link, so links may only
             // rearrange windows: quitting Strider needs the CLI or a hotkey.
+            if action == Action::StartWorkspace || (from_link && action == Action::CommandBar) {
+                continue;
+            }
             if from_link && action == Action::Quit {
                 eprintln!("ignored strider://quit: quitting isn't allowed from a link");
                 continue;
@@ -578,6 +582,9 @@ fn save_display_profile(state: State<StriderApp>) -> Result<String, String> {
 
 #[tauri::command]
 fn layout_delete(app: AppHandle, name: String) -> Result<(), String> {
+    if workspaces::pinned_workspace().as_ref() == Some(&name) {
+        workspaces::pin_workspace(None)?;
+    }
     strider_core::layouts::delete(&name)?;
     let _ = refresh_layout_menu(&app);
     Ok(())
@@ -624,6 +631,7 @@ fn open_touchpad_settings() -> Result<(), String> {
 
 /// Actions the Windows page may run on one window.
 const WINDOW_ACTIONS: &[&str] = &[
+    "focus-mode",
     "pin-left",
     "pin-right",
     "toggle-full",
@@ -747,6 +755,12 @@ fn main() {
             list_windows,
             get_strips,
             layouts_list,
+            workspaces::workspace_apps,
+            workspaces::pinned_workspace,
+            workspaces::pin_workspace,
+            workspaces::start_workspace,
+            workspaces::finish_bar,
+            workspaces::rewind,
             layout_save,
             layout_apply,
             layout_delete,
@@ -799,6 +813,7 @@ fn main() {
                 .map_err(|e| -> Box<dyn std::error::Error> { e.into() })?;
 
             let settings_item = MenuItemBuilder::with_id("settings", "Settings…").build(app)?;
+            let commands = MenuItemBuilder::with_id("commands", "Command bar…").build(app)?;
             let pause_item = MenuItemBuilder::with_id("pause", "Pause tiling").build(app)?;
             let rescue_item =
                 MenuItemBuilder::with_id("rescue", "Bring back off-screen windows").build(app)?;
@@ -806,7 +821,7 @@ fn main() {
             let license_item = MenuItemBuilder::with_id("license", "Licence…").build(app)?;
             let layouts_menu = SubmenuBuilder::new(app, "Saved layouts").build()?;
             let menu = MenuBuilder::new(app)
-                .items(&[&settings_item, &pause_item, &rescue_item, &layouts_menu])
+                .items(&[&settings_item, &commands, &pause_item, &rescue_item, &layouts_menu])
                 .separator()
                 .items(&[&license_item])
                 .separator()
@@ -820,9 +835,10 @@ fn main() {
                 .menu(&menu)
                 .show_menu_on_left_click(false)
                 .on_menu_event(|app, event| match event.id().as_ref() {
+                    "commands" => workspaces::command_bar(app),
                     "settings" => open_settings(app),
                     "license" => open_settings_at(app, Some("license")),
-                    "manage-layouts" => open_settings_at(app, Some("windows")),
+                    "manage-layouts" => open_settings_at(app, Some("workspaces")),
                     id if id.starts_with(SAVED_LAYOUT_ACTION) => {
                         let name = id[SAVED_LAYOUT_ACTION.len()..].to_string();
                         let core = app.state::<StriderApp>().core.clone();
@@ -879,6 +895,7 @@ fn main() {
                 license_item,
                 layouts_menu,
             });
+            workspaces::bind(app.handle().clone());
             refresh_layout_menu(app.handle())?;
             start_license_watch(app.handle().clone());
             // One-time tip: where to find every shortcut.
@@ -961,6 +978,9 @@ mod tests {
     fn junk_and_unknown_actions_are_ignored() {
         for bad in [
             "strider://",
+            "strider://start-workspace",
+            "strider://action/start-workspace",
+            "strider://command-bar",
             "strider://rm -rf",
             "strider://../../etc",
             "--cmd",

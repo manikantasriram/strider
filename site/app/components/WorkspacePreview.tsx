@@ -2,9 +2,16 @@
 
 import { useRef, useState } from 'react';
 import { motion, useReducedMotion, useSpring } from 'motion/react';
-import { Columns2, Expand, Search, SlidersHorizontal, X } from 'lucide-react';
+import { Columns2, Expand, Layers, Search, SlidersHorizontal, X } from 'lucide-react';
 
 const shots = [
+  {
+    icon: Layers,
+    name: 'Workspaces',
+    path: '/media/workspaces.webp',
+    alt: 'The Workspaces screen with a saved coding layout and six adjustable templates.',
+    copy: 'Choose a template for coding, editing or study. Adjust the split, save your setup and pin it to CapsLock+L.',
+  },
   {
     icon: Columns2,
     name: 'Quick Pair',
@@ -17,7 +24,7 @@ const shots = [
     name: 'Ctrl+K',
     path: '/media/search.webp',
     alt: 'A search for code finds both a saved Coding layout and an open editor.',
-    copy: 'Type a few letters in Settings to find a window, apply a saved layout or jump to a command. Star layouts to keep your favorites at the top.',
+    copy: 'Press Ctrl+K inside Settings, or CapsLock+K anywhere while tiling. Find a window, apply a saved layout or run a command.',
   },
   {
     icon: SlidersHorizontal,
@@ -39,7 +46,7 @@ export default function WorkspacePreview() {
     <div className="wrap feature-duo workspace-preview">
       <div>
         <span className="eyebrow">Inside Strider</span>
-        <h2 id="features-title">Your desk, your way.</h2>
+        <h2 id="features-title">Set up once. Pick up tomorrow.</h2>
         <div role="group" aria-label="Explore Strider settings" className="workspace-options">
           {shots.map(({ name, icon: Icon }, i) => (
             <button type="button" key={name} aria-pressed={i === index} onClick={() => setIndex(i)}>

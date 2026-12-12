@@ -36,15 +36,15 @@ export default function Support() {
           </tr>
           <tr>
             <td>A shortcut does nothing</td>
-            <td>Settings → Hotkeys shows any shortcut another app has taken. Pick another, or use the CapsLock version.</td>
+            <td>Shortcuts shows any shortcut another app has taken. Pick another, or use the CapsLock version.</td>
           </tr>
           <tr>
             <td>I need Caps Lock as it was</td>
-            <td>Use Shift+CapsLock, or turn the CapsLock shortcuts off in Settings → Hotkeys.</td>
+            <td>Use Shift+CapsLock, or turn the CapsLock shortcuts off in Shortcuts.</td>
           </tr>
           <tr>
             <td>An app won’t sit in the strip properly</td>
-            <td>Settings → Rules: make it always float, or give it a fixed width.</td>
+            <td>Automation → Rules: make it always float, or give it a fixed width.</td>
           </tr>
           <tr>
             <td>Strider stopped arranging windows</td>

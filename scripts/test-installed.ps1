@@ -69,8 +69,8 @@ try {
     'PASS ordinary Windows user' | Set-Content $log
     $exe = Join-Path $env:LOCALAPPDATA 'Strider\strider-app.exe'
     if (Test-Path $exe) { throw 'Use a clean test runner.' }
-    $setup = 'Strider_2.0.7_x64-setup.exe'
-    $old = Join-Path $root "site\public\downloads\$setup"
+    $setup = 'Strider_2.0.8_x64-setup.exe'
+    $old = Join-Path $root "site\public\downloads\Strider_2.0.7_x64-setup.exe"
     $new = Join-Path $Build $setup
     function Install-Desktop([string]$file, [string]$flags) {
         $install = Start-Process -FilePath $file -ArgumentList $flags -Wait -PassThru
@@ -99,7 +99,7 @@ try {
     Remove-Item Env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS
     $node = Join-Path $Build 'node.exe'
     $test = Join-Path $Build 'desktop-e2e.cjs'
-    $runner = Start-Process $node -ArgumentList @(('"' + $test + '"'), "$port") -PassThru -Wait -RedirectStandardOutput "$log.out" -RedirectStandardError "$log.err"
+    $runner = Start-Process $node -ArgumentList @(('"' + $test + '"'), "$port", ('"' + $exe + '"')) -PassThru -Wait -RedirectStandardOutput "$log.out" -RedirectStandardError "$log.err"
     Get-Content "$log.out","$log.err" | Add-Content $log
     if ($runner.ExitCode -ne 0) { throw 'Installed desktop test failed. See the step log.' }
     $status = 'PASS'

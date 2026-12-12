@@ -50,12 +50,16 @@ export default function Guide() {
       </ul>
 
       <h3 id="quick-pair">Pair two windows</h3>
-      <p>In Strip mode, go to Settings → Windows. Pick two unpinned windows on the same display. Drag the divider from 25% to 75% or choose a preset, then select Pair windows. Swap reverses the choices. Press Ctrl+Alt+U to undo the last change with the default bindings.</p>
+      <p>In Strip mode, go to Home. Pick two unpinned windows on the same display. Drag the divider from 25% to 75% or choose a preset, then select Pair windows. Swap reverses the choices. Press Ctrl+Alt+U to undo the last change with the default bindings.</p>
       <p><a href="/guides/split-screen-windows/">See the split-screen walkthrough</a> or <a href="/guides/save-window-layouts/">save and restore this arrangement</a>.</p>
 
       <h3>Find a window or saved layout</h3>
       <p>Press <code>Ctrl+K</code> in Settings. Type an app, a window title or a layout name. Use the arrow keys and Enter to choose a result. Press Escape to close search.</p>
-      <p>In Windows, star a saved layout to keep it at the top. Under General, try Compact, Deep work or Present. Restore previous look brings back your original appearance during the same session.</p>
+      <h3>Start a workspace</h3>
+      <p>Open Workspaces, preview a template and choose two windows. Select Apply split, name the result and save it. Pin your setup, then press <code>CapsLock+L</code> or <code>Ctrl+Alt+Shift+W</code> to start it from anywhere while tiling is on.</p>
+      <p>Start can launch up to eight supported apps in standard install locations, including VS Code, Chrome, Edge, Firefox and desktop Office. Check the list before confirming. Open any other apps yourself. If a window opens slowly, select Apply again. Files, tabs and command arguments are not restored by Strider.</p>
+      <p>Press <code>CapsLock+K</code> or <code>Ctrl+Alt+Shift+K</code> for the floating command bar. Press Escape to close it. On Home, use Timeline to restore recent arrangements on a display. The eye button masks titles inside Home, templates and search only. Share a single app if you need to keep your desktop private.</p>
+      <p>In Workspaces, star a saved layout to keep it at the top. Under General, try Compact, Deep work or Present. Restore previous look brings back your original appearance during the same session.</p>
       <h2 id="widths">3. Widths</h2>
       <p>
         <code>CapsLock+R</code> cycles a window through width presets (25, 33, 50, 66 and 75% by default; edit them in Settings → General).{' '}
@@ -98,25 +102,26 @@ export default function Guide() {
       <p>Click the tray icon. Every change applies at once and is saved for you.</p>
       <table>
         <tbody>
-          <tr><th scope="row">General</th><td>Start with Windows, gaps, alignment, width presets, animation speed, wheel panning.</td></tr>
-          <tr><th scope="row">Windows</th><td>Your strips live, with each app’s icon. Click a window to shape it. Saved layouts.</td></tr>
-          <tr><th scope="row">Look</th><td>Focus border, dimming, the dot island and your Windows accent colour.</td></tr>
-          <tr><th scope="row">Hotkeys</th><td>The CapsLock key, presets (Default, Vim, niri, PaperWM) and every Ctrl+Alt shortcut.</td></tr>
-          <tr><th scope="row">Zones</th><td>Zone layouts with live previews, or a custom grid.</td></tr>
-          <tr><th scope="row">Rules</th><td>Per-app rules: always float, a set width, a fixed slot, pinned left or right.</td></tr>
-          <tr><th scope="row">Displays</th><td>Turn Strider off for a display, and display profiles (beta).</td></tr>
-          <tr><th scope="row">Licence</th><td>Trial status, buy, activate or move your licence.</td></tr>
+          <tr><th scope="row">Settings → General</th><td>Start with Windows, gaps, alignment, width presets, animation speed, wheel panning.</td></tr>
+          <tr><th scope="row">Home</th><td>Pair windows, focus, edit a window or restore an earlier layout.</td></tr>
+          <tr><th scope="row">Workspaces</th><td>Templates, saved layouts, startup shortcuts and shared splits.</td></tr>
+          <tr><th scope="row">Appearance</th><td>Focus border, dimming, the dot island and your Windows accent colour.</td></tr>
+          <tr><th scope="row">Shortcuts</th><td>The CapsLock key, presets (Default, Vim, niri, PaperWM) and every Ctrl+Alt shortcut.</td></tr>
+          <tr><th scope="row">Layouts</th><td>Zone layouts with live previews, or a custom grid.</td></tr>
+          <tr><th scope="row">Automation → Rules</th><td>Per-app rules: always float, a set width, a fixed slot, pinned left or right.</td></tr>
+          <tr><th scope="row">Automation → Displays</th><td>Turn Strider off for a display, and display profiles (beta).</td></tr>
+          <tr><th scope="row">Settings → Licence</th><td>Trial status, buy, activate or move your licence.</td></tr>
         </tbody>
       </table>
 
       <h2 id="automation">8. Automation</h2>
-      <p>Every action can run from a script, a launcher or a link. A second launch hands the command to the running copy:</p>
+      <p>Layout actions can run from a script, launcher or link. Workspace startup requires a local shortcut or the app. A second launch hands the command to the running copy:</p>
       <ul>
         <li><code>strider-app.exe --cmd bento</code></li>
         <li><code>strider://pop-out-all</code></li>
         <li><code>strider-app.exe --layout-save &quot;Coding&quot;</code> and <code>strider-app.exe --layout &quot;Coding&quot;</code></li>
       </ul>
-      <p>Action names are the ids shown on the Hotkeys page, such as <code>focus-left</code>, <code>width-up</code> and <code>next-display</code>.</p>
+      <p>Action names are the ids shown in Shortcuts, such as <code>focus-left</code>, <code>width-up</code> and <code>next-display</code>.</p>
 
       <h2 id="safety">9. Getting windows back</h2>
       <ul>

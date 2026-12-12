@@ -9,7 +9,7 @@ export const landingPages = {
       ],
       [
         "Give your editor two thirds of the screen",
-        "With Strider running in Strip mode, open your editor and browser on the same display. Open Settings → Windows. Under Quick Pair, choose the editor on the left and the browser on the right. Select Wide left and click Pair windows. You can also choose Equal or Wide right."
+        "With Strider running in Strip mode, open your editor and browser on the same display. Open Home. Under Quick Pair, choose the editor on the left and the browser on the right. Select Wide left and click Pair windows. You can also choose Equal or Wide right."
       ],
       [
         "Reverse the split or undo it",
@@ -27,15 +27,15 @@ export const landingPages = {
     [
       [
         "Make one layout worth saving",
-        "Open a document and the browser you use for research. Use Quick Pair in Settings → Windows to put the document on the wide side. Keep your notes in a separate column so you can scroll to them."
+        "Open a document and the browser you use for research. Use Quick Pair in Home to put the document on the wide side. Keep your notes in a separate column so you can scroll to them."
       ],
       [
         "Give the arrangement a specific name",
-        "Go to Saved layouts below the live strip on the Windows page. Enter a distinct name such as Writing – laptop, then choose Save current layout. Use a different name when you save a second arrangement."
+        "Go to Workspaces → Saved layouts. Enter a distinct name such as Writing – laptop, then choose Save current layout. Use a different name when you save a second arrangement."
       ],
       [
         "Restore it from the system tray",
-        "Open the apps you need first. Choose the saved layout from the tray menu, which lists the ten most recent layouts, or use Apply under Saved layouts. Strider matches open windows by app and title. It does not open files, launch apps or recover browser tabs."
+        "Open the apps you need first. Choose the saved layout from the tray menu, which lists the ten most recent layouts, or use Apply under Saved layouts. Strider matches open windows by app and title. For one shortcut, pin the setup in Workspaces and press CapsLock+L. Strider can start supported apps, but does not reopen specific files or browser tabs."
       ],
       [
         "When your monitor changes",

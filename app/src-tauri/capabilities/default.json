@@ -2,6 +2,6 @@
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
   "description": "The settings window: core APIs only. Strider's own commands need no extra permission.",
-  "windows": ["settings"],
+  "windows": ["settings", "commands"],
   "permissions": ["core:default", "core:window:allow-show", "core:window:allow-maximize", "core:window:allow-set-focus"]
 }

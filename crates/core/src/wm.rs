@@ -158,6 +158,8 @@ pub enum Command {
     Windows(Sender<Vec<AppWindow>>),
     /// A live picture of every strip (the Windows page in settings).
     Strips(Sender<Vec<StripView>>),
+    DesktopActions(Sender<Action>),
+    Rewind(String, u64, Sender<bool>),
     /// Do something to one window from settings: focus it, then run an
     /// action on it or set its width. Replies false if it isn't tiled.
     WindowOp(isize, WinOp, Sender<bool>),
@@ -264,6 +266,8 @@ pub struct ColumnView {
 #[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct StripView {
+    pub history: Vec<(u64, &'static str)>,
+    pub focusing: bool,
     pub display: String,
     pub primary: bool,
     /// "strip", "bento" or "zones".
@@ -335,6 +339,8 @@ pub enum Action {
     FocusAttention,
     /// Focus mode: centre this window at a comfortable width, dim the rest.
     ToggleFocusMode,
+    CommandBar,
+    StartWorkspace,
 }
 
 const JUMP_IDS: [&str; 9] = [
@@ -376,6 +382,8 @@ const MINUS: u32 = 0xBD;
 /// Default hotkeys, ChainYourMac-style on Ctrl+Alt (⌃⌥ on a Mac):
 /// (action, modifiers, virtual key, key name, description).
 pub const BINDINGS: &[(Action, Mods, u32, &str, &str)] = &[
+    (Action::CommandBar, CAS, b'K' as u32, "K", "open the command bar"),
+    (Action::StartWorkspace, CAS, b'W' as u32, "W", "start your pinned workspace"),
     (Action::FocusLeft, CA, LEFT, "Left", "focus left"),
     (Action::FocusRight, CA, RIGHT, "Right", "focus right"),
     (
@@ -567,7 +575,9 @@ pub const BINDINGS: &[(Action, Mods, u32, &str, &str)] = &[
 
 impl Action {
     /// Every action, in the order the settings app lists them.
-    pub const ALL: [Action; 47] = [
+    pub const ALL: [Action; 49] = [
+        Action::CommandBar,
+        Action::StartWorkspace,
         Action::FocusFirst,
         Action::FocusLast,
         Action::Jump(1),
@@ -666,6 +676,8 @@ impl Action {
             Action::Undo => "undo",
             Action::FocusAttention => "focus-attention",
             Action::ToggleFocusMode => "focus-mode",
+            Action::CommandBar => "command-bar",
+            Action::StartWorkspace => "start-workspace",
         }
     }
 
@@ -801,6 +813,8 @@ pub(crate) struct Wm {
     managed_since: HashMap<WinId, Instant>,
     /// Layout before recent changes, newest last (Ctrl+Alt+U).
     undo: Vec<UndoStep>,
+    history_id: u64,
+    desktop_actions: Option<Sender<Action>>,
     /// The touchpad swipe in progress: fingers and direction.
     gesture: Option<(u8, Axis)>,
     /// App icons for settings, as PNG data URLs, by lower-case exe name.
@@ -897,6 +911,8 @@ impl Wm {
             attention: Vec::new(),
             managed_since: HashMap::new(),
             undo: Vec::new(),
+            history_id: 0,
+            desktop_actions: None,
             gesture: None,
             icons: HashMap::new(),
             pending_adopt: Vec::new(),
@@ -1853,7 +1869,7 @@ impl Wm {
             return;
         }
         let rects = self.zone_rects_of(si);
-        let lit = overlay::cursor_pos().and_then(|(x, y)| zone_at(&rects, x, y));
+        let lit = overlay::cursor_pos().and_then(|(x, y)| smart_target(&rects, x, y));
         let s = &self.screens[si];
         let k = s.monitor.dpi as i32;
         let bg = parse_color_or(&self.opts.indicator_style.background_color, 0x1C1C1E);
@@ -1872,7 +1888,7 @@ impl Wm {
         };
         if picked {
             let rects = self.zone_rects_of(si);
-            if let Some(z) = overlay::cursor_pos().and_then(|(x, y)| zone_at(&rects, x, y))
+            if let Some(z) = overlay::cursor_pos().and_then(|(x, y)| smart_target(&rects, x, y))
                 && self.screens[si].strip.zone_assign(win, z)
             {
                 self.log(format!(
@@ -2329,6 +2345,12 @@ impl Wm {
     }
 
     fn on_action(&mut self, action: Action) {
+        if matches!(action, Action::CommandBar | Action::StartWorkspace) {
+            if let Some(tx) = &self.desktop_actions {
+                let _ = tx.send(action);
+            }
+            return;
+        }
         if action == Action::Quit {
             self.shutdown();
             return;
@@ -2555,6 +2577,8 @@ impl Wm {
                 | Action::JumpSearch
                 | Action::Undo
                 | Action::FocusAttention
+                | Action::CommandBar
+                | Action::StartWorkspace
                 | Action::ToggleFocusMode => false,
             }
         };
@@ -3168,8 +3192,14 @@ impl Wm {
                     self.log(format!("rescue: brought back {n} window(s)"));
                     let _ = reply.send(n);
                 }
+                Command::DesktopActions(sender) => self.desktop_actions = Some(sender),
+                Command::Rewind(display, id, reply) => {
+                    let ok = !self.paused && self.rewind(&display, id);
+                    let _ = reply.send(ok);
+                }
                 Command::Run(action) => {
-                    if !self.paused {
+                    // Never let an external URI or CLI trigger application launches.
+                    if !self.paused && action != Action::StartWorkspace {
                         self.log(format!("run: {}", action.id()));
                         self.on_action(action);
                     }
@@ -3315,6 +3345,10 @@ impl Wm {
                     })
                     .collect();
                 StripView {
+                    history: self.undo.iter().rev()
+                        .filter(|u| u.monitor == s.monitor.name && u.desktop == s.desktop)
+                        .map(|u| (u.id, u.label)).collect(),
+                    focusing: self.focus_mode.is_some(),
                     display: s.monitor.name.clone(),
                     primary: s.monitor.primary,
                     mode: if s.strip.zones.is_some() {
@@ -3432,7 +3466,9 @@ impl Wm {
             return;
         }
         let s = &self.screens[si];
+        self.history_id = self.history_id.wrapping_add(1);
         self.undo.push(UndoStep {
+            id: self.history_id,
             monitor: s.monitor.name.clone(),
             desktop: s.desktop,
             strip: before,
@@ -3441,6 +3477,25 @@ impl Wm {
         if self.undo.len() > UNDO_STEPS {
             self.undo.remove(0);
         }
+    }
+
+    // Keep a way back. A stale selection must never act on another desktop.
+    fn rewind(&mut self, monitor: &str, id: u64) -> bool {
+        if self.focus_mode.is_some() { return false; }
+        let Some(si) = self.visible_screens().into_iter()
+            .find(|&i| self.screens[i].monitor.name == monitor) else { return false; };
+        let screen = &self.screens[si];
+        let Some(step) = self.undo.iter().find(|u| u.id == id &&
+            u.monitor == monitor && u.desktop == screen.desktop) else { return false; };
+        let before = screen.strip.clone();
+        let mut restored = restore_like(&before, &step.strip);
+        if restored.bento.is_some() { restored.reflow_bento(); }
+        self.screens[si].strip = restored;
+        self.push_undo(si, before, "timeline restore");
+        self.cur = Some(si);
+        self.scroll_and_apply(si);
+        self.save_session();
+        true
     }
 
     /// Ctrl+Alt+U: put this screen's strip back as it was before the last
@@ -3576,6 +3631,8 @@ impl Wm {
         if self.paused {
             return;
         }
+        if self.focus_mode.is_some() { self.toggle_focus_mode(); }
+        self.undo.clear();
         self.save_session();
         self.animator.set_active(false);
         self.anims.clear();
@@ -4477,11 +4534,42 @@ fn png_data_url(rgba: &[u8], size: u32) -> Option<String> {
     ))
 }
 
+/// Resolve internal gutters to the nearest cell. Never snap outside the grid.
+fn smart_target(rects: &[Rect], x: i32, y: i32) -> Option<usize> {
+    if let Some(hit) = zone_at(rects, x, y) { return Some(hit); }
+    let x = i64::from(x);
+    let y = i64::from(y);
+    let edges = |r: &Rect| (i64::from(r.x), i64::from(r.y),
+        i64::from(r.x) + i64::from(r.w), i64::from(r.y) + i64::from(r.h));
+    let cells = rects.iter().enumerate().filter(|(_,r)| r.w > 0 && r.h > 0);
+    if !cells.clone().any(|(_, r)| edges(r).0 <= x)
+        || !cells.clone().any(|(_, r)| edges(r).1 <= y)
+        || !cells.clone().any(|(_, r)| edges(r).2 > x)
+        || !cells.clone().any(|(_, r)| edges(r).3 > y) { return None; }
+    cells.min_by_key(|(_, r)| {
+        let (l,t,right,b) = edges(r);
+        (x - x.clamp(l, right-1)).abs() + (y - y.clamp(t, b-1)).abs()
+    }).map(|(i,_)| i)
+}
+
+#[test]
+fn smart_snap_resolves_gaps_and_respects_screen_edges() {
+    let cells = [Rect { x: -205, y: -15, w: 100, h: 90 },
+                 Rect { x: -95, y: -15, w: 100, h: 90 }];
+    assert_eq!(smart_target(&[], 0, 0), None);
+    assert_eq!(smart_target(&cells, -104, 2), Some(0));
+    assert_eq!(smart_target(&cells, -98, 0), Some(1));
+    assert_eq!(smart_target(&cells, -95, 0), Some(1));
+    assert_eq!(smart_target(&cells, -206, 0), None);
+    assert_eq!(smart_target(&cells, -103, 75), None);
+}
+
 /// How many layout changes Ctrl+Alt+U can go back through.
 const UNDO_STEPS: usize = 30;
 
 /// One screen's strip before a change (see `Wm::undo`).
 struct UndoStep {
+    id: u64,
     monitor: String,
     desktop: u128,
     strip: Strip,
@@ -4515,6 +4603,8 @@ pub const CAPS_LAYER: &[(u32, &str, Action)] = &[
     (0x5A, "Z", Action::ToggleZones),
     (0x09, "Tab", Action::NextZoneLayout),
     (0x4F, "O", Action::Overview),
+    (0x4B, "K", Action::CommandBar),
+    (0x4C, "L", Action::StartWorkspace),
     (0x20, "Space", Action::JumpSearch),
     (0x55, "U", Action::Undo),
     (0x47, "G", Action::FocusAttention),
@@ -4554,6 +4644,8 @@ mod caps_layer_tests {
             assert!(seen.insert(*vk), "{name} is used twice");
             assert!(*vk != 0x14 && !name.is_empty());
         }
+        assert_eq!(caps_action(0x4B), Some(Action::CommandBar));
+        assert_eq!(caps_action(0x4C), Some(Action::StartWorkspace));
         assert_eq!(caps_action(0x42), Some(Action::Bento));
         assert_eq!(caps_action(0x55), Some(Action::Undo));
         assert_eq!(caps_action(0x39), Some(Action::Jump(9)));

@@ -9,6 +9,17 @@ export const metadata: Metadata = {
 
 const RELEASES: { version: string; date: string; items: string[] }[] = [
   {
+    version: '2.0.8',
+    date: '13 December 2026',
+    items: [
+      'Home brings together Quick Pair, Focus, window controls and a reversible layout timeline for each display.',
+      'Preview six templates and share a split ratio. Pin a workspace to CapsLock+L to launch supported apps and arrange matching windows. Open unsupported apps manually.',
+      'Press CapsLock+K to open the floating command bar. Filter shortcuts by name or key.',
+      'Smart Snap now chooses the nearest zone when you drop between cells.',
+      'Hide window titles inside Home, templates and search. Start a 25 or 5 minute timer or back up settings on this PC.',
+    ],
+  },
+  {
     version: '2.0.7',
     date: '12 December 2026',
     items: [

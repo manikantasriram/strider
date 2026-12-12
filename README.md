@@ -7,22 +7,30 @@ size. You move along the strip with the keyboard, mouse wheel or touchpad
 instead of digging through overlapping windows. It's inspired by PaperWM,
 niri and ChainYourMac, built natively for Windows.
 
-Version **2.0.7** · Built by [Manikanta Sriram](https://manikantasriram.vercel.app/) · [Release notes](https://striderwm.vercel.app/release-notes/) · [Website and live demo](https://striderwm.vercel.app/)
+Version **2.0.8** · Built by [Manikanta Sriram](https://manikantasriram.vercel.app/) · [Release notes](https://striderwm.vercel.app/release-notes/) · [Website and live demo](https://striderwm.vercel.app/)
 
 ---
 
-## Workspace update · 2.0.7
+## Your workspace, one shortcut · 2.0.8
 
-The workspace refresh keeps the 2.0.7 version. To identify the new build, check for the **Ctrl+K** search control in Settings. For a manual update, quit Strider in the tray, download the current installer and run it again. Choose reinstall if prompted. Compare the file against the latest SHA-256 before installing. Version-based package managers may skip a same-version refresh.
+1. On **Home**, arrange two open windows or use **Workspaces** to preview one of six starter templates. Adjust the split before applying it.
+2. In **Workspaces**, name the current arrangement and choose **Save current layout**. Use **Apply** for open windows. **Start** asks before launching supported apps and restoring the arrangement.
+3. Pin one workspace to **CapsLock+L** or **Ctrl+Alt+Shift+W**. Use **CapsLock+K** or **Ctrl+Alt+Shift+K** to open the floating command bar. Ctrl+K still searches inside Settings.
+
+**What opens?** Start recognizes selected standard installations including VS Code, Chrome, Edge, Firefox, Notepad, Paint, desktop Office, VLC, OBS, Spotify and Slack. Review the list before starting. Strider starts up to eight missing apps, once per executable. Open other apps yourself. Apply again if an app takes more than eight seconds to appear. Files, browser tabs, URLs and command arguments are never replayed by Strider. An app may resume its own previous session.
+
+**Small details** · Home’s Timeline restores recent arrangements for the same monitor and virtual desktop during this session. Focus centres the current window and dims others. Smart Snap resolves gaps between zones. The eye button masks titles in Home, templates and search only. It cannot hide other apps from screen recording. The sidebar timer tracks 25 or 5 minutes. Use Settings → General to back up preferences on this PC.
+
+**Share a split** · Copy the text from a template preview into Workspaces → Share a split on another PC. It contains the ratio only. Window titles, paths and local settings stay on the original device.
 
 - **Ctrl+K** in Settings finds open windows, saved layouts, actions and settings. Use the arrow keys and Enter to choose or Escape to close.
 - **General → Workspace presets** switches between Compact, Deep work and Present. Restore your initial appearance in the same settings session.
-- **Windows → Saved layouts** filters by name or app. Star favorites on this PC. Replacing or deleting a layout asks for confirmation.
+- **Workspaces → Saved layouts** filters by name or app. Star favorites on this PC. Replacing or deleting a layout asks for confirmation.
 - Click a window tile to edit its settings without switching apps. Choose **Bring to front** to focus it.
 
-## Quick Pair in 2.0.7
+## Quick Pair
 
-Open **Settings → Windows** in Strip mode. On one display choose two unpinned windows, drag the divider to choose a split between 25% and 75% or use a preset, then select **Pair windows**. Swap exchanges the selections. Undo with the default Ctrl+Alt+U. Save the result in **Saved layouts** below the strip.
+Open **Home** in Strip mode. On one display choose two unpinned windows, drag the divider to choose a split between 25% and 75% or use a preset, then select **Pair windows**. Swap exchanges the selections. Undo with the default Ctrl+Alt+U. Save the result in **Workspaces**.
 
 [Try the interactive workspace](https://striderwm.vercel.app/#play) · [Split-screen guide](https://striderwm.vercel.app/guides/split-screen-windows/) · [Restore a saved layout](https://striderwm.vercel.app/guides/save-window-layouts/)
 
@@ -73,7 +81,7 @@ Open **Settings → Windows** in Strip mode. On one display choose two unpinned 
 | **Display profiles** (beta) | Remember an arrangement for a set of screens; plugging the same screens in again restores it. |
 | **Attention** | A window that flashes its taskbar button gets a red dot in the island, a badge in settings and a notice; `CapsLock+G` / `Ctrl+Alt+G` goes to it. |
 | **Focus mode** | `CapsLock+/` / `Ctrl+Alt+Shift+F` centres the window at a comfortable width and dims everything else; again to leave. |
-| **Windows page** | Select a window to change its width, pin it, move it, stack it or create a rule. Choose Bring to front to switch to it. |
+| **Home** | Select a window to change its width, pin it, move it, stack it or create a rule. Choose Bring to front to switch to it. |
 | **Keymap presets** | One click for Default, Vim (`H J K L`), niri-style or PaperWM-style shortcuts. |
 | **Touchpad swipes** (experimental, off by default) | Three- and four-finger swipes on a precision touchpad: pan the strip, overview, move windows, bento. Parked for 2.0: it needs Windows' own three- and four-finger swipes set to "Nothing", and it hasn't had a final hardware test. Two-finger scrolling with `Ctrl+Alt` held works everywhere. |
 | **Floating** | Dialogs, tool windows and pop-ups float on top automatically. Any window can be floated out of the strip and back. |
@@ -86,7 +94,7 @@ Open **Settings → Windows** in Strip mode. On one display choose two unpinned 
 
 ## Install
 
-1. Download and run [Strider_2.0.7_x64-setup.exe](https://striderwm.vercel.app/downloads/Strider_2.0.7_x64-setup.exe) for Windows x64. It installs for your account only (no admin rights) into
+1. Download and run [Strider_2.0.8_x64-setup.exe](https://striderwm.vercel.app/downloads/Strider_2.0.8_x64-setup.exe) for Windows x64. It installs for your account only (no admin rights) into
    `%LOCALAPPDATA%\Strider\` and adds a **Strider** shortcut to the Start menu.
 2. Strider starts in the **tray** (bottom-right of the taskbar), and your open windows line up on the strip.
 3. From now on it starts with Windows automatically. Turn that off in **Settings → General → Startup** if you prefer.
@@ -97,7 +105,7 @@ Requirements: Windows 10 (1809+) or Windows 11, x64. WebView2 (included in Windo
 
 On first run, Settings opens a short tour. Open two apps to try scrolling and Bento, then save the arrangement. To upgrade, exit Strider from the tray and run the 2.0.7 installer. Your settings stay in your Windows profile.
 
-To check the download, run `Get-FileHash .\Strider_2.0.7_x64-setup.exe -Algorithm SHA256` in PowerShell and compare the result with the [published SHA-256 checksum](https://striderwm.vercel.app/downloads/SHA256SUMS.txt).
+To check the download, run `Get-FileHash .\Strider_2.0.8_x64-setup.exe -Algorithm SHA256` in PowerShell and compare the result with the [published SHA-256 checksum](https://striderwm.vercel.app/downloads/SHA256SUMS.txt).
 
 ### Pricing and licence
 
@@ -142,9 +150,9 @@ Release manifests are in [packaging/winget](packaging/winget) and [packaging/sco
 | `/` | Focus mode | `Enter` | Float / unfloat |
 | `=` / `-` / `0` | Taller / shorter / equal heights | `1`…`9`, `Home`, `End` | Jump to a window |
 
-Hold `CapsLock` on its own to see the list on screen. Turn the CapsLock key off in Settings → Hotkeys if you need Caps Lock as it was.
+Hold `CapsLock` on its own to see the list on screen. Turn the CapsLock key off in Shortcuts if you need Caps Lock as it was.
 
-**Ctrl+Alt shortcuts** work too, and can all be changed (or set to a Vim, niri or PaperWM preset) in **Settings → Hotkeys**. If Windows or another app already uses a combination, Strider tells you and keeps the previous one. If a *default* is taken, it adds `Win`, and takes the default back as soon as it is free.
+**Ctrl+Alt shortcuts** work too, and can all be changed (or set to a Vim, niri or PaperWM preset) in **Shortcuts**. If Windows or another app already uses a combination, Strider tells you and keeps the previous one. If a *default* is taken, it adds `Win`, and takes the default back as soon as it is free.
 
 | Keys | Action |
 |---|---|
@@ -186,15 +194,16 @@ With the mouse, you can:
 
 | Page | What's there |
 |---|---|
-| **General** | Start with Windows, pause, restore layout, gaps, alignment (nearest edge or centre), keep original height, wheel panning, touchpad swipes, width presets, animation speed |
-| **Windows** | Your strips live, with each app's icon: click a window to shape it (width, pin, move, stack, full width, next display, app rule); saved layouts |
-| **Look** | Your Windows accent colour, focus border (colour, thickness), dim inactive (amount), dot island on/off and its full style |
-| **Hotkeys** | The CapsLock key and its list, keymap presets, and every Ctrl+Alt shortcut with conflict detection |
-| **Zones** | Pick the zone layout (with live previews) or a custom grid, and whether Shift is needed to pick a zone while dragging |
-| **Rules** | Per-app rules (float, width, slot, pin left/right), one-click app chips, and the list of windows that float automatically |
-| **Displays** | Turn Strider on or off for each connected display; display profiles (beta) |
-| **Licence** | Trial status, buy, enter or deactivate a key, support |
-| **About** | Version, status, support email, bug report, automation help and "bring back off-screen windows" |
+| **Settings → General** | Start with Windows, pause, restore layout, gaps, alignment (nearest edge or centre), keep original height, wheel panning, touchpad swipes, width presets, animation speed |
+| **Workspaces** | Saved layouts, app startup, pinned workspace, favourites, pair templates and shared splits |
+| **Home** | Your strips live, with each app's icon: click a window to shape it (width, pin, move, stack, full width, next display, app rule), Focus and Timeline |
+| **Appearance** | Your Windows accent colour, focus border (colour, thickness), dim inactive (amount), dot island on/off and its full style |
+| **Shortcuts** | The CapsLock key and its list, keymap presets, and every Ctrl+Alt shortcut with conflict detection |
+| **Layouts** | Pick the zone layout (with live previews) or a custom grid, and whether Shift is needed to pick a zone while dragging |
+| **Automation → Rules** | Per-app rules (float, width, slot, pin left/right), one-click app chips, and the list of windows that float automatically |
+| **Automation → Displays** | Turn Strider on or off for each connected display; display profiles (beta) |
+| **Settings → Licence** | Trial status, buy, enter or deactivate a key, support |
+| **Settings → About** | Version, status, support email, bug report, automation help and "bring back off-screen windows" |
 
 The sidebar search finds a page by what's on it ("trial", "gap", "zones").
 
@@ -281,9 +290,9 @@ Debug builds can switch back to the mock store with the environment variable `ST
 | Problem | What to do |
 |---|---|
 | A window disappeared | Tray → *Bring back off-screen windows*, or run `strider-app.exe --rescue`. Quitting Strider also puts every window back. |
-| A shortcut does nothing | Settings → Hotkeys shows any shortcut another app has taken. Pick another, or use the CapsLock version of it. |
-| I need Caps Lock as it was | Use `Shift+CapsLock`, or turn the CapsLock key off in Settings → Hotkeys. |
-| An app won't sit in the strip properly | Settings → Rules: make it always float, or give it a fixed width. |
+| A shortcut does nothing | Shortcuts shows any shortcut another app has taken. Pick another, or use the CapsLock version of it. |
+| I need Caps Lock as it was | Use `Shift+CapsLock`, or turn the CapsLock key off in Shortcuts. |
+| An app won't sit in the strip properly | Automation → Rules: make it always float, or give it a fixed width. |
 | A game or video moved | It shouldn't: true fullscreen is left alone. If an app fakes fullscreen, add a "float" rule for it. |
 | Strider stopped arranging windows | Check the tray menu isn't on *Paused*, and that Settings → Licence shows an active trial or licence. |
 | Touchpad swipes don't work | They're experimental: turn them on in Settings → General, and set Windows' three- and four-finger swipes to "Nothing" (Windows Settings → Bluetooth & devices → Touchpad). |
@@ -460,6 +469,7 @@ Every change is tested at three levels before it ships.
 
 | Version | Date | Highlights |
 |---|---|---|
+| **2.0.8** | 13 December 2026 | Redesigned desktop, pinned workspaces, six templates, command bar, Smart Snap, Timeline and local backup |
 | **2.0.7** | 12 December 2026 | Adjustable Quick Pair, Ctrl+K search, layout favorites, workspace presets, interactive web preview and installation guides. |
 | **2.0.6** | 8 December 2026 | First-run tour and saved layouts from the tray. |
 | **2.0.5** | 8 December 2026 | Windows identification fix for trial and licence activation. |

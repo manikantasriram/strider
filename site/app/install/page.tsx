@@ -18,9 +18,9 @@ export default function Install() {
     <p>From your Downloads folder, run this in PowerShell.</p>
     <pre style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}><code>{'Get-FileHash .\\Strider_'+APP_VERSION+'_x64-setup.exe -Algorithm SHA256'}</code></pre>
     <h2>2. Start with two apps</h2>
-    <p>Run the verified installer. Open a browser and a document on the same monitor. Find Strider in the system tray and open Settings → Windows. Start in Strip mode with both windows unpinned.</p>
+    <p>Run the verified installer. Open a browser and a document on the same monitor. Find Strider in the system tray and open Home. Start in Strip mode with both windows unpinned.</p>
     <h2>3. Make room for your work</h2>
-    <p>Choose the document on the left and the browser on the right. Choose Wide left and click Pair windows. Press Ctrl+Alt+U to undo with the default shortcuts, or <a href="/guides/save-window-layouts/">save this arrangement</a> below the strip.</p>
+    <p>Choose the document on the left and the browser on the right. Choose Wide left and click Pair windows. Press Ctrl+Alt+U to undo with the default shortcuts, or <a href="/guides/save-window-layouts/">save this arrangement</a> under Workspaces.</p>
     <p>All features are free for {TRIAL_DAYS} days from first launch. There’s no automatic charge. <a href="/#pricing">Keep using Strider for ${PRICE} once.</a></p>
   </LegalPage>;
 }
