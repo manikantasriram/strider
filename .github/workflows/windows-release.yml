@@ -1,25 +1,139 @@
 name: Windows installer
 on:
   workflow_dispatch:
+  push:
+    branches: [develop]
+    paths: ['.github/workflows/windows-release.yml', 'strider-workspace-207.patch']
 permissions:
   contents: read
+env:
+  PATCH_SHA: 4f785b9feefdf24e898444accc3e1c9aea034d629b456ee4f9e4bc2fa072ebc0
+  INSTALLER: Strider_2.0.7_x64-setup.exe
 jobs:
   build:
     runs-on: windows-latest
+    timeout-minutes: 40
+    outputs:
+      stage: ${{ steps.prepare.outputs.stage }}
     steps:
-      - uses: actions/checkout@v4
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - name: Verify and prepare the workspace update
+        id: prepare
+        shell: bash
+        run: |
+          if test -f strider-workspace-207.patch; then
+            echo "$PATCH_SHA  strider-workspace-207.patch" | sha256sum -c -
+            git apply --index strider-workspace-207.patch
+            git diff --cached --check
+            echo 'stage=yes' >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/setup-node@v6
         with:
           node-version: 22
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target/release/deps
+            target/release/.fingerprint
+            target/release/build
+          key: desktop-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}-v2
       - run: cargo test --locked -p strider-core -p strider-layout -p strider-platform
       - run: npm ci
         working-directory: app
       - run: npm run tauri -- build
         working-directory: app
+      - run: cargo build --release --locked -p strider-testwin
+      - name: Collect the Windows build and desktop test harness
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Path test-package | Out-Null
+          Copy-Item target/release/bundle/nsis/$env:INSTALLER test-package
+          Copy-Item target/release/strider-app.exe,target/release/strider-testwin.exe,scripts/desktop-e2e.cjs test-package
+          Get-FileHash test-package/$env:INSTALLER
       - uses: actions/upload-artifact@v4
         with:
           name: strider-windows-installer
           path: target/release/bundle/nsis/*_x64-setup.exe
           if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: desktop-test-package
+          path: test-package
+          retention-days: 2
+          if-no-files-found: error
+  installed:
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Prepare the installed app test
+        if: needs.build.outputs.stage == 'yes'
+        shell: bash
+        run: |
+          echo "$PATCH_SHA  strider-workspace-207.patch" | sha256sum -c -
+          git apply --index strider-workspace-207.patch
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v4
+        with:
+          name: desktop-test-package
+          path: test-package
+      - name: Exercise a same-version reinstall and the installed WebView
+        shell: pwsh
+        run: |
+          npm install --prefix test-package --no-save --ignore-scripts --no-audit --no-fund playwright-core@1.56.1
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Copy-Item (Get-Command node.exe).Source test-package
+          ./scripts/test-installed.ps1 -Build test-package
+  stage:
+    needs: [build, installed]
+    if: github.ref == 'refs/heads/develop' && needs.build.outputs.stage == 'yes'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: strider-windows-installer
+          path: candidate
+      - name: Stage the tested binary, application sources and checksums on develop
+        run: |
+          echo "$PATCH_SHA  strider-workspace-207.patch" | sha256sum -c -
+          git apply --index strider-workspace-207.patch
+          git rm strider-workspace-207.patch
+          python - <<'PY'
+          from pathlib import Path
+          import hashlib, os
+          exe = os.environ["INSTALLER"]
+          path = Path("site/public/downloads") / exe
+          old = hashlib.sha256(path.read_bytes()).hexdigest()
+          new = (Path("candidate") / exe).read_bytes()
+          assert len(new) > 500000 and new.startswith(b"MZ")
+          digest = hashlib.sha256(new).hexdigest()
+          assert digest != old
+          for manifest in [path.with_name("SHA256SUMS.txt"), Path("packaging/scoop/strider.json"), Path("packaging/winget/ManikantaSriram.Strider.installer.yaml")]:
+              original = manifest.read_text()
+              assert original.lower().count(old) == 1
+              manifest.write_text(original.replace(old, digest).replace(old.upper(), digest.upper()))
+          path.write_bytes(new)
+          print(exe, digest)
+          PY
+          git add packaging/scoop packaging/winget site/public/downloads
+          git diff --cached --check
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'Ship tested 2.0.7 workspace controls, search, presets and updated installer checksums'
+          git push origin HEAD:refs/heads/develop
