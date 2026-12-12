@@ -43,8 +43,6 @@ jobs:
               '{"autostartInitialized":true,"tourDone":true,"hintShown":true}' | Set-Content "$env:STRIDER_HOME\settings.json" -Encoding Ascii
           '@
           $harness = $harness.Replace('    $sample = Start-Process', $profileSetup + [Environment]::NewLine + '    $sample = Start-Process')
-          $harness = $harness.Replace(' -PassThru -Wait -RedirectStandardOutput', ' -PassThru -RedirectStandardOutput')
-          $harness = $harness.Replace('    Get-Content "$log.out"', '    if (!$runner.WaitForExit(65000)) { Stop-Process -Id $runner.Id; Start-Sleep -Seconds 2 }' + [Environment]::NewLine + '    Get-Content "$log.out"')
           $harness = $harness.Replace('            Get-ScheduledTaskInfo', '            Get-ChildItem -Path "$env:PUBLIC\Documents\*\test-package\test-output.txt*" | ForEach-Object { Get-Content $_.FullName }' + [Environment]::NewLine + '            Get-ScheduledTaskInfo')
           $harness = $harness.Replace('AddMinutes(3)','AddMinutes(2)')
           # PowerShell -Wait also waits on the new Notepad descendant. Wait on
