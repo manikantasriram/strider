@@ -12,7 +12,7 @@ import './launch.css';
 const dmSans = DM_Sans({ subsets: ['latin'], display: 'swap', variable: '--font-sans' });
 const mono = JetBrains_Mono({ subsets: ['latin'], display: 'swap', variable: '--font-mono', weight: ['400', '500'] });
 
-const title = 'Strider | Scrolling Window Manager for Windows 10 and 11';
+const title = 'Strider for Windows 11 & 10 | Scrolling Window Manager';
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),

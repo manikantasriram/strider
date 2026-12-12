@@ -17,8 +17,8 @@ export function Logo() {
 const NAV = [
   ['How it works', '/#how'],
   ['Features', '/#features'],
+  ['Live demo', '/#demo'],
   ['Shortcuts', '/#shortcuts'],
-  ['Pricing', '/#pricing'],
   ['Guide', '/guide/'],
   ['FAQ', '/#faq'],
 ] as const;
@@ -57,7 +57,7 @@ const FOOT: { title: string; links: [string, string][] }[] = [
     title: 'Product',
     links: [
       ['Download', '/#get'],
-      ['Pricing', '/#pricing'],
+      ['Shortcuts', '/#shortcuts'],
       ['Features', '/#features'],
       ['Release notes', '/release-notes/'],
     ],

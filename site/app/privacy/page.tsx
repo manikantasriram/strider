@@ -103,7 +103,7 @@ export default function Privacy() {
         </li>
         <li>
           We count page views with Vercel Web Analytics and measure how fast pages load with Vercel Speed Insights. Both work without cookies and
-          do not identify you. Addresses are recorded without any query string, so a licence key in an address can never reach them.
+          do not identify you. We remove query strings and fragments from analytics URLs. Visits to the installation checklist help estimate download interest. When interaction counts are enabled, we also count clicks on the demo, installer and checkout. These counts do not tell us whether you installed Strider.
         </li>
       </ul>
 

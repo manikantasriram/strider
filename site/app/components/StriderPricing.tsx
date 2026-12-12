@@ -3,7 +3,7 @@ import { CHECKOUT_URL, DOWNLOAD_URL, PRICE, PROVIDER, TRIAL_DAYS } from '../site
 import RegionalPricing from './RegionalPricing';
 
 const benefits = [
-  'Scrolling strip, Bento Grid and custom zones',
+  'Quick Pair, scrolling strip, Bento Grid and custom zones',
   'Saved layouts, shortcuts and window search',
   'All updates throughout version 2.x',
 ];
@@ -22,11 +22,11 @@ export default function StriderPricing() {
           <div className="offer-actions">
             {CHECKOUT_URL && (
               <a className="btn btn-primary" href={CHECKOUT_URL}>
-                <KeyRound aria-hidden /> Buy Personal licence
+                <KeyRound aria-hidden /> Buy licence for ${PRICE}
               </a>
             )}
             <a className={`btn ${CHECKOUT_URL ? '' : 'btn-primary'}`} href={DOWNLOAD_URL}>
-              <ArrowDownToLine aria-hidden /> Try free for {TRIAL_DAYS} days
+              <ArrowDownToLine aria-hidden /> Download · {TRIAL_DAYS} days free
             </a>
           </div>
           <p className="offer-download-note">Windows 10/11 x64 · No card needed for the trial</p>

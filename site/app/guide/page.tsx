@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { LegalPage } from '../components/Chrome';
-import { SUPPORT_EMAIL, TRIAL_DAYS } from '../site';
+import { APP_VERSION, SUPPORT_EMAIL, TRIAL_DAYS } from '../site';
 
 export const metadata: Metadata = {
   title: 'User guide',
@@ -35,7 +35,7 @@ export default function Guide() {
       <p>You need Windows 10 (version 1809 or later) or Windows 11 on a 64-bit PC. Everything is free for {TRIAL_DAYS} days.</p>
 
       <p>Strider’s installer is unsigned, so Windows may display a SmartScreen warning. You can verify the file against the published checksum.</p>
-      <p>Compare the installer’s SHA-256 with the <a href="/downloads/SHA256SUMS.txt">published checksum</a>. In PowerShell, run <code>Get-FileHash .\Strider_2.0.6_x64-setup.exe -Algorithm SHA256</code>.</p>
+      <p>Compare the installer’s SHA-256 with the <a href="/downloads/SHA256SUMS.txt">published checksum</a>. In PowerShell, run <code>Get-FileHash .\Strider_{APP_VERSION}_x64-setup.exe -Algorithm SHA256</code>.</p>
 
       <h2 id="strip">2. The strip</h2>
       <p>
@@ -48,6 +48,10 @@ export default function Guide() {
         <li>Pan with the mouse: hold <code>Ctrl+Alt</code> and turn the wheel. The strip settles on the nearest window.</li>
         <li>Each display and each virtual desktop has its own strip. <code>CapsLock+M</code> sends a window to the next display.</li>
       </ul>
+
+      <h3 id="quick-pair">Pair two windows</h3>
+      <p>In Strip mode, go to Settings → Windows. Pick two unpinned windows on the same display. Select Wide left, Equal or Wide right, then Pair windows. Swap reverses the choices. Press Ctrl+Alt+U to undo the last change with the default bindings.</p>
+      <p><a href="/guides/split-screen-windows/">See the split-screen walkthrough</a> or <a href="/guides/save-window-layouts/">save and restore this arrangement</a>.</p>
 
       <h2 id="widths">3. Widths</h2>
       <p>

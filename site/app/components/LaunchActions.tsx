@@ -13,7 +13,7 @@ export default function LaunchActions({ downloadUrl, checkoutUrl, location = 'he
       whileTap={reduced === false ? { scale: .98 } : undefined}
       transition={{ type: 'spring', stiffness: 480, damping: 33 }}>
       <ArrowDownToLine aria-hidden="true" />
-      Try free for {TRIAL_DAYS} days
+      Download · {TRIAL_DAYS} days free
     </motion.a>
   );
   const buy = checkoutUrl && (

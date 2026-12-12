@@ -79,17 +79,17 @@ export function mountHeroRenderer(host: HTMLDivElement, canvas: HTMLCanvasElemen
     {
       points: [[-5.9, -1.7, -.3], [-3.6, -1.9, 0], [-1.7, -1.45, .4], [.1, -.5, .75], [2.3, 1.2, .2], [3.9, 1.85, -.1], [6.0, 1.5, -.5]],
       width: 1.0,
-      colors: ['#163d45', '#7cddd0', '#547b97'],
+      colors: ['#241552', '#adb4ff', '#8763f4'],
     },
     {
       points: [[-5.4, -2.3, -.55], [-3.4, -2.25, -.3], [-1.1, -1.9, .17], [.85, -.83, .40], [2.75, .75, .04], [4.15, 1.4, -.3], [5.8, 1.1, -.65]],
       width: .66,
-      colors: ['#0b2c37', '#469e9d', '#344e91'],
+      colors: ['#381c70', '#7558e3', '#ff9a95'],
     },
     {
       points: [[-5.7, 1.88, -.8], [-3.9, 1.95, -.63], [-1.8, 1.15, -.45], [.25, -.2, -.48], [2.35, -.92, -.17], [4.0, -1.05, .1], [5.7, -.45, -.1]],
       width: .64,
-      colors: ['#123146', '#6389c2', '#599f9e'],
+      colors: ['#232051', '#8495ff', '#ffb398'],
     },
   ] satisfies { points: Array<[number, number, number]>; width: number; colors: [string, string, string] }[];
   const geometry = paths.map(({ points, width, colors }) => {
@@ -104,6 +104,7 @@ export function mountHeroRenderer(host: HTMLDivElement, canvas: HTMLCanvasElemen
   let pointerX = 0;
   let pointerY = 0;
   let lastFrame = 0;
+  let settleAt = 0;
 
   function render(now: number) {
     frame = 0;
@@ -114,13 +115,14 @@ export function mountHeroRenderer(host: HTMLDivElement, canvas: HTMLCanvasElemen
     sculpture.rotation.x += ((pointerY * .11) - sculpture.rotation.x) * easing;
     sculpture.rotation.y += ((pointerX * .13) - sculpture.rotation.y) * easing;
     sculpture.position.x += ((pointerX * .22) - sculpture.position.x) * easing;
-    sculpture.position.y = Math.sin(now * .00058) * .06;
+    sculpture.position.y += (pointerY * .13 - sculpture.position.y) * easing;
     renderer.render(scene, camera);
     if (!host.dataset.webgl) host.dataset.webgl = 'true';
-    frame = requestAnimationFrame(render);
+    if (now < settleAt) frame = requestAnimationFrame(render);
   }
 
   function sync() {
+    settleAt = performance.now() + 720;
     if (visible && !document.hidden && !lost) {
       if (!frame) {
         lastFrame = 0;
@@ -151,10 +153,12 @@ export function mountHeroRenderer(host: HTMLDivElement, canvas: HTMLCanvasElemen
     if (!bounds.width || !bounds.height) return;
     pointerX = (event.clientX - bounds.left) / bounds.width * 2 - 1;
     pointerY = (event.clientY - bounds.top) / bounds.height * 2 - 1;
+    sync();
   }
   function leave() {
     pointerX = 0;
     pointerY = 0;
+    sync();
   }
   function loseContext(event: Event) {
     event.preventDefault();
