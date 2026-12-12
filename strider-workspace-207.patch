@@ -1,0 +1,1222 @@
+diff --git a/README.md b/README.md
+index 040ca9cc5d7d633d9a8b5a4ead84a56ff94b0419..68e80788ff6fa4c731e25fa74254d86f19a72e40 100644
+--- a/README.md
++++ b/README.md
+@@ -11,9 +11,18 @@ Version **2.0.7** · Built by [Manikanta Sriram](https://manikantasriram.vercel.
+ 
+ ---
+ 
++## Workspace update · 2.0.7
++
++The workspace refresh keeps the 2.0.7 version. To identify the new build, check for the **Ctrl+K** search control in Settings. For a manual update, quit Strider in the tray, download the current installer and run it again. Choose reinstall if prompted. Compare the file against the latest SHA-256 before installing. Version-based package managers may skip a same-version refresh.
++
++- **Ctrl+K** in Settings finds open windows, saved layouts, actions and settings. Use the arrow keys and Enter to choose or Escape to close.
++- **General → Workspace presets** switches between Compact, Deep work and Present. Restore your initial appearance in the same settings session.
++- **Windows → Saved layouts** filters by name or app. Star favorites on this PC. Replacing or deleting a layout asks for confirmation.
++- Click a window tile to edit its settings without switching apps. Choose **Bring to front** to focus it.
++
+ ## Quick Pair in 2.0.7
+ 
+-Open **Settings → Windows** in Strip mode. On one display choose two unpinned windows, pick Wide left, Equal or Wide right and select **Pair windows**. Swap exchanges the selections. Undo with the default Ctrl+Alt+U. Save the result in **Saved layouts** below the strip.
++Open **Settings → Windows** in Strip mode. On one display choose two unpinned windows, drag the divider to choose a split between 25% and 75% or use a preset, then select **Pair windows**. Swap exchanges the selections. Undo with the default Ctrl+Alt+U. Save the result in **Saved layouts** below the strip.
+ 
+ [Try the interactive workspace](https://striderwm.vercel.app/#play) · [Split-screen guide](https://striderwm.vercel.app/guides/split-screen-windows/) · [Restore a saved layout](https://striderwm.vercel.app/guides/save-window-layouts/)
+ 
+diff --git a/app/src-tauri/src/main.rs b/app/src-tauri/src/main.rs
+index c2a5a7aa2583ae09a47f657c64051f8882f56a57..6d0b87adeec39dd36aea71855fd3d5814f718efc 100644
+--- a/app/src-tauri/src/main.rs
++++ b/app/src-tauri/src/main.rs
+@@ -420,7 +420,7 @@ fn open_settings_at(app: &AppHandle, page: Option<&str>) {
+     let maximized = page.is_some() || lock(&app.state::<StriderApp>().settings).tour_done;
+     let built = WebviewWindowBuilder::new(app, "settings", WebviewUrl::App(url.into()))
+         .title("Strider settings")
+-        .inner_size(780.0, 640.0)
++        .inner_size(920.0, 680.0)
+         .min_inner_size(640.0, 520.0)
+         .center()
+         // Keep the first-run tour compact so other windows are visible behind it.
+@@ -672,8 +672,8 @@ fn pair_windows(
+ ) -> Result<bool, String> {
+     let left: isize = left.parse().map_err(|_| "Unknown left window")?;
+     let right: isize = right.parse().map_err(|_| "Unknown right window")?;
+-    if left == right || !matches!(percent, 33 | 50 | 67) {
+-        return Err("Choose two different windows and a valid split.".into());
++    if left == right || !(25..=75).contains(&percent) {
++        return Err("Choose different windows and a split between 25% and 75%.".into());
+     }
+     let op = strider_core::WinOp::Pair { right, percent };
+     state
+diff --git a/app/src/App.jsx b/app/src/App.jsx
+index 5096405a95bf49c8c32aa08c0fdc72593217b502..693e041c584992f3b2db97277054783d1441faf9 100644
+--- a/app/src/App.jsx
++++ b/app/src/App.jsx
+@@ -3,9 +3,12 @@ import { AnimatePresence, MotionConfig, motion } from 'motion/react'
+ import {
+   AlignCenter, AppWindow, ArrowLeft, ArrowRight, Columns2, Info, KeyRound, Keyboard, LayoutDashboard, ListChecks,
+   Mail, Maximize2, Monitor, MonitorUp, Palette, PanelLeft, PanelRight, PanelsTopLeft, Pin, RefreshCw, Search,
+-  SlidersHorizontal, SquareSplitHorizontal, Ungroup,
++  SlidersHorizontal, SquareSplitHorizontal, Ungroup, ArrowLeftRight, Undo2,
++  LayoutGrid, Star, X, PanelTop, Scan, BookOpen,
+ } from 'lucide-react'
+ import { api, isTauri, showWindow } from './api'
++import QuickFind from './QuickFind'
++import { layoutKey, readFavorites, orderedLayouts, matches, appName, focusedId, profiles, activeProfile, appearance } from './workspace'
+ 
+ // One spring for the whole app: quick, settles without a wobble (macOS feel).
+ const SPRING = { type: 'spring', stiffness: 460, damping: 38, mass: 0.9 }
+@@ -13,8 +16,8 @@ const SPRING = { type: 'spring', stiffness: 460, damping: 38, mass: 0.9 }
+ // Sidebar like macOS System Settings: groups, coloured icon tiles, and
+ // keywords so the search box finds a page by what's on it.
+ const PAGES = [
+-  { id: 'general', label: 'General', icon: SlidersHorizontal, color: '#8e8e93', group: 'Strider', keys: 'startup pause gap animation width presets scroll restore layout height' },
+-  { id: 'windows', label: 'Windows', icon: AppWindow, color: '#0a84ff', group: 'Strider', keys: 'live strip columns focus pin move stack width float arrange control' },
++  { id: 'general', label: 'General', icon: SlidersHorizontal, color: '#8e8e93', group: 'Strider', keys: 'startup pause gap animation width presets scroll restore layout height appearance profile compact present deep work' },
++  { id: 'windows', label: 'Windows', icon: AppWindow, color: '#0a84ff', group: 'Strider', keys: 'live strip columns focus pin move stack width float arrange control pair layout saved favorite favourite split ratio bento undo' },
+   { id: 'look', label: 'Look', icon: Palette, color: '#ff375f', group: 'Strider', keys: 'border colour color dim indicator island dots theme' },
+   { id: 'hotkeys', label: 'Hotkeys', icon: Keyboard, color: '#5e5ce6', group: 'Strider', keys: 'shortcuts keys keyboard combo overview search' },
+   { id: 'zones', label: 'Zones', icon: LayoutDashboard, color: '#30b0c7', group: 'Layout', keys: 'fancyzones grid snap drag layout priority' },
+@@ -86,12 +89,17 @@ export default function App() {
+   // The app opens settings at index.html#license when the trial ends.
+   const [page, setPage] = useState(() => {
+     const h = window.location.hash.slice(1)
+-    return PAGES.some((p) => p.id === h) ? h : 'general'
++    return PAGES.some((p) => p.id === h) ? h : 'windows'
+   })
+   const [license, setLicense] = useState(null)
+-  const [query, setQuery] = useState('')
+-  const q = query.trim().toLowerCase()
+-  const shown = q ? PAGES.filter((p) => `${p.label} ${p.keys}`.toLowerCase().includes(q)) : PAGES
++  const [searchOpen, setSearchOpen] = useState(false)
++  const [revision, setRevision] = useState(0)
++  const [previousLook, setPreviousLook] = useState(null)
++  const content = useRef(null)
++  const savedSettings = useRef(null)
++  const currentSettings = useRef(null)
++  const writing = useRef(false)
++  const pending = useRef(null)
+   const [error, setError] = useState(null)
+   const [status, setStatus] = useState('')
+   const timer = useRef(null)
+@@ -99,6 +107,7 @@ export default function App() {
+   useEffect(() => {
+     api.getState()
+       .then((s) => {
++        savedSettings.current = currentSettings.current = s.settings
+         setBoot(s)
+         setSettings(s.settings)
+         setReport(s.report)
+@@ -106,7 +115,7 @@ export default function App() {
+         setAutostart(s.autostart)
+       })
+       .catch((e) => setError(String(e)))
+-    api.licenseStatus().then(setLicense).catch(() => {})
++    api.licenseStatus().then(setLicense).catch(e => setError(String(e)))
+     const offs = [
+       api.onPausedChanged(setPaused),
+       api.onLicenseChanged(setLicense),
+@@ -115,37 +124,72 @@ export default function App() {
+     return () => offs.forEach((off) => off())
+   }, [])
+ 
+-  async function apply(next) {
+-    setStatus('Applying…')
+-    try {
+-      const res = await api.applySettings(next)
+-      setSettings(res.settings)
+-      setReport(res.report)
+-      setError(null)
+-      setStatus('Saved')
+-    } catch (e) {
+-      setError(String(e))
+-      setStatus('')
++  useEffect(() => {
++    const keys = event => {
++      if (!event.ctrlKey || event.altKey || event.shiftKey || event.key.toLowerCase() !== 'k') return
++      event.preventDefault()
++      if (!event.repeat && !document.querySelector('.tour-dialog[open]')) setSearchOpen(open => !open)
+     }
+-  }
++    window.addEventListener('keydown', keys)
++    return () => window.removeEventListener('keydown', keys)
++  }, [])
++  useEffect(() => { content.current?.scrollTo({ top: 0, behavior: 'instant' }) }, [page])
+ 
+-  // Every change applies live. Debounced, so dragging a slider doesn't send
+-  // dozens of updates.
++  // Send one request at a time. Older replies must never roll back a slider
++  // or switch the user changed while a previous operation was pending.
++  async function flush() {
++    if (writing.current) return
++    writing.current = true
++    try {
++      while (pending.current) {
++        const next = pending.current
++        pending.current = null
++        setStatus('Applying…')
++        try {
++          const res = await api.applySettings(next)
++          savedSettings.current = res.settings
++          setReport(res.report)
++          if (currentSettings.current === next) {
++            currentSettings.current = res.settings
++            setSettings(res.settings)
++            setError(null)
++            setStatus('Saved')
++          }
++        } catch (e) {
++          if (currentSettings.current === next) {
++            currentSettings.current = savedSettings.current
++            setSettings(savedSettings.current)
++            setError(String(e))
++            setStatus('')
++          }
++        }
++      }
++    } finally { writing.current = false }
++  }
+   function update(patch, { now = false } = {}) {
+-    const next = { ...settings, ...patch }
++    const next = { ...currentSettings.current, ...patch }
++    currentSettings.current = next
+     setSettings(next)
+     clearTimeout(timer.current)
+-    timer.current = setTimeout(() => apply(next), now ? 0 : 150)
++    pending.current = null
++    if (now) { pending.current = next; flush() }
++    else timer.current = setTimeout(() => { pending.current = next; flush() }, 150)
+   }
+ 
+   // Your Windows accent colour, unless turned off on the Look page.
+   useEffect(() => {
+     const root = document.documentElement.style
+     const c = boot?.systemAccent
+-    if (c && settings?.useSystemAccent !== false) {
++    if (c && /^#[0-9a-f]{6}$/i.test(c) && settings?.useSystemAccent !== false) {
++      const [r, g, b] = c.slice(1).match(/../g).map(part => {
++        const v = parseInt(part, 16) / 255
++        return v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4
++      })
++      root.setProperty('--accent-ink', .2126 * r + .7152 * g + .0722 * b > .179 ? '#000' : '#fff')
+       root.setProperty('--accent', c)
+       root.setProperty('--accent-soft', `color-mix(in srgb, ${c} 20%, transparent)`)
+     } else {
++      root.removeProperty('--accent-ink')
+       root.removeProperty('--accent')
+       root.removeProperty('--accent-soft')
+     }
+@@ -155,8 +199,10 @@ export default function App() {
+   // Show the window only once the first real frame is painted: no white
+   // flash and no half-drawn page.
+   useEffect(() => {
+-    if (ready || (error && !settings)) requestAnimationFrame(() => requestAnimationFrame(() => showWindow()))
+-  }, [ready, error, settings])
++    if (!ready && !error) return
++    let frame = requestAnimationFrame(() => { frame = requestAnimationFrame(showWindow) })
++    return () => cancelAnimationFrame(frame)
++  }, [ready, Boolean(error && !ready)])
+ 
+   if (error && !settings) {
+     return <div className="fatal"><h1>Strider</h1><p>{error}</p></div>
+@@ -175,23 +221,21 @@ export default function App() {
+             <div className="brand-name">Strider</div>
+             <div className="brand-sub">
+               <span className={`dot ${license && !license.allowed ? 'warn' : paused ? 'off' : ''}`} aria-hidden />
+-              {license && !license.allowed ? 'Trial ended' : paused ? 'Paused' : `Tiling ${report.windows} window${report.windows === 1 ? '' : 's'}`}
++              {license && !license.allowed ? 'Trial ended' : paused ? 'Paused' : 'Tiling active'}
+             </div>
+           </div>
+         </div>
+-        <label className="search">
+-          <Search size={14} aria-hidden />
+-          <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search" aria-label="Search settings" />
+-        </label>
+-        {shown.length === 0 && <div className="nav-empty">No results</div>}
+-        {shown.map((p, i) => (
++        <button className="search find-trigger" aria-label="Quick search" aria-keyshortcuts="Control+k" onClick={() => setSearchOpen(true)}>
++          <Search size={15} aria-hidden/> Search <kbd>Ctrl K</kbd>
++        </button>
++        {PAGES.map((p, i) => (
+           <div key={p.id} style={{ display: 'contents' }}>
+-            {!query && (i === 0 || shown[i - 1].group !== p.group) && <div className="nav-group">{p.group}</div>}
++            {(i === 0 || PAGES[i - 1].group !== p.group) && <div className="nav-group">{p.group}</div>}
+             <button className={`nav ${page === p.id ? 'on' : ''}`} onClick={() => setPage(p.id)} aria-current={page === p.id ? 'page' : undefined}>
+               {page === p.id && <motion.span layoutId="nav-pill" className="nav-pill" aria-hidden />}
+               <span className="nav-tile" style={{ background: `linear-gradient(180deg, ${p.color}, color-mix(in srgb, ${p.color} 78%, #000))` }}><p.icon strokeWidth={2.1} aria-hidden /></span>
+               <span className="nav-label">{p.label}</span>
+-              {p.id === 'windows' && !paused && <span className="nav-count">{report.windows}</span>}
++              {p.id === 'windows' && !paused && <span className="nav-live" aria-hidden/>}
+             </button>
+           </div>
+         ))}
+@@ -202,7 +246,7 @@ export default function App() {
+         </div>
+       </nav>
+ 
+-      <main className="content">
++      <main className="content" ref={content}>
+         {license && !license.allowed && page !== 'license' && (
+           <div className="banner" role="alert">
+             <span>{license.status.state === 'expired' ? 'Your trial has ended. Activate a licence to resume tiling.' : 'Strider needs to check your licence, so tiling is paused.'}</span>
+@@ -229,19 +273,25 @@ export default function App() {
+             settings={settings}
+             update={update}
+             paused={paused}
+-            onPause={async (p) => setPaused(await api.setPaused(p))}
++            previousLook={previousLook} setPreviousLook={setPreviousLook}
++            onPause={async (p) => {
++              try { setPaused(await api.setPaused(p)) } catch (e) { setError(String(e)) }
++            }}
+             autostart={autostart}
+             onAutostart={async (on) => {
+               try { setAutostart(await api.setAutostart(on)) } catch (e) { setError(String(e)) }
+             }}
+           />
+         )}
+-        {page === 'windows' && <Windows paused={paused} settings={settings} update={update} setStatus={setStatus} />}
++        {page === 'windows' && <Windows revision={revision} paused={paused || license?.allowed === false} settings={settings} update={update} setStatus={setStatus} />}
+         {page === 'look' && <Look settings={settings} update={update} systemAccent={boot.systemAccent} />}
+         {page === 'hotkeys' && <Hotkeys report={report} keys={boot.keys} update={update} settings={settings} capsKeys={boot.capsKeys} defaults={boot.defaults} />}
+         {page === 'zones' && <Zones settings={settings} update={update} />}
+         {page === 'rules' && <Rules settings={settings} update={update} />}
+         {page === 'displays' && <Displays settings={settings} report={report} update={update} />}
++        {page === 'license' && !license && <div role="status" className="banner">{error || 'Loading licence…'}
++          <button className="btn" onClick={() => api.licenseStatus().then(value => { setLicense(value); setError(null) }).catch(e => setError(String(e)))}>Retry</button>
++        </div>}
+         {page === 'license' && license && <License license={license} setLicense={setLicense} setStatus={setStatus} />}
+         {page === 'about' && <About boot={boot} report={report} setStatus={setStatus} />}
+         </motion.div>
+@@ -249,6 +299,11 @@ export default function App() {
+           <Tour paused={paused} onDone={() => { update({ tourDone: true }, { now: true }); setPage('windows') }} />
+         )}
+       </main>
++      {searchOpen && <QuickFind pages={PAGES} enabled={!paused && license?.allowed === true}
++        navigate={setPage} onClose={() => setSearchOpen(false)} onChange={result => {
++          setRevision(n => n + 1)
++          if (result) setStatus(result)
++        }}/>}
+     </div>
+     </MotionConfig>
+   )
+@@ -279,8 +334,7 @@ function Tour({ paused, onDone }) {
+       if (paused) throw new Error('Resume tiling from the tray first.')
+       if (op === 'save') {
+         const label = name.trim()
+-        const canonical = (value) => value.trim().replace(/[^\p{L}\p{N}_-]/gu, '-').replace(/^-+|-+$/g, '').replace(/[A-Z]/g, char => char.toLowerCase())
+-        if ((await api.layoutsList()).some(layout => canonical(layout.name) === canonical(label))) {
++        if ((await api.layoutsList()).some(layout => layoutKey(layout.name) === layoutKey(label))) {
+           throw new Error('That layout name is already saved. Choose another.')
+         }
+         await api.layoutSave(label)
+@@ -431,62 +485,100 @@ function QuickPair({ strip, refresh }) {
+   const [busy, setBusy] = useState(false)
+   const [note, setNote] = useState('')
+   const [left, right] = pair ?? choices.slice(0, 2).map(w => w.id)
+-  const valid = left !== right && [left, right].every(id => choices.some(w => w.id === id))
++  const a = choices.find(w => w.id === left)
++  const b = choices.find(w => w.id === right)
++  const valid = a && b && left !== right
++  const target = focusedId(strip)
+   function select(a, b) { setPair([a, b]); setNote('') }
+-  async function apply() {
+-    if (!valid || busy) return
++  function resize(size) { setPercent(size); setNote('') }
++
++  async function act(op) {
++    if (busy || (op === 'pair' && !valid)) return
+     setBusy(true)
+     setNote('')
+     try {
+-      const success = await api.pairWindows(left, right, percent)
+-      setNote(success ? 'Paired. Press Ctrl+Alt+U to undo, or save this layout in Layouts.' : 'Check both windows are still tiled and exit Focus mode before pairing.')
++      const success = op === 'pair' ? await api.pairWindows(left, right, percent) : await api.windowOp(target, op)
++      if (success && op === 'pair') {
++        setPair([left, right])
++        setNote('Paired. Undo the change above or save this layout below.')
++      } else if (!success) setNote('Check both windows are still tiled and exit Focus mode before pairing.')
+       await refresh()
+     } catch (e) { setNote(String(e)) }
+     finally { setBusy(false) }
+   }
+-  if (strip.mode !== 'strip' || choices.length < 2) return (
+-    <p className="quick-pair small">Quick Pair needs two unpinned windows on this display in Strip mode.</p>
+-  )
+-  const options = (other) => choices.map(w => <option key={w.id} value={w.id} disabled={w.id === other}>{w.title || w.exe || 'Window ' + w.id}</option>)
++  const options = other => choices.map(w => <option key={w.id} value={w.id} disabled={w.id === other}>{w.title || w.exe || 'Window ' + w.id}</option>)
++  const available = strip.mode === 'strip' && choices.length >= 2
+   return (
+     <div className="quick-pair" role="group" aria-label="Quick Pair">
+-      <strong>Quick Pair</strong>
+-      <div className="pair-choices">
+-        <label>Left window<select value={left} onChange={e => select(e.target.value, right)} disabled={busy}>{options(right)}</select></label>
+-        <button className="btn" disabled={busy || !valid} onClick={() => select(right, left)}>Swap</button>
+-        <label>Right window<select value={right} onChange={e => select(left, e.target.value)} disabled={busy}>{options(left)}</select></label>
+-      </div>
+-      <div className="btn-row">
+-        {[[67, 'Wide left'], [50, 'Equal'], [33, 'Wide right']].map(([value, label]) => (
+-          <button key={value} className={'chip ' + (percent === value ? 'on' : '')} aria-pressed={percent === value} disabled={busy}
+-            onClick={() => { setPercent(value); setNote('') }}>{label}</button>
+-        ))}
+-        {valid ? <button className="btn primary" disabled={busy} onClick={apply}>{busy ? 'Pairing…' : 'Pair windows'}</button>
+-          : <button className="btn" onClick={() => { setPair(null); setNote('') }}>Reset selection</button>}
++      <div className="actions-heading">
++        <strong><Columns2 size={16} aria-hidden/> Quick Pair</strong>
++        <div className="btn-row">
++          {strip.mode === 'strip' && <button className="quiet" disabled={busy || strip.columns.length < 2} onClick={() => act('bento')}><LayoutGrid size={14} aria-hidden/> Bento</button>}
++          <button className="quiet" disabled={busy || !target} onClick={() => act('undo')}><Undo2 size={14} aria-hidden/> Undo</button>
++        </div>
+       </div>
+-      <div className="small" role="status">{valid ? note : 'A selected window moved or closed. Reset to choose again.'}</div>
++      {!available ? <p className="small">
++        {strip.mode === 'bento' ? 'Bento is active. Undo the grid to pair windows again.' :
++          strip.mode === 'zones' ? 'Turn off Zones to pair windows on this display.' :
++          'Open two unpinned windows on this display to pair them.'}
++      </p> : <>
++        <div className="pair-choices">
++          <label>Left window<select value={a ? left : ''} onChange={e => select(e.target.value, right)} disabled={busy}>
++            {!a && <option value="" disabled>Choose a window</option>}{options(right)}
++          </select></label>
++          <button className="btn icon" aria-label="Swap windows" title="Swap windows" disabled={busy || !valid} onClick={() => select(right, left)}><ArrowLeftRight aria-hidden/></button>
++          <label>Right window<select value={b ? right : ''} onChange={e => select(left, e.target.value)} disabled={busy}>
++            {!b && <option value="" disabled>Choose a window</option>}{options(left)}
++          </select></label>
++        </div>
++        {valid && <label className="split-preview" style={{ gridTemplateColumns: percent + "fr " + (100 - percent) + "fr" }}>
++          <span className="split-pane"><span>{appName(a.exe)}</span><b>{percent}%</b></span>
++          <span className="split-pane"><span>{appName(b.exe)}</span><b>{100 - percent}%</b></span>
++          <input type="range" aria-label="Left window width" min="25" max="75" step="1" value={percent}
++            aria-valuetext={percent + '% left, ' + (100 - percent) + '% right'} disabled={busy}
++            onChange={e => resize(Number(e.target.value))}/>
++        </label>}
++        <div className="pair-tools">
++          <div className="btn-row">
++            {[[67, 'Wide left'], [50, 'Equal'], [33, 'Wide right']].map(([value, label]) => (
++              <button key={value} className={'chip ' + (percent === value ? 'on' : '')} aria-pressed={percent === value} disabled={busy}
++                onClick={() => resize(value)}>{label}</button>
++            ))}
++          </div>
++          {valid ? <button className="btn primary" disabled={busy} onClick={() => act('pair')}>{busy ? 'Pairing…' : 'Pair windows'}</button>
++            : <button className="btn" onClick={() => { setPair(null); setNote('') }}>Reset selection</button>}
++        </div>
++      </>}
++      <div className="small" role="status">{available && !valid ? 'A selected window moved or closed. Choose again.' : note}</div>
+     </div>
+   )
+ }
+ 
++
+ /** The live strip: every tiled window, and controls for any one of them. */
+-function Windows({ paused, settings, update, setStatus }) {
++function Windows({ revision, paused, settings, update, setStatus }) {
+   const [strips, setStrips] = useState(null)
+   const [sel, setSel] = useState(null)
+   const [err, setErr] = useState('')
+ 
++  const request = useRef(0)
+   async function refresh() {
++    const id = ++request.current
+     try {
+-      const s = await api.getStrips()
+-      setStrips(s)
++      const next = await api.getStrips()
++      if (id !== request.current) return
++      setStrips(next)
+       setErr('')
+-    } catch (e) { setErr(String(e)) }
++    } catch (e) { if (request.current === id) setErr(String(e)) }
+   }
+   useEffect(() => {
+-    refresh()
+-    const t = setInterval(refresh, 1500) // keeps up with windows opening and closing
+-    return () => clearInterval(t)
+-  }, [])
++    if (paused) { setSel(null); setStrips(null); return }
++    const visible = () => { if (!document.hidden) refresh() }
++    visible()
++    const t = setInterval(visible, 1800)
++    document.addEventListener('visibilitychange', visible)
++    return () => { request.current++; clearInterval(t); document.removeEventListener('visibilitychange', visible) }
++  }, [revision, paused])
+ 
+   const all = (strips ?? []).flatMap((s, si) => s.columns.flatMap((c, ci) => c.windows.map((w) => ({ ...w, si, ci, col: c, strip: s }))))
+   const picked = all.find((w) => w.id === sel) ?? null
+@@ -512,12 +604,13 @@ function Windows({ paused, settings, update, setStatus }) {
+     <>
+       <header className="page-head">
+         <h1>Windows</h1>
+-        <p>Your strip, live. Click a window to bring it to the front, then shape it here: width, pin, move, stack, or make it a rule.</p>
++        <p>Pair two apps or pick a window below to adjust its layout.</p>
+       </header>
+ 
+       {paused && <Section title="Paused"><div className="row empty">Tiling is paused, so no windows are in the strip. Resume it on the General page.</div></Section>}
+       {err && <p className="form-error" role="alert">{err}</p>}
+ 
++      {!paused && !strips && !err && <p className="hint" role="status">Finding your windows…</p>}
+       {!paused && strips && strips.length === 0 && <Section title="Strip"><div className="strip-empty">No displays are being tiled.</div></Section>}
+       {!paused && (strips ?? []).map((s, si) => {
+         const total = Math.max(100, s.columns.reduce((a, c) => a + c.width, 0))
+@@ -552,7 +645,8 @@ function Windows({ paused, settings, update, setStatus }) {
+                           layout
+                           key={w.id}
+                           className={`tile-view ${sel === w.id ? 'selected' : ''} ${!w.active && c.tabbed ? 'inactive' : ''}`}
+-                          onClick={() => { setSel(w.id); api.windowOp(w.id, 'focus').then(() => setTimeout(refresh, 260)).catch(() => {}) }}
++                          aria-pressed={sel === w.id}
++                          onClick={() => setSel(sel === w.id ? null : w.id)}
+                           title={w.title}
+                           whileHover={{ y: -2 }}
+                           whileTap={{ scale: 0.97 }}
+@@ -622,8 +716,8 @@ function Windows({ paused, settings, update, setStatus }) {
+           </motion.section>
+         )}
+       </AnimatePresence>
+-      {!picked && !paused && all.length > 0 && <p className="hint"><RefreshCw size={12} aria-hidden /> Updates live. Pick a window above to see its controls.</p>}
+-      <SavedLayouts paused={paused} setStatus={setStatus} onApplied={() => setTimeout(refresh, 400)} />
++      {!picked && !paused && all.length > 0 && <p className="hint"><RefreshCw size={12} aria-hidden /> Select a window to edit it. Use Ctrl+K to jump to any app.</p>}
++      <SavedLayouts paused={paused} setStatus={setStatus} onApplied={refresh} />
+     </>
+   )
+ }
+@@ -631,56 +725,100 @@ function Windows({ paused, settings, update, setStatus }) {
+ /** Save the arrangement on screen under a name, and bring it back later. */
+ function SavedLayouts({ paused, setStatus, onApplied }) {
+   const [list, setList] = useState([])
++  const [stars, setStars] = useState(readFavorites)
+   const [name, setName] = useState('')
++  const [filter, setFilter] = useState('')
+   const [err, setErr] = useState('')
+-  const [busy, setBusy] = useState('')
+-  const load = () => api.layoutsList().then(setList).catch(() => setList([]))
+-  useEffect(() => { load() }, [])
++  const [busy, setBusy] = useState(false)
++  const [confirm, setConfirm] = useState(null)
++  const [notice, setNotice] = useState('')
++  const dialog = useRef(null)
++  const request = useRef(0)
++  async function load() {
++    const id = ++request.current
++    const next = await api.layoutsList()
++    if (id === request.current) setList(next)
++    return next
++  }
++  useEffect(() => { load().catch(e => setErr(String(e))) }, [])
++  useEffect(() => { if (confirm) dialog.current?.showModal() }, [confirm])
+ 
+-  async function save(e) {
+-    e.preventDefault()
+-    setErr('')
++  function favorite(next) {
+     try {
+-      const n = await api.layoutSave(name)
+-      setStatus(`Saved "${name.trim()}" (${n} window${n === 1 ? '' : 's'})`)
+-      setName('')
+-      load()
+-    } catch (x) { setErr(String(x)) }
++      localStorage.setItem('strider.layoutStars', JSON.stringify(next))
++      setStars(next)
++    } catch { setErr('Could not save favorites on this device.') }
+   }
+-  async function apply(l) {
+-    setBusy(l.name); setErr('')
++  function show(message) { setNotice(message); setStatus(message) }
++
++  async function run(action, label, approved = false) {
++    if (busy || (paused && action !== 'delete')) return
++    setErr(''); setNotice(''); setBusy(true)
+     try {
+-      const n = await api.layoutApply(l.name)
+-      setStatus(n ? `"${l.name}": ${n} window${n === 1 ? '' : 's'} arranged (Ctrl+Alt+U undoes it)` : `None of the windows in "${l.name}" are open`)
+-      onApplied()
+-    } catch (x) { setErr(String(x)) } finally { setBusy('') }
+-  }
+-  async function remove(l) {
+-    try { await api.layoutDelete(l.name); load() } catch (x) { setErr(String(x)) }
++      if (action === 'save') {
++        const key = layoutKey(label)
++        if (!key) throw new Error('Use at least one letter or number in the name.')
++        const current = (await load()).find(l => layoutKey(l.name) === key)
++        if (current && !approved) { setConfirm({ action, label: current.name }); return }
++        const n = await api.layoutSave(current?.name ?? label)
++        setName(''); setFilter('')
++        show('Saved ' + (current?.name ?? label) + ' · ' + n + (n === 1 ? ' window' : ' windows'))
++      } else if (action === 'delete') {
++        if (!approved) { setConfirm({ action, label }); return }
++        await api.layoutDelete(label)
++        if (stars.includes(label)) favorite(stars.filter(item => item !== label))
++        show('Deleted ' + label)
++      } else {
++        const n = await api.layoutApply(label)
++        show(n ? 'Arranged ' + n + (n === 1 ? ' window' : ' windows') : 'Open an app from this layout first.')
++        onApplied()
++        return
++      }
++      await load()
++    } catch (e) { setErr(e.message || String(e)) }
++    finally { setBusy(false) }
+   }
+-  const when = (t) => new Date(t * 1000).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
+-
++  const filtered = orderedLayouts(list, stars).filter(item => matches(item.name + ' ' + item.apps, filter))
+   return (
+-    <Section title="Saved layouts" hint="Save how your windows are arranged now (order, widths, stacks, tabs, pins) and bring it back in one click. Windows are matched by app and title, like after a restart.">
+-      <form className="row layout-form" onSubmit={save}>
+-        <input className="layout-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="Name, e.g. Coding" aria-label="Layout name" maxLength={40} />
+-        <button className="btn primary" type="submit" disabled={!name.trim() || paused}>Save current layout</button>
++    <Section title="Saved layouts" hint="Save your window order, sizes and stacks. Star a layout to keep it at the top.">
++      <form className="row layout-form" onSubmit={e => { e.preventDefault(); if (name.trim()) run('save', name.trim()) }}>
++        <input className="layout-name" value={name} onChange={e => setName(e.target.value)} placeholder="Name this layout" aria-label="Layout name" maxLength={40} />
++        <button className="btn primary" type="submit" disabled={!name.trim() || busy || paused}>Save current layout</button>
+       </form>
++      {(list.length > 1 || filter) && <label className="filter-layouts"><Search size={15} aria-hidden/>
++        <input type="search" aria-label="Filter saved layouts" placeholder="Filter by name or app" value={filter} onChange={e => setFilter(e.target.value)}/>
++        {filter && <button className="quiet" onClick={() => setFilter('')} aria-label="Clear filter"><X size={14} aria-hidden/></button>}
++      </label>}
+       {err && <div className="row form-error-row" role="alert">{err}</div>}
+-      {list.length === 0 && <div className="row empty">No saved layouts yet.</div>}
+-      {list.map((l) => (
+-        <Row key={l.name} label={l.name} sub={`${l.windows} window${l.windows === 1 ? '' : 's'}${l.displays > 1 ? ` on ${l.displays} displays` : ''} · ${l.apps || 'no apps'} · saved ${when(l.savedAt)}`}>
++      {notice && <div className="layout-note" role="status">{notice}</div>}
++      {!filtered.length && !err && <div className="row empty">{list.length ? 'No matching layouts.' : 'No saved layouts yet.'}</div>}
++      {filtered.map(l => (
++        <Row key={l.name} label={l.name} sub={l.windows + (l.windows === 1 ? ' window' : ' windows') + ' · ' + (l.apps || 'No apps') + ' · ' + new Date(l.savedAt * 1000).toLocaleDateString()}>
+           <div className="btn-row">
+-            <button className="btn primary" disabled={paused || busy !== ''} onClick={() => apply(l)}>{busy === l.name ? 'Arranging…' : 'Apply'}</button>
+-            <button className="btn" onClick={() => remove(l)}>Delete</button>
++            <button className="btn icon star" disabled={busy} aria-label={'Favorite ' + l.name} aria-pressed={stars.includes(l.name)}
++              onClick={() => favorite(stars.includes(l.name) ? stars.filter(item => item !== l.name) : [...stars, l.name])}><Star aria-hidden/></button>
++            <button className="btn" disabled={paused || busy} onClick={() => run('apply', l.name)}>Apply</button>
++            <button className="quiet" disabled={busy} onClick={() => run('delete', l.name)}>Delete</button>
+           </div>
+         </Row>
+       ))}
++      {confirm && <dialog className="confirm-layout" ref={dialog} aria-labelledby="confirm-title" onCancel={() => setConfirm(null)}>
++        <h2 id="confirm-title">{confirm.action === 'delete' ? 'Delete' : 'Replace'} “{confirm.label}”?</h2>
++        <p>{confirm.action === 'delete' ? 'This removes the saved layout. Open windows stay where they are.' : 'Your current window arrangement will replace the saved layout.'}</p>
++        <div className="btn-row">
++          <button className="btn" autoFocus onClick={() => setConfirm(null)}>Cancel</button>
++          <button className="btn primary" disabled={busy || (paused && confirm.action === 'save')}
++            onClick={() => { setConfirm(null); run(confirm.action, confirm.label, true) }}>
++            {confirm.action === 'delete' ? 'Delete layout' : 'Replace layout'}
++          </button>
++        </div>
++      </dialog>}
+     </Section>
+   )
+ }
+ 
+-function General({ settings, update, paused, onPause, autostart, onAutostart }) {
++
++function General({ settings, update, previousLook, setPreviousLook, paused, onPause, autostart, onAutostart }) {
+   const [newPreset, setNewPreset] = useState('')
+   const presets = settings.widthPresets
+   return (
+@@ -690,6 +828,27 @@ function General({ settings, update, paused, onPause, autostart, onAutostart })
+         <p>Changes apply right away. There's nothing to save.</p>
+       </header>
+ 
++      <section className="section">
++        <div className="actions-heading"><h2>Workspace presets</h2>
++          {previousLook && <button className="quiet" onClick={() => {
++            update(previousLook, { now: true }); setPreviousLook(null)
++          }}><Undo2 size={14} aria-hidden/> Restore previous look</button>}
++        </div>
++        <div className="profile-grid">
++          {profiles.map((profile, index) => {
++            const Icon = [PanelTop, BookOpen, Scan][index]
++            return <button key={profile.name} aria-pressed={profile.name === activeProfile(settings)}
++              onClick={() => {
++                if (profile.name === activeProfile(settings)) return
++                setPreviousLook(prev => prev ?? appearance(settings))
++                update(profile.patch, { now: true })
++              }}>
++              <Icon size={18} aria-hidden/><strong>{profile.name}</strong><small>{profile.detail}</small>
++            </button>
++          })}
++        </div>
++        <p className="small preset-help">Changes spacing, dimming, borders, the indicator and motion. Restore your previous look before closing settings.</p>
++      </section>
+       <Section title="Startup">
+         <Row label="Start Strider with Windows" sub="On by default. Strider runs quietly in the tray from sign-in with your saved settings, so you never need to keep this window open.">
+           <Toggle checked={autostart} onChange={onAutostart} label="Start with Windows" />
+diff --git a/app/src/QuickFind.jsx b/app/src/QuickFind.jsx
+new file mode 100644
+index 0000000000000000000000000000000000000000..593e27629bcf89c95d2dcfeffecac320bc197f72
+--- /dev/null
++++ b/app/src/QuickFind.jsx
+@@ -0,0 +1,114 @@
++import { useEffect, useRef, useState } from 'react'
++import { AppWindow, ArrowUpRight, CornerDownLeft, LayoutDashboard, PanelsTopLeft, Search, Undo2, X } from 'lucide-react'
++import { api } from './api'
++import { appName, displayName, focusedId, matches, orderedLayouts, readFavorites } from './workspace'
++
++export default function QuickFind({ pages, navigate, enabled, onClose, onChange }) {
++  const dialog = useRef(null)
++  const [query, setQuery] = useState('')
++  const [selected, setSelected] = useState(0)
++  const [data, setData] = useState(null)
++  const [busy, setBusy] = useState(false)
++  const [error, setError] = useState('')
++  useEffect(() => {
++    const modal = dialog.current
++    modal.showModal()
++    let disposed = false
++    if (enabled) {
++      Promise.all([api.getStrips(), api.layoutsList()]).then(([strips, layouts]) => {
++        if (!disposed) setData({ strips, layouts: orderedLayouts(layouts, readFavorites()) })
++      }).catch(() => { if (!disposed) setError('Could not load windows. Settings are still available.') })
++    }
++    return () => { disposed = true; modal.close() }
++  }, [enabled])
++
++  const options = pages.map(page => ({
++    icon: page.icon, label: page.label, detail: 'Settings', keys: page.keys,
++    run: () => navigate(page.id),
++  }))
++  if (data && enabled) {
++    for (const layout of data.layouts) {
++      options.push({
++        icon: PanelsTopLeft, label: layout.name, detail: 'Apply layout', keys: 'saved ' + layout.apps,
++        run: async () => {
++          const count = await api.layoutApply(layout.name)
++          if (!count) throw new Error('Open an app from this layout, then try again.')
++          return 'Applied ' + layout.name + ' to ' + count + (count === 1 ? ' window' : ' windows')
++        },
++      })
++    }
++    data.strips.forEach((strip, i) => {
++      const name = displayName(strip, i)
++      const id = focusedId(strip)
++      if (!id) return
++      for (const [op, label, Icon] of [['undo', 'Undo layout change', Undo2], ['bento', 'Bento grid', LayoutDashboard]]) {
++        if (op === 'bento' && (strip.mode !== 'strip' || strip.columns.length < 2)) continue
++        options.push({
++          icon: Icon, label, detail: name, keys: 'arrange windows',
++          run: async () => {
++            if (!await api.windowOp(id, op)) throw new Error('The display changed. Reopen search.')
++          },
++        })
++      }
++      for (const win of strip.columns.flatMap(column => column.windows)) {
++        options.push({
++          icon: AppWindow, label: win.title || win.exe || 'Untitled window',
++          detail: appName(win.exe) + ' · ' + name, keys: win.exe + ' switch focus window',
++          run: async () => {
++            if (!await api.windowOp(win.id, 'focus')) throw new Error('This window is no longer available.')
++          },
++        })
++      }
++    })
++  }
++  const filtered = options.filter(item => matches([item.label, item.detail, item.keys].join(' '), query))
++  const current = Math.min(selected, filtered.length - 1)
++  useEffect(() => {
++    if (current >= 0) dialog.current?.querySelector('[aria-selected=true]')?.scrollIntoView({ block: 'nearest' })
++  }, [current, query, data])
++
++  async function choose(item) {
++    if (busy || !item) return
++    setBusy(true)
++    try {
++      const result = await item.run()
++      if (item.detail !== 'Settings') onChange(result)
++      onClose()
++    } catch (e) { setError(e.message || String(e)); setBusy(false) }
++  }
++
++  return <dialog ref={dialog} className="quick-find" aria-label="Quick search"
++    onCancel={e => { e.preventDefault(); onClose() }}
++    onClick={e => { if (e.target === dialog.current) onClose() }}>
++    <div>
++      <div className="find-input">
++        <Search size={18} aria-hidden/>
++        <input autoFocus type="text" role="combobox" aria-label="Find windows, layouts and settings"
++          aria-controls="find-list" aria-expanded="true" aria-autocomplete="list"
++          aria-activedescendant={current >= 0 ? 'find-' + current : undefined}
++          placeholder="Find windows, layouts and settings…" value={query}
++          onChange={e => { setQuery(e.target.value); setSelected(0) }}
++          onKeyDown={e => {
++            if (e.nativeEvent.isComposing) return
++            if (e.key === 'Enter') { e.preventDefault(); choose(filtered[current]) }
++            if (['ArrowDown','ArrowUp'].includes(e.key) && filtered.length) {
++              e.preventDefault()
++              setSelected((current + (e.key === 'ArrowDown' ? 1 : -1) + filtered.length) % filtered.length)
++            }
++          }}/>
++        <button className="btn icon" aria-label="Close search" onClick={onClose}><X aria-hidden/></button>
++      </div>
++      {error && <p className="find-notice" role="alert">{error}</p>}
++      <div id="find-list" role="listbox" aria-label="Results" className="find-results" aria-busy={busy}>
++        {filtered.map(({ label, detail, icon: Icon }, index) => (
++          <div role="option" id={'find-' + index} key={index} aria-selected={current === index}
++            onMouseDown={e => e.preventDefault()} onClick={() => choose(filtered[index])}>
++            <Icon size={16} aria-hidden/><span>{label}</span><small>{detail}</small><ArrowUpRight size={14} aria-hidden/>
++          </div>
++        ))}
++      </div>
++      {!filtered.length && <p className="find-notice" role="status">{!data && enabled && !error ? 'Loading windows…' : 'No matches. Try an app name or a setting.'}</p>}
++      <div className="find-footer"><span>{enabled ? '↑ ↓  Navigate' : 'Tiling paused · Settings only'}</span><span><CornerDownLeft size={13} aria-hidden/> Select</span><span>Esc  Close</span></div>
++    </div>
++  </dialog>
++}
+diff --git a/app/src/api.js b/app/src/api.js
+index f5970989ccaa4e6f8ec4d0c73d7d4c0b90492c94..12e0faca364ddcb51f7dfba0adac1644f1e8ae53 100644
+--- a/app/src/api.js
++++ b/app/src/api.js
+@@ -164,7 +164,7 @@ const mock = {
+     const available = s.columns.filter(c => !c.pinned).flatMap(c => c.windows)
+     const a = available.find(w => w.id === left)
+     const b = available.find(w => w.id === right)
+-    if (!a || !b || a === b || s.mode !== 'strip') return delay(false)
++    if (!a || !b || a === b || !Number.isInteger(percent) || percent < 25 || percent > 75 || s.mode !== 'strip') return delay(false)
+     beforePair = structuredClone(mockStrips)
+     const rest = s.columns.map(c => ({...c, windows: c.windows.filter(w => w !== a && w !== b)})).filter(c => c.windows.length)
+     const col = (w, width) => ({ width, pinned: null, tabbed: false, windows: [{ ...w, active: true }] })
+diff --git a/app/src/main.jsx b/app/src/main.jsx
+index c64e8b8c80a90bdc9af6f96248225759052dd076..055d42089489188e7402c5372c351646e5165aed 100644
+--- a/app/src/main.jsx
++++ b/app/src/main.jsx
+@@ -4,6 +4,7 @@ import App from './App.jsx'
+ import '@fontsource-variable/dm-sans/wght.css'
+ import '@fontsource/jetbrains-mono/latin-400.css'
+ import './styles.css'
++import './workspace.css'
+ 
+ createRoot(document.getElementById('root')).render(
+   <StrictMode>
+diff --git a/app/src/workspace.css b/app/src/workspace.css
+new file mode 100644
+index 0000000000000000000000000000000000000000..3c5d0a2e79ba016be0d665f9c01b9a9014ea433d
+--- /dev/null
++++ b/app/src/workspace.css
+@@ -0,0 +1,147 @@
++/* The window map and command palette use the same colour and spacing as the site. */
++:root {
++  --win:#f5f6fe; --side:#eff0fafa; --content:#f9f9fe; --sep:#dcdfee;
++  --card-line:var(--sep); --text:#1a1a33; --sub:#535572; --faint:#62627e;
++  --accent:#5147bf; --accent-soft:#6454e817; --accent-ink:white;
++  --shadow:0 2px 6px #23235806,0 0 0 1px var(--sep);
++}
++@media(prefers-color-scheme:dark) {
++  :root {
++    --win:#0f101b; --side:#141424f5; --content:#0f101b; --card:#191a2c;
++    --sep:#30314a; --text:#f4f4ff; --sub:#c0c1db; --faint:#a6a7c5;
++    --accent:#b7bcff; --accent-ink:#13142d; --accent-soft:#aaaaff20;
++    --chip:#22233a; --seg:#393957; --fill:#23243b;
++    --shadow:0 2px 8px #09092020,0 0 0 1px var(--sep);
++  }
++}
++html { font-variant-numeric:tabular-nums; }
++.side, .content { scrollbar-width:thin; }
++.shell { grid-template-columns:clamp(191px,22vw,246px) minmax(0,1fr); grid-template-rows:minmax(0,1fr); }
++.side { flex-direction:column; flex-wrap:nowrap; border-right:1px solid var(--sep); border-bottom:0; padding:15px 12px; }
++.brand { display:flex; margin:0 0 12px; padding:6px 8px; background:none; }
++.brand-name { font-size:18px; letter-spacing:-.045em; }
++.brand-sub { margin-top:3px; gap:8px; }
++.brand .mark { width:33px; height:33px; }
++.side-foot { display:grid; }
++.nav-group { display:block; letter-spacing:.095em; text-transform:uppercase; font-size:10px; padding:15px 11px 5px; }
++.side .nav { padding:7px 9px; gap:9px; min-height:37px; color:var(--sub); font-weight:510; }
++.side .nav-tile { width:20px; height:20px; box-shadow:none; background:none !important; color:inherit; }
++.nav-tile svg { width:17px; height:17px; }
++.nav-pill { background:var(--accent-soft); border-radius:9px; }
++.side .nav.on { color:var(--text); font-weight:700; }
++.side .nav.on .nav-tile { color:var(--text); }
++.nav-live { width:6px; height:6px; background:var(--good); border-radius:50%; }
++.find-trigger { display:flex; justify-content:flex-start; gap:8px; border:1px solid var(--sep); padding:7px 9px; margin:0 0 4px; background:var(--card); font-size:12.5px; }
++.find-trigger kbd { margin-left:auto; font-size:10.5px; }
++.page { padding:26px clamp(18px,3.2vw,38px) 38px; }
++.page-head { margin-bottom:20px; }
++.page-head h1 { font-size:28px; letter-spacing:-.05em; }
++.page-head p { font-size:13px; }
++.section h2 { font-size:14px; letter-spacing:-.012em; margin:0 0 7px; }
++.row-control { max-width:100%; flex-wrap:wrap; }
++.row-label,.row-sub,.insp-title,.layout-note,.confirm-layout h2 { overflow-wrap:anywhere; }
++.btn,.chip,select,input.layout-name { border-radius:8px; min-height:32px; }
++.btn,.quiet,.chip:not(:disabled),.nav,.find-trigger,.profile-grid button,.tile-view { cursor:pointer; }
++button:disabled { cursor:default; }
++.quiet { border:0; background:none; display:inline-flex; gap:6px; align-items:center; justify-content:center; padding:6px 8px; border-radius:7px; font-size:12.5px; color:var(--sub); font-weight:560; }
++.quiet:not(:disabled):hover,.find-trigger:hover { background:var(--accent-soft); color:var(--text); }
++.quiet:disabled,.chip:disabled { opacity:.5; }
++.actions-heading,.actions-heading strong,.pair-tools { display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; }
++.actions-heading strong { font-size:14px; font-weight:700; }
++.display-head { padding:13px 18px; }
++.quick-pair { padding:10px 18px 15px; border-color:var(--sep); }
++.pair-choices { grid-template-columns:minmax(0,1fr) auto minmax(0,1fr); justify-items:stretch; margin:6px 0 12px; }
++.pair-choices select { width:100%; padding-right:6px; }
++.pair-choices label { font-size:12px; font-weight:530; }
++.pair-choices .icon { justify-content:center; width:34px; }
++.split-preview {
++  display:grid; gap:5px; align-items:stretch; position:relative; height:72px;
++  border-radius:11px; background:var(--fill); padding:3px; margin-bottom:13px;
++}
++.split-pane {
++  min-width:0; display:flex; flex-direction:column; padding:10px 14px;
++  justify-content:center; gap:1px; border-radius:9px;
++  color:#fafaff; background:radial-gradient(ellipse at 100% 0%,#8e81d0,transparent 75%),linear-gradient(112deg,#342973,#5255af);
++}
++.split-pane + .split-pane { background:radial-gradient(ellipse at 8% 105%,#ffd3ab,transparent 90%),linear-gradient(115deg,#f8bcb0,#d894c3); color:#362241; align-items:flex-end; }
++.split-pane span { max-width:100%; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-size:11.5px; font-weight:600; }
++.split-pane b { font-size:22px; font-weight:650; letter-spacing:-.05em; line-height:1.1; }
++.split-preview input[type=range] {
++  position:absolute; z-index:1; left:calc(25% - 7px); top:0; width:calc(50% + 14px);
++  height:100%; margin:0; border:0; background:none; appearance:none; cursor:ew-resize;
++}
++.split-preview input[type=range]::-webkit-slider-runnable-track { background:transparent; height:40px; }
++.split-preview input[type=range]::-webkit-slider-thumb {
++  appearance:none; margin:0; width:20px; height:40px; border:1px solid #e0def2; border-radius:8px;
++  background:linear-gradient(90deg,transparent 34%,#747497 34% 42%,transparent 42% 58%,#747497 58% 66%,transparent 66%) center / 100% 13px no-repeat,white;
++  box-shadow:0 3px 12px #11122b52;
++}
++.split-preview:focus-within { outline:2px solid var(--accent); outline-offset:2px; }
++.content .split-preview input[type=range]:focus-visible { outline:none; box-shadow:none; }
++.pair-tools .chip { color:var(--sub); background:var(--fill); border-color:transparent; font-weight:550; }
++.pair-tools .chip.on { color:var(--text); background:var(--accent-soft); border-color:var(--accent); }
++.pair-tools .btn.primary { padding:6px 16px; }
++.strip-view { padding:16px 18px; gap:8px; }
++.col-view { height:134px; min-width:98px; }
++.col-view.focused { background:var(--accent-soft); }
++.tile-view { padding:7px; gap:2px 6px; }
++.tile-view .tile-app:not(.app-img) { color:#fff; text-shadow:0 1px 2px #0008; background:#4a4591 !important; }
++.layout-form { flex-direction:row; flex-wrap:wrap; }
++.layout-form .layout-name { min-width:100px; max-width:none; }
++.layout-note,.filter-layouts { padding:9px 16px; color:var(--sub); font-size:12.5px; }
++.filter-layouts,.find-input,.find-footer,.find-footer span { display:flex; align-items:center; gap:8px; }
++.filter-layouts { border-block:1px solid var(--sep); }
++.filter-layouts input,.find-input input { flex:1; min-width:0; padding:5px 2px; border:0; background:none; color:var(--text); }
++.star[aria-pressed=true] svg { fill:currentColor; color:var(--accent); }
++.profile-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; margin-top:4px; }
++.profile-grid button { background:var(--card); border:1px solid var(--sep); border-radius:12px; display:flex; flex-direction:column; align-items:flex-start; gap:3px; padding:13px; text-align:left; }
++.profile-grid button:is(:hover,[aria-pressed=true]) { border-color:var(--accent); background:var(--accent-soft); }
++.profile-grid svg { margin-bottom:8px; color:var(--accent); }
++.profile-grid small { color:var(--sub); }
++.preset-help { margin:8px 0 0; }
++.quick-find,.confirm-layout { background:var(--card); color:var(--text); border:1px solid var(--sep); border-radius:16px; padding:0; box-shadow:var(--shadow-up); }
++.quick-find::backdrop,.confirm-layout::backdrop { background:#08081e91; }
++.confirm-layout { width:min(380px,88vw); padding:22px; }
++.confirm-layout h2 { font-size:18px; }
++.confirm-layout p { color:var(--sub); margin:8px 0 20px; }
++.quick-find { width:min(540px,88vw); margin:10vh auto auto; }
++.find-input { padding:12px 16px; border-bottom:1px solid var(--sep); }
++.find-input input { font-size:15px; outline:0; box-shadow:none; }
++.find-results { max-height:52vh; padding:6px; overflow-y:auto; overscroll-behavior:contain; }
++.find-results [role=option] { padding:10px; border-radius:8px; display:grid; align-items:center; gap:10px; grid-template-columns:18px minmax(0,1fr) auto 14px; cursor:pointer; }
++.find-results [role=option]:hover { background:var(--fill); }
++.find-results [aria-selected=true] { background:var(--accent-soft); }
++.find-results span,.find-results small { white-space:nowrap; text-overflow:ellipsis; overflow:hidden; }
++.find-results small { max-width:180px; }
++.find-footer,.find-results small,.find-notice { color:var(--sub); font-size:12px; }
++.find-footer { justify-content:space-between; border-top:1px solid var(--sep); padding:11px 18px; }
++.find-notice { padding:6px 16px; }
++@media(max-height:650px) {
++  .side { padding-block:9px; }
++  .brand { margin-bottom:6px; }
++  .side .nav { min-height:31px; padding-block:4px; }
++  .nav-group { padding-top:7px; }
++}
++@media(max-width:820px) {
++  .row:not(.layout-form) { flex-direction:column; align-items:flex-start; gap:9px; }
++  .row .btn-row { justify-content:flex-start; }
++  .shell { grid-template-columns:176px minmax(0,1fr); }
++  .side { padding-inline:9px; }
++  .profile-grid button { padding:10px; }
++  .page { padding:20px 16px 42px; }
++  .side .nav { flex-shrink:0; }
++  .section .card { overflow-wrap:anywhere; }
++}
++@media(max-width:740px) {
++  .quick-pair { padding-inline:12px; }
++  .pair-tools .chip { padding-inline:7px; }
++  .pair-tools .btn.primary { padding-inline:10px; }
++  .split-pane { padding-inline:9px; }
++}
++@media(forced-colors:active) {
++  .nav.on,.find-results [aria-selected=true],.split-pane,.profile-grid button[aria-pressed=true] { outline:1px solid Highlight; }
++}
++@media(prefers-reduced-motion:reduce) {
++  .content,.strip-view { scroll-behavior:auto; }
++  .shell * { animation:none !important; }
++}
+diff --git a/app/src/workspace.js b/app/src/workspace.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..0f80dc88c05cda95ce9739a672b5737cce01f132
+--- /dev/null
++++ b/app/src/workspace.js
+@@ -0,0 +1,49 @@
++// Mirror layouts::file_for. Different labels can map to the same saved file.
++export function layoutKey(name) {
++  return name.trim().replace(/[^\p{L}\p{N}_-]/gu, '-').replace(/^-+|-+$/g, '').toLowerCase()
++}
++
++export function readFavorites() {
++  try {
++    const stored = JSON.parse(localStorage.getItem('strider.layoutStars') || '[]')
++    return Array.isArray(stored) ? stored.filter(value => typeof value === 'string') : []
++  } catch { return [] }
++}
++
++export function orderedLayouts(items, stars) {
++  return [...items].sort((a, b) => Number(stars.includes(b.name)) - Number(stars.includes(a.name)))
++}
++
++export function matches(text, query) {
++  const haystack = text.toLowerCase()
++  return query.toLowerCase().trim().split(/\s+/).every(token => haystack.includes(token))
++}
++
++export function appName(exe) {
++  return exe?.replace(/\.exe$/i, '') || 'Window'
++}
++
++export function displayName(strip, index) {
++  return strip.primary ? 'Main display' : strip.display?.replace(/^\\\\\.\\/, '') || 'Display ' + (index + 1)
++}
++
++export function focusedId(strip) {
++  const column = strip.columns[strip.focused] ?? strip.columns[0]
++  return (column?.windows.find(w => w.active) ?? column?.windows[0])?.id
++}
++
++// Limit presets to visual preferences. They never replace keyboard mappings,
++// application rules, autostart, display exclusions or the saved desktop.
++export const profiles = [
++  { name: 'Compact', detail: 'More screen space', patch: { innerGap: 4, outerGap: 4, dimInactive: false, focusBorder: true, indicator: true, animMs: 120 } },
++  { name: 'Deep work', detail: 'Dim distractions', patch: { innerGap: 12, outerGap: 12, dimInactive: true, dimAmount: 35, focusBorder: true, indicator: false, animMs: 180 } },
++  { name: 'Present', detail: 'Clean screen sharing', patch: { innerGap: 8, outerGap: 8, dimInactive: false, focusBorder: false, indicator: false, animMs: 0 } },
++]
++const profileKeys = [...new Set(profiles.flatMap(profile => Object.keys(profile.patch)))]
++export function appearance(settings) {
++  return Object.fromEntries(profileKeys.map(key => [key, settings[key]]))
++}
++
++export function activeProfile(settings) {
++  return profiles.find(profile => Object.entries(profile.patch).every(([key, value]) => settings[key] === value))?.name
++}
+diff --git a/crates/layout/src/model.rs b/crates/layout/src/model.rs
+index d13532100a62d800539b0680c39ac46e8585e2d7..dc93d0960b19cd249a8f1acd7d382621185cbd54 100644
+--- a/crates/layout/src/model.rs
++++ b/crates/layout/src/model.rs
+@@ -253,6 +253,7 @@ impl Strip {
+             33 => 1.0 / 3.0,
+             50 => 0.5,
+             67 => 2.0 / 3.0,
++            25..=75 => f32::from(percent) / 100.0,
+             _ => return false,
+         };
+         if left == right || self.zones.is_some() || self.bento.is_some() {
+@@ -830,6 +831,29 @@ mod tests {
+         assert_eq!(restore_like(&s, &before), before);
+     }
+ 
++    #[test]
++    fn custom_pair_keeps_both_columns_and_undo_for_every_split() {
++        for pct in 0..=u8::MAX {
++            let mut strip = strip_of(4);
++            let before = strip.clone();
++            let applied = strip.pair_windows(WinId(3), WinId(1), pct);
++            assert_eq!(applied, (25..=75).contains(&pct));
++            if !applied {
++                assert_eq!(strip, before);
++                continue;
++            }
++            let expected = match pct {
++                33 => 1.0 / 3.0,
++                67 => 2.0 / 3.0,
++                _ => f32::from(pct) / 100.0,
++            };
++            assert_eq!(strip.columns[0].width, WidthSpec::Fraction(expected));
++            assert_eq!(strip.columns[1].width, WidthSpec::Fraction(1.0 - expected));
++            assert_eq!(shape(&strip), vec![vec![3], vec![1], vec![2], vec![4]]);
++            assert_eq!(restore_like(&strip, &before), before);
++        }
++    }
++
+     #[test]
+     fn pair_rejects_invalid_requests_atomically() {
+         let mut s = strip_of(3);
+diff --git a/scripts/desktop-e2e.cjs b/scripts/desktop-e2e.cjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..1d99ea88de8e4cb42d75234571b5ae28602c8fd8
+--- /dev/null
++++ b/scripts/desktop-e2e.cjs
+@@ -0,0 +1,86 @@
++// Exercise the packaged WebView2 UI on an isolated Windows CI desktop.
++// No private application state or test commands are exposed in the release.
++const assert = require('node:assert/strict')
++const { chromium } = require('playwright-core')
++const wait = ms => new Promise(resolve => setTimeout(resolve, ms))
++async function run() {
++  const port = Number(process.argv[2])
++  assert(Number.isInteger(port) && port > 1024 && port < 65536)
++  let session
++  for (let attempt = 0; attempt < 40 && !session; attempt++) {
++    try { session = await chromium.connectOverCDP('http://127.0.0.1:' + port, { timeout: 3000 }) }
++    catch { await wait(500) }
++  }
++  assert(session, 'The installed settings view did not start')
++  let page
++  for (let i = 0; i < 40 && !page; i++) {
++    page = session.contexts().flatMap(context => context.pages()).find(p => /tauri\.localhost|^tauri:/.test(p.url()))
++    if (!page) await wait(250)
++  }
++  assert(page, 'Missing desktop settings page')
++  page.setDefaultTimeout(12000)
++  const errors = []
++  page.on('pageerror', e => errors.push(String(e)))
++  const button = name => page.getByRole('button', { name, exact: true })
++  const visible = value => page.getByText(value, { exact: true }).first().waitFor()
++  const search = page.getByRole('combobox', { name: 'Find windows, layouts and settings' })
++  try {
++    await button('Quick search').waitFor()
++    assert.equal(await page.locator('.preview-tag').count(), 0, 'Test must run in Tauri')
++    await button('Pair windows').waitFor()
++    const strip = page.locator('.strip-view').first()
++    await strip.locator('.tile-view').nth(2).waitFor()
++    console.log('PASS installed app found three real test windows')
++    const slider = page.getByRole('slider', { name: 'Left window width' })
++    await button('Wide left').click()
++    await slider.press('ArrowLeft')
++    await slider.press('ArrowLeft')
++    await slider.press('ArrowLeft')
++    assert.equal(await slider.inputValue(), '64')
++    await button('Swap windows').click()
++    await button('Pair windows').click()
++    await strip.getByText('64%', { exact: true }).first().waitFor()
++    await strip.getByText('36%', { exact: true }).first().waitFor()
++    console.log('PASS native 64/36 Quick Pair')
++    await button('Undo').click()
++    await strip.getByText('64%', { exact: true }).waitFor({ state: 'hidden' })
++    await button('Bento').click()
++    await page.locator('.mode-pill').filter({ hasText: 'bento' }).first().waitFor()
++    await button('Undo').click()
++    await button('Pair windows').waitFor()
++    console.log('PASS strip undo, Bento and restore')
++    const input = page.getByLabel('Layout name', { exact: true })
++    await input.fill('QA workspace')
++    await button('Save current layout').click()
++    const star = button('Favorite QA workspace')
++    await star.click()
++    assert.equal(await star.getAttribute('aria-pressed'), 'true')
++    await input.fill('QA-workspace')
++    await button('Save current layout').click()
++    await button('Replace layout').waitFor()
++    await button('Cancel').click()
++    await button('Quick search').click()
++    await search.fill('QA workspace')
++    await page.getByRole('option', { name: /QA workspace/ }).click()
++    await search.waitFor({ state:'hidden' })
++    await button('Delete').click()
++    await button('Delete layout').click()
++    await star.waitFor({ state: 'hidden' })
++    console.log('PASS saved layout, favorites, name collision, search, apply and delete')
++    await button('General').click()
++    await page.getByRole('button', { name: /Deep work/ }).click()
++    await button('Restore previous look').click()
++    await button('Quick search').click()
++    await search.fill('hotkeys')
++    await search.press('Enter')
++    await page.getByRole('heading', { name: 'Hotkeys', exact: true }).waitFor()
++    assert.deepEqual(errors, [])
++    console.log('PASS workspace presets, restore and keyboard navigation')
++  } catch (e) {
++    console.log('Settings state:', (await page.locator('main').innerText().catch(() => '')).slice(0, 430))
++    throw e
++  } finally {
++    await session.close()
++  }
++}
++run().catch(e => { console.error(e); process.exit(1) })
+diff --git a/scripts/test-installed.ps1 b/scripts/test-installed.ps1
+new file mode 100644
+index 0000000000000000000000000000000000000000..ffef7612d19129662ed788bf6df032f323673e2f
+--- /dev/null
++++ b/scripts/test-installed.ps1
+@@ -0,0 +1,72 @@
++param(
++    [Parameter(Mandatory)][string]$Build,
++    [switch]$Interactive
++)
++# This test installs two copies of Strider. Restrict it to an ephemeral
++# GitHub-hosted Windows runner, never a developer's desktop.
++$ErrorActionPreference = 'Stop'
++$Build = (Resolve-Path $Build).Path
++$marker = Join-Path $Build 'test-result.txt'
++$log = Join-Path $Build 'test-output.txt'
++$root = Split-Path $PSScriptRoot -Parent
++if (!$Interactive) {
++    if ($env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or $env:GITHUB_ACTIONS -ne 'true') { throw 'Requires GitHub-hosted Windows CI.' }
++    $task = "StriderDesktopTest-$PID"
++    $arguments = '-NoProfile -NonInteractive -File "' + $PSCommandPath + '" -Build "' + $Build + '" -Interactive'
++    $action = New-ScheduledTaskAction -Execute "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" -Argument $arguments -WorkingDirectory $root
++    $principal = New-ScheduledTaskPrincipal -UserId $env:USERNAME -LogonType Interactive -RunLevel Limited
++    try {
++        Register-ScheduledTask -TaskName $task -Action $action -Principal $principal | Out-Null
++        Start-ScheduledTask -TaskName $task
++        $limit = (Get-Date).AddMinutes(3)
++        while (!(Test-Path $marker) -and (Get-Date) -lt $limit) { Start-Sleep -Seconds 2 }
++        if (Test-Path $log) { Get-Content $log }
++        if (!(Test-Path $marker)) {
++            Get-ScheduledTaskInfo -TaskName $task | Format-List
++            throw 'The interactive test did not report completion.'
++        }
++        $status = Get-Content $marker -Raw
++        if ($status.Trim() -ne 'PASS') { throw $status }
++    } finally {
++        Unregister-ScheduledTask -TaskName $task -Confirm:$false -ErrorAction SilentlyContinue
++    }
++    exit
++}
++$status = 'Incomplete'
++try {
++    $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
++    $principal = [Security.Principal.WindowsPrincipal]::new($identity)
++    if ($principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) { throw 'Test requires an ordinary user session.' }
++    $exe = Join-Path $env:LOCALAPPDATA 'Strider\strider-app.exe'
++    if (Test-Path $exe) { throw 'Use a clean test runner.' }
++    $setup = 'Strider_2.0.7_x64-setup.exe'
++    $old = Join-Path $root "site\public\downloads\$setup"
++    $new = Join-Path $Build $setup
++    foreach ($installer in @($old, $new)) {
++        $install = Start-Process -FilePath $installer -ArgumentList '/S' -Wait -PassThru
++        if ($install.ExitCode -ne 0 -or !(Test-Path $exe)) { throw "NSIS install failed: $($install.ExitCode)" }
++    }
++    if ((Get-FileHash $exe).Hash -ne (Get-FileHash (Join-Path $Build 'strider-app.exe')).Hash) {
++        throw 'Installed binary differs from the new release.'
++    }
++    'PASS existing 2.0.7 updated to the tested build' | Set-Content $log
++    $sample = Start-Process (Join-Path $Build 'strider-testwin.exe') -ArgumentList '3' -PassThru
++    Start-Sleep -Seconds 2
++    $port = Get-Random -Minimum 18000 -Maximum 42000
++    # Limit the WebView test connection to this single process and CI desktop.
++    $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = "--remote-debugging-address=127.0.0.1 --remote-debugging-port=$port"
++    $app = Start-Process $exe -ArgumentList '--only strider-testwin.exe --settings --page windows' -PassThru
++    Remove-Item Env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS
++    $node = Join-Path $Build 'node.exe'
++    $test = Join-Path $Build 'desktop-e2e.cjs'
++    $runner = Start-Process $node -ArgumentList @(('"' + $test + '"'), "$port") -NoNewWindow -PassThru -Wait -RedirectStandardOutput "$log.out" -RedirectStandardError "$log.err"
++    Get-Content "$log.out","$log.err" | Add-Content $log
++    if ($runner.ExitCode -ne 0) { throw 'Installed desktop test failed. See the step log.' }
++    $status = 'PASS'
++} catch { $status = $_.Exception.Message + ' at ' + $_.InvocationInfo.ScriptLineNumber }
++finally {
++    foreach ($proc in @($app, $sample)) {
++        if ($proc -and !$proc.HasExited) { Stop-Process -Id $proc.Id -ErrorAction SilentlyContinue }
++    }
++    $status | Set-Content $marker
++}
+diff --git a/site/app/release-notes/page.tsx b/site/app/release-notes/page.tsx
+index c3a6fa63cc8594799ac9ff1f60ea83474fdae93a..df3ddd48b2225d626e0058adf30c56b03e9c8f51 100644
+--- a/site/app/release-notes/page.tsx
++++ b/site/app/release-notes/page.tsx
+@@ -12,9 +12,13 @@ const RELEASES: { version: string; date: string; items: string[] }[] = [
+     version: '2.0.7',
+     date: '12 December 2026',
+     items: [
+-      'Quick Pair puts two unpinned windows on the same display side by side in Strip mode. Choose Wide left, Equal or Wide right in Settings → Windows.',
++      'Quick Pair puts two unpinned windows on the same display side by side in Strip mode. Drag the divider from 25% to 75% or pick a preset in Settings → Windows.',
+       'Swap the two selections before applying. The split can be undone in one step, including when both windows came from the same tab group.',
+       'A stale or invalid pair leaves the existing layout intact.',
++      'Use Ctrl+K in Settings to switch windows, apply saved layouts and find commands.',
++      'Star and filter saved layouts. Confirm before replacing or deleting one.',
++      'Try Compact, Deep work or Present under General, then restore your previous look in the same session.',
++      'Already on 2.0.7? If Settings has no Ctrl+K button, quit Strider from the tray and reinstall the current build.',
+     ],
+   },
+   {
