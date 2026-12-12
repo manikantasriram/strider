@@ -69,8 +69,8 @@ try {
     'PASS ordinary Windows user' | Set-Content $log
     $exe = Join-Path $env:LOCALAPPDATA 'Strider\strider-app.exe'
     if (Test-Path $exe) { throw 'Use a clean test runner.' }
-    $setup = 'Strider_2.0.7_x64-setup.exe'
-    $old = Join-Path $root "site\public\downloads\$setup"
+    $setup = 'Strider_2.0.8_x64-setup.exe'
+    $old = Join-Path $root "site\public\downloads\Strider_2.0.7_x64-setup.exe"
     $new = Join-Path $Build $setup
     function Install-Desktop([string]$file, [string]$flags) {
         $install = Start-Process -FilePath $file -ArgumentList $flags -Wait -PassThru
