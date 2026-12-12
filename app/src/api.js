@@ -164,7 +164,7 @@ const mock = {
     const available = s.columns.filter(c => !c.pinned).flatMap(c => c.windows)
     const a = available.find(w => w.id === left)
     const b = available.find(w => w.id === right)
-    if (!a || !b || a === b || s.mode !== 'strip') return delay(false)
+    if (!a || !b || a === b || !Number.isInteger(percent) || percent < 25 || percent > 75 || s.mode !== 'strip') return delay(false)
     beforePair = structuredClone(mockStrips)
     const rest = s.columns.map(c => ({...c, windows: c.windows.filter(w => w !== a && w !== b)})).filter(c => c.windows.length)
     const col = (w, width) => ({ width, pinned: null, tabbed: false, windows: [{ ...w, active: true }] })

@@ -253,6 +253,7 @@ impl Strip {
             33 => 1.0 / 3.0,
             50 => 0.5,
             67 => 2.0 / 3.0,
+            25..=75 => f32::from(percent) / 100.0,
             _ => return false,
         };
         if left == right || self.zones.is_some() || self.bento.is_some() {
@@ -828,6 +829,29 @@ mod tests {
         assert_eq!(s.columns[2].pinned, Some(PinSide::Left));
         assert_eq!((s.focused, s.scroll_x), (Some(0), 0));
         assert_eq!(restore_like(&s, &before), before);
+    }
+
+    #[test]
+    fn custom_pair_keeps_both_columns_and_undo_for_every_split() {
+        for pct in 0..=u8::MAX {
+            let mut strip = strip_of(4);
+            let before = strip.clone();
+            let applied = strip.pair_windows(WinId(3), WinId(1), pct);
+            assert_eq!(applied, (25..=75).contains(&pct));
+            if !applied {
+                assert_eq!(strip, before);
+                continue;
+            }
+            let expected = match pct {
+                33 => 1.0 / 3.0,
+                67 => 2.0 / 3.0,
+                _ => f32::from(pct) / 100.0,
+            };
+            assert_eq!(strip.columns[0].width, WidthSpec::Fraction(expected));
+            assert_eq!(strip.columns[1].width, WidthSpec::Fraction(1.0 - expected));
+            assert_eq!(shape(&strip), vec![vec![3], vec![1], vec![2], vec![4]]);
+            assert_eq!(restore_like(&strip, &before), before);
+        }
     }
 
     #[test]

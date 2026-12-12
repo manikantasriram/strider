@@ -420,7 +420,7 @@ fn open_settings_at(app: &AppHandle, page: Option<&str>) {
     let maximized = page.is_some() || lock(&app.state::<StriderApp>().settings).tour_done;
     let built = WebviewWindowBuilder::new(app, "settings", WebviewUrl::App(url.into()))
         .title("Strider settings")
-        .inner_size(780.0, 640.0)
+        .inner_size(920.0, 680.0)
         .min_inner_size(640.0, 520.0)
         .center()
         // Keep the first-run tour compact so other windows are visible behind it.
@@ -672,8 +672,8 @@ fn pair_windows(
 ) -> Result<bool, String> {
     let left: isize = left.parse().map_err(|_| "Unknown left window")?;
     let right: isize = right.parse().map_err(|_| "Unknown right window")?;
-    if left == right || !matches!(percent, 33 | 50 | 67) {
-        return Err("Choose two different windows and a valid split.".into());
+    if left == right || !(25..=75).contains(&percent) {
+        return Err("Choose different windows and a split between 25% and 75%.".into());
     }
     let op = strider_core::WinOp::Pair { right, percent };
     state

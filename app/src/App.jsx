@@ -3,9 +3,12 @@ import { AnimatePresence, MotionConfig, motion } from 'motion/react'
 import {
   AlignCenter, AppWindow, ArrowLeft, ArrowRight, Columns2, Info, KeyRound, Keyboard, LayoutDashboard, ListChecks,
   Mail, Maximize2, Monitor, MonitorUp, Palette, PanelLeft, PanelRight, PanelsTopLeft, Pin, RefreshCw, Search,
-  SlidersHorizontal, SquareSplitHorizontal, Ungroup,
+  SlidersHorizontal, SquareSplitHorizontal, Ungroup, ArrowLeftRight, Undo2,
+  LayoutGrid, Star, X, PanelTop, Scan, BookOpen,
 } from 'lucide-react'
 import { api, isTauri, showWindow } from './api'
+import QuickFind from './QuickFind'
+import { layoutKey, readFavorites, orderedLayouts, matches, appName, focusedId, profiles, activeProfile, appearance } from './workspace'
 
 // One spring for the whole app: quick, settles without a wobble (macOS feel).
 const SPRING = { type: 'spring', stiffness: 460, damping: 38, mass: 0.9 }
@@ -13,8 +16,8 @@ const SPRING = { type: 'spring', stiffness: 460, damping: 38, mass: 0.9 }
 // Sidebar like macOS System Settings: groups, coloured icon tiles, and
 // keywords so the search box finds a page by what's on it.
 const PAGES = [
-  { id: 'general', label: 'General', icon: SlidersHorizontal, color: '#8e8e93', group: 'Strider', keys: 'startup pause gap animation width presets scroll restore layout height' },
-  { id: 'windows', label: 'Windows', icon: AppWindow, color: '#0a84ff', group: 'Strider', keys: 'live strip columns focus pin move stack width float arrange control' },
+  { id: 'general', label: 'General', icon: SlidersHorizontal, color: '#8e8e93', group: 'Strider', keys: 'startup pause gap animation width presets scroll restore layout height appearance profile compact present deep work' },
+  { id: 'windows', label: 'Windows', icon: AppWindow, color: '#0a84ff', group: 'Strider', keys: 'live strip columns focus pin move stack width float arrange control pair layout saved favorite favourite split ratio bento undo' },
   { id: 'look', label: 'Look', icon: Palette, color: '#ff375f', group: 'Strider', keys: 'border colour color dim indicator island dots theme' },
   { id: 'hotkeys', label: 'Hotkeys', icon: Keyboard, color: '#5e5ce6', group: 'Strider', keys: 'shortcuts keys keyboard combo overview search' },
   { id: 'zones', label: 'Zones', icon: LayoutDashboard, color: '#30b0c7', group: 'Layout', keys: 'fancyzones grid snap drag layout priority' },
@@ -86,12 +89,17 @@ export default function App() {
   // The app opens settings at index.html#license when the trial ends.
   const [page, setPage] = useState(() => {
     const h = window.location.hash.slice(1)
-    return PAGES.some((p) => p.id === h) ? h : 'general'
+    return PAGES.some((p) => p.id === h) ? h : 'windows'
   })
   const [license, setLicense] = useState(null)
-  const [query, setQuery] = useState('')
-  const q = query.trim().toLowerCase()
-  const shown = q ? PAGES.filter((p) => `${p.label} ${p.keys}`.toLowerCase().includes(q)) : PAGES
+  const [searchOpen, setSearchOpen] = useState(false)
+  const [revision, setRevision] = useState(0)
+  const [previousLook, setPreviousLook] = useState(null)
+  const content = useRef(null)
+  const savedSettings = useRef(null)
+  const currentSettings = useRef(null)
+  const writing = useRef(false)
+  const pending = useRef(null)
   const [error, setError] = useState(null)
   const [status, setStatus] = useState('')
   const timer = useRef(null)
@@ -99,6 +107,7 @@ export default function App() {
   useEffect(() => {
     api.getState()
       .then((s) => {
+        savedSettings.current = currentSettings.current = s.settings
         setBoot(s)
         setSettings(s.settings)
         setReport(s.report)
@@ -106,7 +115,7 @@ export default function App() {
         setAutostart(s.autostart)
       })
       .catch((e) => setError(String(e)))
-    api.licenseStatus().then(setLicense).catch(() => {})
+    api.licenseStatus().then(setLicense).catch(e => setError(String(e)))
     const offs = [
       api.onPausedChanged(setPaused),
       api.onLicenseChanged(setLicense),
@@ -115,37 +124,72 @@ export default function App() {
     return () => offs.forEach((off) => off())
   }, [])
 
-  async function apply(next) {
-    setStatus('Applying…')
-    try {
-      const res = await api.applySettings(next)
-      setSettings(res.settings)
-      setReport(res.report)
-      setError(null)
-      setStatus('Saved')
-    } catch (e) {
-      setError(String(e))
-      setStatus('')
+  useEffect(() => {
+    const keys = event => {
+      if (!event.ctrlKey || event.altKey || event.shiftKey || event.key.toLowerCase() !== 'k') return
+      event.preventDefault()
+      if (!event.repeat && !document.querySelector('.tour-dialog[open]')) setSearchOpen(open => !open)
     }
-  }
+    window.addEventListener('keydown', keys)
+    return () => window.removeEventListener('keydown', keys)
+  }, [])
+  useEffect(() => { content.current?.scrollTo({ top: 0, behavior: 'instant' }) }, [page])
 
-  // Every change applies live. Debounced, so dragging a slider doesn't send
-  // dozens of updates.
+  // Send one request at a time. Older replies must never roll back a slider
+  // or switch the user changed while a previous operation was pending.
+  async function flush() {
+    if (writing.current) return
+    writing.current = true
+    try {
+      while (pending.current) {
+        const next = pending.current
+        pending.current = null
+        setStatus('Applying…')
+        try {
+          const res = await api.applySettings(next)
+          savedSettings.current = res.settings
+          setReport(res.report)
+          if (currentSettings.current === next) {
+            currentSettings.current = res.settings
+            setSettings(res.settings)
+            setError(null)
+            setStatus('Saved')
+          }
+        } catch (e) {
+          if (currentSettings.current === next) {
+            currentSettings.current = savedSettings.current
+            setSettings(savedSettings.current)
+            setError(String(e))
+            setStatus('')
+          }
+        }
+      }
+    } finally { writing.current = false }
+  }
   function update(patch, { now = false } = {}) {
-    const next = { ...settings, ...patch }
+    const next = { ...currentSettings.current, ...patch }
+    currentSettings.current = next
     setSettings(next)
     clearTimeout(timer.current)
-    timer.current = setTimeout(() => apply(next), now ? 0 : 150)
+    pending.current = null
+    if (now) { pending.current = next; flush() }
+    else timer.current = setTimeout(() => { pending.current = next; flush() }, 150)
   }
 
   // Your Windows accent colour, unless turned off on the Look page.
   useEffect(() => {
     const root = document.documentElement.style
     const c = boot?.systemAccent
-    if (c && settings?.useSystemAccent !== false) {
+    if (c && /^#[0-9a-f]{6}$/i.test(c) && settings?.useSystemAccent !== false) {
+      const [r, g, b] = c.slice(1).match(/../g).map(part => {
+        const v = parseInt(part, 16) / 255
+        return v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4
+      })
+      root.setProperty('--accent-ink', .2126 * r + .7152 * g + .0722 * b > .179 ? '#000' : '#fff')
       root.setProperty('--accent', c)
       root.setProperty('--accent-soft', `color-mix(in srgb, ${c} 20%, transparent)`)
     } else {
+      root.removeProperty('--accent-ink')
       root.removeProperty('--accent')
       root.removeProperty('--accent-soft')
     }
@@ -155,8 +199,10 @@ export default function App() {
   // Show the window only once the first real frame is painted: no white
   // flash and no half-drawn page.
   useEffect(() => {
-    if (ready || (error && !settings)) requestAnimationFrame(() => requestAnimationFrame(() => showWindow()))
-  }, [ready, error, settings])
+    if (!ready && !error) return
+    let frame = requestAnimationFrame(() => { frame = requestAnimationFrame(showWindow) })
+    return () => cancelAnimationFrame(frame)
+  }, [ready, Boolean(error && !ready)])
 
   if (error && !settings) {
     return <div className="fatal"><h1>Strider</h1><p>{error}</p></div>
@@ -175,23 +221,21 @@ export default function App() {
             <div className="brand-name">Strider</div>
             <div className="brand-sub">
               <span className={`dot ${license && !license.allowed ? 'warn' : paused ? 'off' : ''}`} aria-hidden />
-              {license && !license.allowed ? 'Trial ended' : paused ? 'Paused' : `Tiling ${report.windows} window${report.windows === 1 ? '' : 's'}`}
+              {license && !license.allowed ? 'Trial ended' : paused ? 'Paused' : 'Tiling active'}
             </div>
           </div>
         </div>
-        <label className="search">
-          <Search size={14} aria-hidden />
-          <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search" aria-label="Search settings" />
-        </label>
-        {shown.length === 0 && <div className="nav-empty">No results</div>}
-        {shown.map((p, i) => (
+        <button className="search find-trigger" aria-label="Quick search" aria-keyshortcuts="Control+k" onClick={() => setSearchOpen(true)}>
+          <Search size={15} aria-hidden/> Search <kbd>Ctrl K</kbd>
+        </button>
+        {PAGES.map((p, i) => (
           <div key={p.id} style={{ display: 'contents' }}>
-            {!query && (i === 0 || shown[i - 1].group !== p.group) && <div className="nav-group">{p.group}</div>}
+            {(i === 0 || PAGES[i - 1].group !== p.group) && <div className="nav-group">{p.group}</div>}
             <button className={`nav ${page === p.id ? 'on' : ''}`} onClick={() => setPage(p.id)} aria-current={page === p.id ? 'page' : undefined}>
               {page === p.id && <motion.span layoutId="nav-pill" className="nav-pill" aria-hidden />}
               <span className="nav-tile" style={{ background: `linear-gradient(180deg, ${p.color}, color-mix(in srgb, ${p.color} 78%, #000))` }}><p.icon strokeWidth={2.1} aria-hidden /></span>
               <span className="nav-label">{p.label}</span>
-              {p.id === 'windows' && !paused && <span className="nav-count">{report.windows}</span>}
+              {p.id === 'windows' && !paused && <span className="nav-live" aria-hidden/>}
             </button>
           </div>
         ))}
@@ -202,7 +246,7 @@ export default function App() {
         </div>
       </nav>
 
-      <main className="content">
+      <main className="content" ref={content}>
         {license && !license.allowed && page !== 'license' && (
           <div className="banner" role="alert">
             <span>{license.status.state === 'expired' ? 'Your trial has ended. Activate a licence to resume tiling.' : 'Strider needs to check your licence, so tiling is paused.'}</span>
@@ -229,19 +273,25 @@ export default function App() {
             settings={settings}
             update={update}
             paused={paused}
-            onPause={async (p) => setPaused(await api.setPaused(p))}
+            previousLook={previousLook} setPreviousLook={setPreviousLook}
+            onPause={async (p) => {
+              try { setPaused(await api.setPaused(p)) } catch (e) { setError(String(e)) }
+            }}
             autostart={autostart}
             onAutostart={async (on) => {
               try { setAutostart(await api.setAutostart(on)) } catch (e) { setError(String(e)) }
             }}
           />
         )}
-        {page === 'windows' && <Windows paused={paused} settings={settings} update={update} setStatus={setStatus} />}
+        {page === 'windows' && <Windows revision={revision} paused={paused || license?.allowed === false} settings={settings} update={update} setStatus={setStatus} />}
         {page === 'look' && <Look settings={settings} update={update} systemAccent={boot.systemAccent} />}
         {page === 'hotkeys' && <Hotkeys report={report} keys={boot.keys} update={update} settings={settings} capsKeys={boot.capsKeys} defaults={boot.defaults} />}
         {page === 'zones' && <Zones settings={settings} update={update} />}
         {page === 'rules' && <Rules settings={settings} update={update} />}
         {page === 'displays' && <Displays settings={settings} report={report} update={update} />}
+        {page === 'license' && !license && <div role="status" className="banner">{error || 'Loading licence…'}
+          <button className="btn" onClick={() => api.licenseStatus().then(value => { setLicense(value); setError(null) }).catch(e => setError(String(e)))}>Retry</button>
+        </div>}
         {page === 'license' && license && <License license={license} setLicense={setLicense} setStatus={setStatus} />}
         {page === 'about' && <About boot={boot} report={report} setStatus={setStatus} />}
         </motion.div>
@@ -249,6 +299,11 @@ export default function App() {
           <Tour paused={paused} onDone={() => { update({ tourDone: true }, { now: true }); setPage('windows') }} />
         )}
       </main>
+      {searchOpen && <QuickFind pages={PAGES} enabled={!paused && license?.allowed === true}
+        navigate={setPage} onClose={() => setSearchOpen(false)} onChange={result => {
+          setRevision(n => n + 1)
+          if (result) setStatus(result)
+        }}/>}
     </div>
     </MotionConfig>
   )
@@ -279,8 +334,7 @@ function Tour({ paused, onDone }) {
       if (paused) throw new Error('Resume tiling from the tray first.')
       if (op === 'save') {
         const label = name.trim()
-        const canonical = (value) => value.trim().replace(/[^\p{L}\p{N}_-]/gu, '-').replace(/^-+|-+$/g, '').replace(/[A-Z]/g, char => char.toLowerCase())
-        if ((await api.layoutsList()).some(layout => canonical(layout.name) === canonical(label))) {
+        if ((await api.layoutsList()).some(layout => layoutKey(layout.name) === layoutKey(label))) {
           throw new Error('That layout name is already saved. Choose another.')
         }
         await api.layoutSave(label)
@@ -431,62 +485,100 @@ function QuickPair({ strip, refresh }) {
   const [busy, setBusy] = useState(false)
   const [note, setNote] = useState('')
   const [left, right] = pair ?? choices.slice(0, 2).map(w => w.id)
-  const valid = left !== right && [left, right].every(id => choices.some(w => w.id === id))
+  const a = choices.find(w => w.id === left)
+  const b = choices.find(w => w.id === right)
+  const valid = a && b && left !== right
+  const target = focusedId(strip)
   function select(a, b) { setPair([a, b]); setNote('') }
-  async function apply() {
-    if (!valid || busy) return
+  function resize(size) { setPercent(size); setNote('') }
+
+  async function act(op) {
+    if (busy || (op === 'pair' && !valid)) return
     setBusy(true)
     setNote('')
     try {
-      const success = await api.pairWindows(left, right, percent)
-      setNote(success ? 'Paired. Press Ctrl+Alt+U to undo, or save this layout in Layouts.' : 'Check both windows are still tiled and exit Focus mode before pairing.')
+      const success = op === 'pair' ? await api.pairWindows(left, right, percent) : await api.windowOp(target, op)
+      if (success && op === 'pair') {
+        setPair([left, right])
+        setNote('Paired. Undo the change above or save this layout below.')
+      } else if (!success) setNote('Check both windows are still tiled and exit Focus mode before pairing.')
       await refresh()
     } catch (e) { setNote(String(e)) }
     finally { setBusy(false) }
   }
-  if (strip.mode !== 'strip' || choices.length < 2) return (
-    <p className="quick-pair small">Quick Pair needs two unpinned windows on this display in Strip mode.</p>
-  )
-  const options = (other) => choices.map(w => <option key={w.id} value={w.id} disabled={w.id === other}>{w.title || w.exe || 'Window ' + w.id}</option>)
+  const options = other => choices.map(w => <option key={w.id} value={w.id} disabled={w.id === other}>{w.title || w.exe || 'Window ' + w.id}</option>)
+  const available = strip.mode === 'strip' && choices.length >= 2
   return (
     <div className="quick-pair" role="group" aria-label="Quick Pair">
-      <strong>Quick Pair</strong>
-      <div className="pair-choices">
-        <label>Left window<select value={left} onChange={e => select(e.target.value, right)} disabled={busy}>{options(right)}</select></label>
-        <button className="btn" disabled={busy || !valid} onClick={() => select(right, left)}>Swap</button>
-        <label>Right window<select value={right} onChange={e => select(left, e.target.value)} disabled={busy}>{options(left)}</select></label>
+      <div className="actions-heading">
+        <strong><Columns2 size={16} aria-hidden/> Quick Pair</strong>
+        <div className="btn-row">
+          {strip.mode === 'strip' && <button className="quiet" disabled={busy || strip.columns.length < 2} onClick={() => act('bento')}><LayoutGrid size={14} aria-hidden/> Bento</button>}
+          <button className="quiet" disabled={busy || !target} onClick={() => act('undo')}><Undo2 size={14} aria-hidden/> Undo</button>
+        </div>
       </div>
-      <div className="btn-row">
-        {[[67, 'Wide left'], [50, 'Equal'], [33, 'Wide right']].map(([value, label]) => (
-          <button key={value} className={'chip ' + (percent === value ? 'on' : '')} aria-pressed={percent === value} disabled={busy}
-            onClick={() => { setPercent(value); setNote('') }}>{label}</button>
-        ))}
-        {valid ? <button className="btn primary" disabled={busy} onClick={apply}>{busy ? 'Pairing…' : 'Pair windows'}</button>
-          : <button className="btn" onClick={() => { setPair(null); setNote('') }}>Reset selection</button>}
-      </div>
-      <div className="small" role="status">{valid ? note : 'A selected window moved or closed. Reset to choose again.'}</div>
+      {!available ? <p className="small">
+        {strip.mode === 'bento' ? 'Bento is active. Undo the grid to pair windows again.' :
+          strip.mode === 'zones' ? 'Turn off Zones to pair windows on this display.' :
+          'Open two unpinned windows on this display to pair them.'}
+      </p> : <>
+        <div className="pair-choices">
+          <label>Left window<select value={a ? left : ''} onChange={e => select(e.target.value, right)} disabled={busy}>
+            {!a && <option value="" disabled>Choose a window</option>}{options(right)}
+          </select></label>
+          <button className="btn icon" aria-label="Swap windows" title="Swap windows" disabled={busy || !valid} onClick={() => select(right, left)}><ArrowLeftRight aria-hidden/></button>
+          <label>Right window<select value={b ? right : ''} onChange={e => select(left, e.target.value)} disabled={busy}>
+            {!b && <option value="" disabled>Choose a window</option>}{options(left)}
+          </select></label>
+        </div>
+        {valid && <label className="split-preview" style={{ gridTemplateColumns: percent + "fr " + (100 - percent) + "fr" }}>
+          <span className="split-pane"><span>{appName(a.exe)}</span><b>{percent}%</b></span>
+          <span className="split-pane"><span>{appName(b.exe)}</span><b>{100 - percent}%</b></span>
+          <input type="range" aria-label="Left window width" min="25" max="75" step="1" value={percent}
+            aria-valuetext={percent + '% left, ' + (100 - percent) + '% right'} disabled={busy}
+            onChange={e => resize(Number(e.target.value))}/>
+        </label>}
+        <div className="pair-tools">
+          <div className="btn-row">
+            {[[67, 'Wide left'], [50, 'Equal'], [33, 'Wide right']].map(([value, label]) => (
+              <button key={value} className={'chip ' + (percent === value ? 'on' : '')} aria-pressed={percent === value} disabled={busy}
+                onClick={() => resize(value)}>{label}</button>
+            ))}
+          </div>
+          {valid ? <button className="btn primary" disabled={busy} onClick={() => act('pair')}>{busy ? 'Pairing…' : 'Pair windows'}</button>
+            : <button className="btn" onClick={() => { setPair(null); setNote('') }}>Reset selection</button>}
+        </div>
+      </>}
+      <div className="small" role="status">{available && !valid ? 'A selected window moved or closed. Choose again.' : note}</div>
     </div>
   )
 }
 
+
 /** The live strip: every tiled window, and controls for any one of them. */
-function Windows({ paused, settings, update, setStatus }) {
+function Windows({ revision, paused, settings, update, setStatus }) {
   const [strips, setStrips] = useState(null)
   const [sel, setSel] = useState(null)
   const [err, setErr] = useState('')
 
+  const request = useRef(0)
   async function refresh() {
+    const id = ++request.current
     try {
-      const s = await api.getStrips()
-      setStrips(s)
+      const next = await api.getStrips()
+      if (id !== request.current) return
+      setStrips(next)
       setErr('')
-    } catch (e) { setErr(String(e)) }
+    } catch (e) { if (request.current === id) setErr(String(e)) }
   }
   useEffect(() => {
-    refresh()
-    const t = setInterval(refresh, 1500) // keeps up with windows opening and closing
-    return () => clearInterval(t)
-  }, [])
+    if (paused) { setSel(null); setStrips(null); return }
+    const visible = () => { if (!document.hidden) refresh() }
+    visible()
+    const t = setInterval(visible, 1800)
+    document.addEventListener('visibilitychange', visible)
+    return () => { request.current++; clearInterval(t); document.removeEventListener('visibilitychange', visible) }
+  }, [revision, paused])
 
   const all = (strips ?? []).flatMap((s, si) => s.columns.flatMap((c, ci) => c.windows.map((w) => ({ ...w, si, ci, col: c, strip: s }))))
   const picked = all.find((w) => w.id === sel) ?? null
@@ -512,12 +604,13 @@ function Windows({ paused, settings, update, setStatus }) {
     <>
       <header className="page-head">
         <h1>Windows</h1>
-        <p>Your strip, live. Click a window to bring it to the front, then shape it here: width, pin, move, stack, or make it a rule.</p>
+        <p>Pair two apps or pick a window below to adjust its layout.</p>
       </header>
 
       {paused && <Section title="Paused"><div className="row empty">Tiling is paused, so no windows are in the strip. Resume it on the General page.</div></Section>}
       {err && <p className="form-error" role="alert">{err}</p>}
 
+      {!paused && !strips && !err && <p className="hint" role="status">Finding your windows…</p>}
       {!paused && strips && strips.length === 0 && <Section title="Strip"><div className="strip-empty">No displays are being tiled.</div></Section>}
       {!paused && (strips ?? []).map((s, si) => {
         const total = Math.max(100, s.columns.reduce((a, c) => a + c.width, 0))
@@ -552,7 +645,8 @@ function Windows({ paused, settings, update, setStatus }) {
                           layout
                           key={w.id}
                           className={`tile-view ${sel === w.id ? 'selected' : ''} ${!w.active && c.tabbed ? 'inactive' : ''}`}
-                          onClick={() => { setSel(w.id); api.windowOp(w.id, 'focus').then(() => setTimeout(refresh, 260)).catch(() => {}) }}
+                          aria-pressed={sel === w.id}
+                          onClick={() => setSel(sel === w.id ? null : w.id)}
                           title={w.title}
                           whileHover={{ y: -2 }}
                           whileTap={{ scale: 0.97 }}
@@ -622,8 +716,8 @@ function Windows({ paused, settings, update, setStatus }) {
           </motion.section>
         )}
       </AnimatePresence>
-      {!picked && !paused && all.length > 0 && <p className="hint"><RefreshCw size={12} aria-hidden /> Updates live. Pick a window above to see its controls.</p>}
-      <SavedLayouts paused={paused} setStatus={setStatus} onApplied={() => setTimeout(refresh, 400)} />
+      {!picked && !paused && all.length > 0 && <p className="hint"><RefreshCw size={12} aria-hidden /> Select a window to edit it. Use Ctrl+K to jump to any app.</p>}
+      <SavedLayouts paused={paused} setStatus={setStatus} onApplied={refresh} />
     </>
   )
 }
@@ -631,56 +725,100 @@ function Windows({ paused, settings, update, setStatus }) {
 /** Save the arrangement on screen under a name, and bring it back later. */
 function SavedLayouts({ paused, setStatus, onApplied }) {
   const [list, setList] = useState([])
+  const [stars, setStars] = useState(readFavorites)
   const [name, setName] = useState('')
+  const [filter, setFilter] = useState('')
   const [err, setErr] = useState('')
-  const [busy, setBusy] = useState('')
-  const load = () => api.layoutsList().then(setList).catch(() => setList([]))
-  useEffect(() => { load() }, [])
+  const [busy, setBusy] = useState(false)
+  const [confirm, setConfirm] = useState(null)
+  const [notice, setNotice] = useState('')
+  const dialog = useRef(null)
+  const request = useRef(0)
+  async function load() {
+    const id = ++request.current
+    const next = await api.layoutsList()
+    if (id === request.current) setList(next)
+    return next
+  }
+  useEffect(() => { load().catch(e => setErr(String(e))) }, [])
+  useEffect(() => { if (confirm) dialog.current?.showModal() }, [confirm])
 
-  async function save(e) {
-    e.preventDefault()
-    setErr('')
+  function favorite(next) {
     try {
-      const n = await api.layoutSave(name)
-      setStatus(`Saved "${name.trim()}" (${n} window${n === 1 ? '' : 's'})`)
-      setName('')
-      load()
-    } catch (x) { setErr(String(x)) }
+      localStorage.setItem('strider.layoutStars', JSON.stringify(next))
+      setStars(next)
+    } catch { setErr('Could not save favorites on this device.') }
   }
-  async function apply(l) {
-    setBusy(l.name); setErr('')
-    try {
-      const n = await api.layoutApply(l.name)
-      setStatus(n ? `"${l.name}": ${n} window${n === 1 ? '' : 's'} arranged (Ctrl+Alt+U undoes it)` : `None of the windows in "${l.name}" are open`)
-      onApplied()
-    } catch (x) { setErr(String(x)) } finally { setBusy('') }
-  }
-  async function remove(l) {
-    try { await api.layoutDelete(l.name); load() } catch (x) { setErr(String(x)) }
-  }
-  const when = (t) => new Date(t * 1000).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
+  function show(message) { setNotice(message); setStatus(message) }
 
+  async function run(action, label, approved = false) {
+    if (busy || (paused && action !== 'delete')) return
+    setErr(''); setNotice(''); setBusy(true)
+    try {
+      if (action === 'save') {
+        const key = layoutKey(label)
+        if (!key) throw new Error('Use at least one letter or number in the name.')
+        const current = (await load()).find(l => layoutKey(l.name) === key)
+        if (current && !approved) { setConfirm({ action, label: current.name }); return }
+        const n = await api.layoutSave(current?.name ?? label)
+        setName(''); setFilter('')
+        show('Saved ' + (current?.name ?? label) + ' · ' + n + (n === 1 ? ' window' : ' windows'))
+      } else if (action === 'delete') {
+        if (!approved) { setConfirm({ action, label }); return }
+        await api.layoutDelete(label)
+        if (stars.includes(label)) favorite(stars.filter(item => item !== label))
+        show('Deleted ' + label)
+      } else {
+        const n = await api.layoutApply(label)
+        show(n ? 'Arranged ' + n + (n === 1 ? ' window' : ' windows') : 'Open an app from this layout first.')
+        onApplied()
+        return
+      }
+      await load()
+    } catch (e) { setErr(e.message || String(e)) }
+    finally { setBusy(false) }
+  }
+  const filtered = orderedLayouts(list, stars).filter(item => matches(item.name + ' ' + item.apps, filter))
   return (
-    <Section title="Saved layouts" hint="Save how your windows are arranged now (order, widths, stacks, tabs, pins) and bring it back in one click. Windows are matched by app and title, like after a restart.">
-      <form className="row layout-form" onSubmit={save}>
-        <input className="layout-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="Name, e.g. Coding" aria-label="Layout name" maxLength={40} />
-        <button className="btn primary" type="submit" disabled={!name.trim() || paused}>Save current layout</button>
+    <Section title="Saved layouts" hint="Save your window order, sizes and stacks. Star a layout to keep it at the top.">
+      <form className="row layout-form" onSubmit={e => { e.preventDefault(); if (name.trim()) run('save', name.trim()) }}>
+        <input className="layout-name" value={name} onChange={e => setName(e.target.value)} placeholder="Name this layout" aria-label="Layout name" maxLength={40} />
+        <button className="btn primary" type="submit" disabled={!name.trim() || busy || paused}>Save current layout</button>
       </form>
+      {(list.length > 1 || filter) && <label className="filter-layouts"><Search size={15} aria-hidden/>
+        <input type="search" aria-label="Filter saved layouts" placeholder="Filter by name or app" value={filter} onChange={e => setFilter(e.target.value)}/>
+        {filter && <button className="quiet" onClick={() => setFilter('')} aria-label="Clear filter"><X size={14} aria-hidden/></button>}
+      </label>}
       {err && <div className="row form-error-row" role="alert">{err}</div>}
-      {list.length === 0 && <div className="row empty">No saved layouts yet.</div>}
-      {list.map((l) => (
-        <Row key={l.name} label={l.name} sub={`${l.windows} window${l.windows === 1 ? '' : 's'}${l.displays > 1 ? ` on ${l.displays} displays` : ''} · ${l.apps || 'no apps'} · saved ${when(l.savedAt)}`}>
+      {notice && <div className="layout-note" role="status">{notice}</div>}
+      {!filtered.length && !err && <div className="row empty">{list.length ? 'No matching layouts.' : 'No saved layouts yet.'}</div>}
+      {filtered.map(l => (
+        <Row key={l.name} label={l.name} sub={l.windows + (l.windows === 1 ? ' window' : ' windows') + ' · ' + (l.apps || 'No apps') + ' · ' + new Date(l.savedAt * 1000).toLocaleDateString()}>
           <div className="btn-row">
-            <button className="btn primary" disabled={paused || busy !== ''} onClick={() => apply(l)}>{busy === l.name ? 'Arranging…' : 'Apply'}</button>
-            <button className="btn" onClick={() => remove(l)}>Delete</button>
+            <button className="btn icon star" disabled={busy} aria-label={'Favorite ' + l.name} aria-pressed={stars.includes(l.name)}
+              onClick={() => favorite(stars.includes(l.name) ? stars.filter(item => item !== l.name) : [...stars, l.name])}><Star aria-hidden/></button>
+            <button className="btn" disabled={paused || busy} onClick={() => run('apply', l.name)}>Apply</button>
+            <button className="quiet" disabled={busy} onClick={() => run('delete', l.name)}>Delete</button>
           </div>
         </Row>
       ))}
+      {confirm && <dialog className="confirm-layout" ref={dialog} aria-labelledby="confirm-title" onCancel={() => setConfirm(null)}>
+        <h2 id="confirm-title">{confirm.action === 'delete' ? 'Delete' : 'Replace'} “{confirm.label}”?</h2>
+        <p>{confirm.action === 'delete' ? 'This removes the saved layout. Open windows stay where they are.' : 'Your current window arrangement will replace the saved layout.'}</p>
+        <div className="btn-row">
+          <button className="btn" autoFocus onClick={() => setConfirm(null)}>Cancel</button>
+          <button className="btn primary" disabled={busy || (paused && confirm.action === 'save')}
+            onClick={() => { setConfirm(null); run(confirm.action, confirm.label, true) }}>
+            {confirm.action === 'delete' ? 'Delete layout' : 'Replace layout'}
+          </button>
+        </div>
+      </dialog>}
     </Section>
   )
 }
 
-function General({ settings, update, paused, onPause, autostart, onAutostart }) {
+
+function General({ settings, update, previousLook, setPreviousLook, paused, onPause, autostart, onAutostart }) {
   const [newPreset, setNewPreset] = useState('')
   const presets = settings.widthPresets
   return (
@@ -690,6 +828,27 @@ function General({ settings, update, paused, onPause, autostart, onAutostart }) 
         <p>Changes apply right away. There's nothing to save.</p>
       </header>
 
+      <section className="section">
+        <div className="actions-heading"><h2>Workspace presets</h2>
+          {previousLook && <button className="quiet" onClick={() => {
+            update(previousLook, { now: true }); setPreviousLook(null)
+          }}><Undo2 size={14} aria-hidden/> Restore previous look</button>}
+        </div>
+        <div className="profile-grid">
+          {profiles.map((profile, index) => {
+            const Icon = [PanelTop, BookOpen, Scan][index]
+            return <button key={profile.name} aria-pressed={profile.name === activeProfile(settings)}
+              onClick={() => {
+                if (profile.name === activeProfile(settings)) return
+                setPreviousLook(prev => prev ?? appearance(settings))
+                update(profile.patch, { now: true })
+              }}>
+              <Icon size={18} aria-hidden/><strong>{profile.name}</strong><small>{profile.detail}</small>
+            </button>
+          })}
+        </div>
+        <p className="small preset-help">Changes spacing, dimming, borders, the indicator and motion. Restore your previous look before closing settings.</p>
+      </section>
       <Section title="Startup">
         <Row label="Start Strider with Windows" sub="On by default. Strider runs quietly in the tray from sign-in with your saved settings, so you never need to keep this window open.">
           <Toggle checked={autostart} onChange={onAutostart} label="Start with Windows" />
