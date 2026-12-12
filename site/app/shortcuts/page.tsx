@@ -20,6 +20,8 @@ export default function Shortcuts() {
         </>
       }
     >
+      <h2>Inside Strider</h2>
+      <p>Press <code>F11</code> to toggle full screen or <code>Ctrl+K</code> to search. On Home, type in Open windows and press <code>Enter</code> to switch to the first match. <code>Esc</code> clears the filter before leaving full screen.</p>
       {SHORTCUT_GROUPS.map((g) => (
         <section key={g.title} style={{ padding: 0 }}>
           <h2>{g.title}</h2>

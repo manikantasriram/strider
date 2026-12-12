@@ -91,9 +91,9 @@ export default function Home() {
         <section className="intro-stage" aria-labelledby="hero-title">
           <div className="hero-grid wrap">
           <div className="intro-copy">
-            <a className="release-link" href="/release-notes/"><span>v{APP_VERSION}</span> What’s new in Strider <ArrowUpRight size={15} aria-hidden/></a>
+            <a className="release-link" href="/release-notes/"><span>v{APP_VERSION}</span> Full screen &amp; Quick restore <ArrowUpRight size={15} aria-hidden/></a>
             <h1 id="hero-title">Your desk. <span>One shortcut.</span></h1>
-            <p>Strider is a scrolling window manager for Windows. Save your setup once. Press CapsLock+L to open supported apps and put your windows back in place.</p>
+            <p>Strider is a scrolling window manager for Windows. Pair your editor with a preview, save the layout and press CapsLock+L to bring it back tomorrow.</p>
             <div className="intro-links">
               <a href={DOWNLOAD_URL} download className="btn btn-primary"><ArrowDownToLine aria-hidden/> Download for Windows</a>
               <a className="btn" href="#play"><Play aria-hidden/> Try the demo</a>

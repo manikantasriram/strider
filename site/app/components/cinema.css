@@ -180,7 +180,7 @@ main.home .intro-stage {
       animation-timeline:view();
       animation-range:entry 0% entry 75%;
     }
-    @keyframes lift-in { from { translate:0 18px; opacity:.76; } to { translate:0 0; opacity:1; } }
+    @keyframes lift-in { from { translate:0 18px; } to { translate:0 0; } }
   }
 }
 @media (forced-colors:active) {

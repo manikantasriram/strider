@@ -99,6 +99,11 @@ export default function Guide() {
       </p>
 
       <h2 id="settings">7. Settings</h2>
+      <h3>Fit Strider to your screen</h3>
+      <p>After the tour, Settings opens maximized. Press <code>F11</code> or use the full screen button at the top of the sidebar. Press <code>Esc</code> to exit full screen. Restore the window and drag an edge to keep Strider beside another app. The top left button expands or collapses the sidebar.</p>
+      <h3>Find a window or restore your desk</h3>
+      <p>On Home, look beside Quick Pair or scroll below it in a narrow window. In Open windows, type part of a title, app or display name. Press Enter to switch to the first match, or select its name to adjust the window. Escape clears the filter first.</p>
+      <p>Quick restore shows up to three saved layouts, with your pinned workspace first. Apply moves matching windows that are already open. To reopen supported apps too, choose Workspaces → Start.</p>
       <p>Click the tray icon. Every change applies at once and is saved for you.</p>
       <table>
         <tbody>
