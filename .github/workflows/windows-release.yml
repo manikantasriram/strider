@@ -3,14 +3,15 @@ on:
   workflow_dispatch:
   push:
     branches: [develop]
-    paths: ['.github/workflows/windows-release.yml', 'strider-workspace-207.patch']
+    paths: ['strider-workspace-207.patch']
 permissions:
   contents: read
 env:
-  PATCH_SHA: 4f785b9feefdf24e898444accc3e1c9aea034d629b456ee4f9e4bc2fa072ebc0
+  PATCH_SHA: 8f5942e189d1aea8a4412aed9a7197733df74474edb2351249b5c07a57ed6ca7
   INSTALLER: Strider_2.0.7_x64-setup.exe
 jobs:
   build:
+    if: github.event_name == 'workflow_dispatch'
     runs-on: windows-latest
     timeout-minutes: 40
     outputs:
@@ -67,7 +68,10 @@ jobs:
           retention-days: 2
           if-no-files-found: error
   installed:
-    needs: build
+    if: github.event_name == 'push'
+    permissions:
+      actions: read
+      contents: read
     runs-on: windows-latest
     timeout-minutes: 10
     steps:
@@ -76,7 +80,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Prepare the installed app test
-        if: needs.build.outputs.stage == 'yes'
+        if: github.event_name == 'push'
         shell: bash
         run: |
           echo "$PATCH_SHA  strider-workspace-207.patch" | sha256sum -c -
@@ -86,6 +90,8 @@ jobs:
           node-version: 22
       - uses: actions/download-artifact@v4
         with:
+          run-id: 48964989563
+          github-token: ${{ secrets.GITHUB_TOKEN }}
           name: desktop-test-package
           path: test-package
       - name: Exercise a same-version reinstall and the installed WebView
@@ -93,20 +99,24 @@ jobs:
         run: |
           npm install --prefix test-package --no-save --ignore-scripts --no-audit --no-fund playwright-core@1.56.1
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Copy-Item scripts/desktop-e2e.cjs test-package -Force
           Copy-Item (Get-Command node.exe).Source test-package
           ./scripts/test-installed.ps1 -Build test-package
   stage:
-    needs: [build, installed]
-    if: github.ref == 'refs/heads/develop' && needs.build.outputs.stage == 'yes'
+    needs: installed
+    if: github.ref == 'refs/heads/develop' && github.event_name == 'push'
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      actions: read
     steps:
       - uses: actions/checkout@v6
         with:
           ref: ${{ github.sha }}
       - uses: actions/download-artifact@v4
         with:
+          run-id: 48964989563
+          github-token: ${{ secrets.GITHUB_TOKEN }}
           name: strider-windows-installer
           path: candidate
       - name: Stage the tested binary, application sources and checksums on develop

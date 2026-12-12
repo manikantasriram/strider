@@ -1,5 +1,5 @@
 diff --git a/README.md b/README.md
-index 040ca9cc5d7d633d9a8b5a4ead84a56ff94b0419..68e80788ff6fa4c731e25fa74254d86f19a72e40 100644
+index 040ca9cc5d7d633d9a8b5a4ead84a56ff94b0419..55042e83cbbc5c33148cb018911a744ee1feb1cd 100644
 --- a/README.md
 +++ b/README.md
 @@ -11,9 +11,18 @@ Version **2.0.7** · Built by [Manikanta Sriram](https://manikantasriram.vercel.
@@ -22,6 +22,24 @@ index 040ca9cc5d7d633d9a8b5a4ead84a56ff94b0419..68e80788ff6fa4c731e25fa74254d86f
  
  [Try the interactive workspace](https://striderwm.vercel.app/#play) · [Split-screen guide](https://striderwm.vercel.app/guides/split-screen-windows/) · [Restore a saved layout](https://striderwm.vercel.app/guides/save-window-layouts/)
  
+@@ -64,7 +73,7 @@ Open **Settings → Windows** in Strip mode. On one display choose two unpinned
+ | **Display profiles** (beta) | Remember an arrangement for a set of screens; plugging the same screens in again restores it. |
+ | **Attention** | A window that flashes its taskbar button gets a red dot in the island, a badge in settings and a notice; `CapsLock+G` / `Ctrl+Alt+G` goes to it. |
+ | **Focus mode** | `CapsLock+/` / `Ctrl+Alt+Shift+F` centres the window at a comfortable width and dims everything else; again to leave. |
+-| **Windows page** | A live picture of every strip in settings: click a window to bring it forward, then set its width, pin, move, stack, or make a rule for its app. |
++| **Windows page** | Select a window to change its width, pin it, move it, stack it or create a rule. Choose Bring to front to switch to it. |
+ | **Keymap presets** | One click for Default, Vim (`H J K L`), niri-style or PaperWM-style shortcuts. |
+ | **Touchpad swipes** (experimental, off by default) | Three- and four-finger swipes on a precision touchpad: pan the strip, overview, move windows, bento. Parked for 2.0: it needs Windows' own three- and four-finger swipes set to "Nothing", and it hasn't had a final hardware test. Two-finger scrolling with `Ctrl+Alt` held works everywhere. |
+ | **Floating** | Dialogs, tool windows and pop-ups float on top automatically. Any window can be floated out of the strip and back. |
+@@ -451,7 +460,7 @@ Every change is tested at three levels before it ships.
+ 
+ | Version | Date | Highlights |
+ |---|---|---|
+-| **2.0.7** | 12 December 2026 | Quick Pair, reversible two-window splits, interactive web preview, installation checklist and guides. |
++| **2.0.7** | 12 December 2026 | Adjustable Quick Pair, Ctrl+K search, layout favorites, workspace presets, interactive web preview and installation guides. |
+ | **2.0.6** | 8 December 2026 | First-run tour and saved layouts from the tray. |
+ | **2.0.5** | 8 December 2026 | Windows identification fix for trial and licence activation. |
+ | **2.0.2** | 7 December 2026 | **Connected to Dodo Payments** (test mode while the account is verified), with **one PC per licence**: the app checks keys with Dodo's licence API and the Buy button opens Dodo's checkout for the Strider product. After paying, buyers land on the new website page `/thanks/`, which shows their key (read from the address bar in the browser only, never sent anywhere) and how to activate it. The Buy button no longer points at `strider.app`, a domain Strider doesn't own. The website now names Dodo Payments as the seller on its pricing, privacy and terms pages. Tested: a full test purchase with Dodo's test card (key shown on `/thanks/`, activated, refused on a second PC, deactivated), a real call to Dodo's test server with an unknown key, 154 unit tests including one that checks the shipped store settings, and the licence suite (18/18). | Code clean-up, no change in behaviour. Removed code nothing used (`Combo::with_ctrl`, `Island::body_rect`, and a `checkoutUrl` value sent to the settings window that it never read; the Buy button asks the app to open the checkout instead). Items in `strider-core` that were marked public but unreachable from outside the crate are now `pub(crate)`, so the compiler reports them if they ever become unused. Two needless path qualifications removed in the test-window tool. **New: a crash log.** If Strider ever crashes, the message, thread and a backtrace are written to `%APPDATA%\Strider\crash.log` (before, a release build had no console, so the message was lost); the crash handler now starts first thing, before any window is touched. Package metadata corrected: the licence field now says proprietary, matching the `LICENSE` file (it wrongly said MIT), and three crate descriptions no longer mention old development milestones. Every gate (fmt, clippy with warnings as errors, 153 unit tests), the full release audit (139/139 after one test fix), the licence suite (18/18), 8 back-to-back restarts and the live test on real windows (11/11) were rerun. |
 diff --git a/app/src-tauri/src/main.rs b/app/src-tauri/src/main.rs
 index c2a5a7aa2583ae09a47f657c64051f8882f56a57..6d0b87adeec39dd36aea71855fd3d5814f718efc 100644
 --- a/app/src-tauri/src/main.rs
@@ -1125,13 +1143,14 @@ index 0000000000000000000000000000000000000000..1d99ea88de8e4cb42d75234571b5ae28
 +run().catch(e => { console.error(e); process.exit(1) })
 diff --git a/scripts/test-installed.ps1 b/scripts/test-installed.ps1
 new file mode 100644
-index 0000000000000000000000000000000000000000..ffef7612d19129662ed788bf6df032f323673e2f
+index 0000000000000000000000000000000000000000..2743c2705c8bb4b9dda9957a98802fa3ae07f831
 --- /dev/null
 +++ b/scripts/test-installed.ps1
-@@ -0,0 +1,72 @@
+@@ -0,0 +1,102 @@
 +param(
 +    [Parameter(Mandatory)][string]$Build,
-+    [switch]$Interactive
++    [switch]$Interactive,
++    [switch]$StandardUser
 +)
 +# This test installs two copies of Strider. Restrict it to an ephemeral
 +# GitHub-hosted Windows runner, never a developer's desktop.
@@ -1142,6 +1161,7 @@ index 0000000000000000000000000000000000000000..ffef7612d19129662ed788bf6df032f3
 +$root = Split-Path $PSScriptRoot -Parent
 +if (!$Interactive) {
 +    if ($env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or $env:GITHUB_ACTIONS -ne 'true') { throw 'Requires GitHub-hosted Windows CI.' }
++    'hosted' | Set-Content (Join-Path $Build 'hosted-test.txt')
 +    $task = "StriderDesktopTest-$PID"
 +    $arguments = '-NoProfile -NonInteractive -File "' + $PSCommandPath + '" -Build "' + $Build + '" -Interactive'
 +    $action = New-ScheduledTaskAction -Execute "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" -Argument $arguments -WorkingDirectory $root
@@ -1167,7 +1187,35 @@ index 0000000000000000000000000000000000000000..ffef7612d19129662ed788bf6df032f3
 +try {
 +    $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
 +    $principal = [Security.Principal.WindowsPrincipal]::new($identity)
-+    if ($principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) { throw 'Test requires an ordinary user session.' }
++    if ($principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
++        if ($StandardUser) {
++            throw 'Expected an ordinary user desktop.'
++        }
++        # Some hosted images run even Limited interactive tasks as runneradmin.
++        # Launch under a disposable local standard account on the same desktop.
++        if (!(Test-Path (Join-Path $Build 'hosted-test.txt'))) { throw 'Requires an isolated hosted CI job.' }
++        $user = 'StriderQA' + $PID
++        $pw = ConvertTo-SecureString ('Qa!9' + [guid]::NewGuid().ToString('N')) -AsPlainText -Force
++        $cred = [PSCredential]::new("$env:COMPUTERNAME\$user", $pw)
++        $qa = Join-Path $env:PUBLIC "Documents\$user"
++        New-LocalUser -Name $user -Password $pw | Out-Null
++        try {
++            if (!(Get-LocalGroupMember -SID 'S-1-5-32-545' | Where-Object Name -eq $cred.UserName)) {
++                Add-LocalGroupMember -SID 'S-1-5-32-545' -Member $user
++            }
++            New-Item -ItemType Directory -Path "$qa\scripts","$qa\site\public\downloads" -Force | Out-Null
++            Copy-Item $PSCommandPath "$qa\scripts\test-installed.ps1"
++            Copy-Item "$root\site\public\downloads\Strider_2.0.7_x64-setup.exe" "$qa\site\public\downloads"
++            Copy-Item $Build "$qa\test-package" -Recurse
++            $argsQA = '-NoProfile -NonInteractive -File "' + $qa + '\scripts\test-installed.ps1" -Build "' + $qa + '\test-package" -Interactive -StandardUser'
++            $child = Start-Process "$PSHOME\powershell.exe" -ArgumentList $argsQA -Credential $cred -LoadUserProfile -WorkingDirectory $qa -PassThru -Wait
++            if (Test-Path "$qa\test-package\test-output.txt") { Copy-Item "$qa\test-package\test-output.txt" $log }
++            if (!(Test-Path "$qa\test-package\test-result.txt")) { throw "Standard user session did not finish ($($child.ExitCode))." }
++            $status = (Get-Content "$qa\test-package\test-result.txt" -Raw).Trim()
++            return
++        } finally { Remove-LocalUser -Name $user }
++    }
++    'PASS ordinary Windows user' | Set-Content $log
 +    $exe = Join-Path $env:LOCALAPPDATA 'Strider\strider-app.exe'
 +    if (Test-Path $exe) { throw 'Use a clean test runner.' }
 +    $setup = 'Strider_2.0.7_x64-setup.exe'
@@ -1180,7 +1228,7 @@ index 0000000000000000000000000000000000000000..ffef7612d19129662ed788bf6df032f3
 +    if ((Get-FileHash $exe).Hash -ne (Get-FileHash (Join-Path $Build 'strider-app.exe')).Hash) {
 +        throw 'Installed binary differs from the new release.'
 +    }
-+    'PASS existing 2.0.7 updated to the tested build' | Set-Content $log
++    'PASS existing 2.0.7 updated to the tested build' | Add-Content $log
 +    $sample = Start-Process (Join-Path $Build 'strider-testwin.exe') -ArgumentList '3' -PassThru
 +    Start-Sleep -Seconds 2
 +    $port = Get-Random -Minimum 18000 -Maximum 42000
@@ -1190,7 +1238,7 @@ index 0000000000000000000000000000000000000000..ffef7612d19129662ed788bf6df032f3
 +    Remove-Item Env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS
 +    $node = Join-Path $Build 'node.exe'
 +    $test = Join-Path $Build 'desktop-e2e.cjs'
-+    $runner = Start-Process $node -ArgumentList @(('"' + $test + '"'), "$port") -NoNewWindow -PassThru -Wait -RedirectStandardOutput "$log.out" -RedirectStandardError "$log.err"
++    $runner = Start-Process $node -ArgumentList @(('"' + $test + '"'), "$port") -PassThru -Wait -RedirectStandardOutput "$log.out" -RedirectStandardError "$log.err"
 +    Get-Content "$log.out","$log.err" | Add-Content $log
 +    if ($runner.ExitCode -ne 0) { throw 'Installed desktop test failed. See the step log.' }
 +    $status = 'PASS'
@@ -1201,6 +1249,24 @@ index 0000000000000000000000000000000000000000..ffef7612d19129662ed788bf6df032f3
 +    }
 +    $status | Set-Content $marker
 +}
+diff --git a/site/app/guide/page.tsx b/site/app/guide/page.tsx
+index f1a65e104e5456556bdf92d8c15dbaeb9e359620..7fdad3f8efe2ed99320cb5f8f58a17ac841b84f9 100644
+--- a/site/app/guide/page.tsx
++++ b/site/app/guide/page.tsx
+@@ -50,9 +50,12 @@ export default function Guide() {
+       </ul>
+ 
+       <h3 id="quick-pair">Pair two windows</h3>
+-      <p>In Strip mode, go to Settings → Windows. Pick two unpinned windows on the same display. Select Wide left, Equal or Wide right, then Pair windows. Swap reverses the choices. Press Ctrl+Alt+U to undo the last change with the default bindings.</p>
++      <p>In Strip mode, go to Settings → Windows. Pick two unpinned windows on the same display. Drag the divider from 25% to 75% or choose a preset, then select Pair windows. Swap reverses the choices. Press Ctrl+Alt+U to undo the last change with the default bindings.</p>
+       <p><a href="/guides/split-screen-windows/">See the split-screen walkthrough</a> or <a href="/guides/save-window-layouts/">save and restore this arrangement</a>.</p>
+ 
++      <h3>Find a window or saved layout</h3>
++      <p>Press <code>Ctrl+K</code> in Settings. Type an app, a window title or a layout name. Use the arrow keys and Enter to choose a result. Press Escape to close search.</p>
++      <p>In Windows, star a saved layout to keep it at the top. Under General, try Compact, Deep work or Present. Restore previous look brings back your original appearance during the same session.</p>
+       <h2 id="widths">3. Widths</h2>
+       <p>
+         <code>CapsLock+R</code> cycles a window through width presets (25, 33, 50, 66 and 75% by default; edit them in Settings → General).{' '}
 diff --git a/site/app/release-notes/page.tsx b/site/app/release-notes/page.tsx
 index c3a6fa63cc8594799ac9ff1f60ea83474fdae93a..df3ddd48b2225d626e0058adf30c56b03e9c8f51 100644
 --- a/site/app/release-notes/page.tsx
