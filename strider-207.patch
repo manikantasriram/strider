@@ -1,0 +1,425 @@
+diff --git a/Cargo.lock b/Cargo.lock
+index dcb0802..5ee15d6 100644
+--- a/Cargo.lock
++++ b/Cargo.lock
+@@ -3284,14 +3284,14 @@ checksum = "ff7589a1859b09232522bb9edf076ca7fcf14ded96685d3fa629db73023ffbb7"
+ 
+ [[package]]
+ name = "strider"
+-version = "2.0.6"
++version = "2.0.7"
+ dependencies = [
+  "strider-core",
+ ]
+ 
+ [[package]]
+ name = "strider-app"
+-version = "2.0.6"
++version = "2.0.7"
+ dependencies = [
+  "serde",
+  "serde_json",
+@@ -3305,7 +3305,7 @@ dependencies = [
+ 
+ [[package]]
+ name = "strider-core"
+-version = "2.0.6"
++version = "2.0.7"
+ dependencies = [
+  "base64 0.23.1",
+  "hmac",
+@@ -3319,11 +3319,11 @@ dependencies = [
+ 
+ [[package]]
+ name = "strider-layout"
+-version = "2.0.6"
++version = "2.0.7"
+ 
+ [[package]]
+ name = "strider-platform"
+-version = "2.0.6"
++version = "2.0.7"
+ dependencies = [
+  "strider-layout",
+  "windows",
+@@ -3331,7 +3331,7 @@ dependencies = [
+ 
+ [[package]]
+ name = "strider-probe"
+-version = "2.0.6"
++version = "2.0.7"
+ dependencies = [
+  "strider-layout",
+  "strider-platform",
+@@ -3339,7 +3339,7 @@ dependencies = [
+ 
+ [[package]]
+ name = "strider-testwin"
+-version = "2.0.6"
++version = "2.0.7"
+ dependencies = [
+  "windows",
+ ]
+diff --git a/Cargo.toml b/Cargo.toml
+index 58d68af..119c162 100644
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -11,7 +11,7 @@ members = [
+ ]
+ 
+ [workspace.package]
+-version = "2.0.6"
++version = "2.0.7"
+ edition = "2024"
+ license = "LicenseRef-Proprietary"
+ 
+diff --git a/app/package-lock.json b/app/package-lock.json
+index 1d95947..436ea68 100644
+--- a/app/package-lock.json
++++ b/app/package-lock.json
+@@ -1,12 +1,12 @@
+ {
+   "name": "strider-settings",
+-  "version": "2.0.6",
++  "version": "2.0.7",
+   "lockfileVersion": 3,
+   "requires": true,
+   "packages": {
+     "": {
+       "name": "strider-settings",
+-      "version": "2.0.6",
++      "version": "2.0.7",
+       "dependencies": {
+         "@fontsource-variable/dm-sans": "^5.3.1",
+         "@fontsource/jetbrains-mono": "^5.3.1",
+diff --git a/app/package.json b/app/package.json
+index 3224b86..d5c3d73 100644
+--- a/app/package.json
++++ b/app/package.json
+@@ -1,7 +1,7 @@
+ {
+   "name": "strider-settings",
+   "private": true,
+-  "version": "2.0.6",
++  "version": "2.0.7",
+   "type": "module",
+   "scripts": {
+     "dev": "vite",
+diff --git a/app/src-tauri/src/main.rs b/app/src-tauri/src/main.rs
+index c786c8d..c2a5a7a 100644
+--- a/app/src-tauri/src/main.rs
++++ b/app/src-tauri/src/main.rs
+@@ -663,6 +663,25 @@ fn window_op(
+         .ok_or_else(no_answer)
+ }
+ 
++#[tauri::command]
++fn pair_windows(
++    state: State<StriderApp>,
++    left: String,
++    right: String,
++    percent: u8,
++) -> Result<bool, String> {
++    let left: isize = left.parse().map_err(|_| "Unknown left window")?;
++    let right: isize = right.parse().map_err(|_| "Unknown right window")?;
++    if left == right || !matches!(percent, 33 | 50 | 67) {
++        return Err("Choose two different windows and a valid split.".into());
++    }
++    let op = strider_core::WinOp::Pair { right, percent };
++    state
++        .core
++        .ask(move |tx| Command::WindowOp(left, op, tx))
++        .ok_or_else(no_answer)
++}
++
+ #[tauri::command]
+ fn list_windows(state: State<StriderApp>) -> Result<Vec<strider_core::AppWindow>, String> {
+     state.core.ask(Command::Windows).ok_or_else(no_answer)
+@@ -736,6 +755,7 @@ fn main() {
+             touchpad_status,
+             open_touchpad_settings,
+             window_op,
++            pair_windows,
+             license_status,
+             license_activate,
+             license_refresh,
+diff --git a/app/src-tauri/tauri.conf.json b/app/src-tauri/tauri.conf.json
+index 78510c7..fdb27e7 100644
+--- a/app/src-tauri/tauri.conf.json
++++ b/app/src-tauri/tauri.conf.json
+@@ -1,7 +1,7 @@
+ {
+   "$schema": "https://schema.tauri.app/config/2",
+   "productName": "Strider",
+-  "version": "2.0.6",
++  "version": "2.0.7",
+   "identifier": "app.strider.wm",
+   "build": {
+     "frontendDist": "../dist",
+diff --git a/app/src/App.jsx b/app/src/App.jsx
+index c74efb6..5096405 100644
+--- a/app/src/App.jsx
++++ b/app/src/App.jsx
+@@ -424,6 +424,51 @@ function Segmented({ value, options, onChange }) {
+ 
+ const WIDTHS = [[25, '¼'], [33, '⅓'], [50, '½'], [66, '⅔'], [75, '¾'], [100, 'Full']]
+ 
++function QuickPair({ strip, refresh }) {
++  const choices = strip.columns.filter(c => !c.pinned).flatMap(c => c.windows)
++  const [pair, setPair] = useState(null)
++  const [percent, setPercent] = useState(67)
++  const [busy, setBusy] = useState(false)
++  const [note, setNote] = useState('')
++  const [left, right] = pair ?? choices.slice(0, 2).map(w => w.id)
++  const valid = left !== right && [left, right].every(id => choices.some(w => w.id === id))
++  function select(a, b) { setPair([a, b]); setNote('') }
++  async function apply() {
++    if (!valid || busy) return
++    setBusy(true)
++    setNote('')
++    try {
++      const success = await api.pairWindows(left, right, percent)
++      setNote(success ? 'Paired. Press Ctrl+Alt+U to undo, or save this layout in Layouts.' : 'Check both windows are still tiled and exit Focus mode before pairing.')
++      await refresh()
++    } catch (e) { setNote(String(e)) }
++    finally { setBusy(false) }
++  }
++  if (strip.mode !== 'strip' || choices.length < 2) return (
++    <p className="quick-pair small">Quick Pair needs two unpinned windows on this display in Strip mode.</p>
++  )
++  const options = (other) => choices.map(w => <option key={w.id} value={w.id} disabled={w.id === other}>{w.title || w.exe || 'Window ' + w.id}</option>)
++  return (
++    <div className="quick-pair" role="group" aria-label="Quick Pair">
++      <strong>Quick Pair</strong>
++      <div className="pair-choices">
++        <label>Left window<select value={left} onChange={e => select(e.target.value, right)} disabled={busy}>{options(right)}</select></label>
++        <button className="btn" disabled={busy || !valid} onClick={() => select(right, left)}>Swap</button>
++        <label>Right window<select value={right} onChange={e => select(left, e.target.value)} disabled={busy}>{options(left)}</select></label>
++      </div>
++      <div className="btn-row">
++        {[[67, 'Wide left'], [50, 'Equal'], [33, 'Wide right']].map(([value, label]) => (
++          <button key={value} className={'chip ' + (percent === value ? 'on' : '')} aria-pressed={percent === value} disabled={busy}
++            onClick={() => { setPercent(value); setNote('') }}>{label}</button>
++        ))}
++        {valid ? <button className="btn primary" disabled={busy} onClick={apply}>{busy ? 'Pairing…' : 'Pair windows'}</button>
++          : <button className="btn" onClick={() => { setPair(null); setNote('') }}>Reset selection</button>}
++      </div>
++      <div className="small" role="status">{valid ? note : 'A selected window moved or closed. Reset to choose again.'}</div>
++    </div>
++  )
++}
++
+ /** The live strip: every tiled window, and controls for any one of them. */
+ function Windows({ paused, settings, update, setStatus }) {
+   const [strips, setStrips] = useState(null)
+@@ -485,6 +530,7 @@ function Windows({ paused, settings, update, setStatus }) {
+                 <span className="mode-pill">{s.mode}</span>
+                 <span className="small" style={{ marginLeft: 'auto' }}>{s.columns.length} column{s.columns.length === 1 ? '' : 's'}</span>
+               </div>
++              <QuickPair strip={s} refresh={refresh} />
+               {s.columns.length === 0 ? <div className="strip-empty">No windows here yet.</div> : (
+                 <motion.div className="strip-view" layout>
+                   {s.columns.map((c, ci) => (
+diff --git a/app/src/api.js b/app/src/api.js
+index 055a5f7..f597098 100644
+--- a/app/src/api.js
++++ b/app/src/api.js
+@@ -25,6 +25,7 @@ const real = {
+   getIcons: (ids) => invoke('get_icons', { ids }),
+   touchpadStatus: () => invoke('touchpad_status'),
+   openTouchpadSettings: () => invoke('open_touchpad_settings'),
++  pairWindows: (left, right, percent) => invoke('pair_windows', { left, right, percent }),
+   windowOp: (id, op, value) => invoke('window_op', { id, op, value: value ?? null }),
+   licenseStatus: () => invoke('license_status'),
+   licenseActivate: (key) => invoke('license_activate', { key }),
+@@ -123,7 +124,7 @@ const mock = {
+     defaults: Object.fromEntries(ACTIONS.map(([id, , d]) => [id, d])),
+     autostart: mockAutostart,
+     settingsPath: 'C:\\Users\\you\\AppData\\Roaming\\Strider\\settings.json',
+-    version: '2.0.6 (browser preview)',
++    version: '2.0.7 (browser preview)',
+     showTour: new URLSearchParams(location.search).has('tour'),
+     capsKeys: [['Left', 'focus left'], ['Right', 'focus right'], ['A', 'move left'], ['D', 'move right'], ['R', 'cycle width'], ['F', 'full width'], ['B', 'bento grid / pop out all'], ['U', 'undo the last layout change'], ['O', 'overview: see every window'], ['Space', 'jump search: find any window'], ['1', 'jump']],
+   }),
+@@ -158,7 +159,25 @@ const mock = {
+   getIcons: () => delay([]),
+   touchpadStatus: () => delay({ present: true }),
+   openTouchpadSettings: () => delay(null),
++  pairWindows: (left, right, percent) => {
++    const s = mockStrips[0]
++    const available = s.columns.filter(c => !c.pinned).flatMap(c => c.windows)
++    const a = available.find(w => w.id === left)
++    const b = available.find(w => w.id === right)
++    if (!a || !b || a === b || s.mode !== 'strip') return delay(false)
++    beforePair = structuredClone(mockStrips)
++    const rest = s.columns.map(c => ({...c, windows: c.windows.filter(w => w !== a && w !== b)})).filter(c => c.windows.length)
++    const col = (w, width) => ({ width, pinned: null, tabbed: false, windows: [{ ...w, active: true }] })
++    mockStrips = [{ ...s, focused: 0, columns: [col(a, percent), col(b, 100 - percent), ...rest] }]
++    return delay(true)
++  },
+   windowOp: (id, op, value) => {
++    if (op === 'undo' && beforePair) {
++      mockStrips = beforePair
++      beforePair = null
++      return delay(true)
++    }
++    if (op !== 'focus') beforePair = null
+     const cols = mockStrips[0].columns
+     const ci = cols.findIndex((c) => c.windows.some((w) => w.id === id))
+     if (ci < 0) return delay(false)
+@@ -189,6 +208,7 @@ const mock = {
+ }
+ 
+ let mockLayouts = [{ name: 'Coding', savedAt: 1796500000, windows: 4, displays: 1, apps: 'Code, chrome, WindowsTerminal' }]
++let beforePair
+ let mockStrips = [{
+   display: '\\\\.\\DISPLAY1', primary: true, mode: 'strip', focused: 1,
+   columns: [
+diff --git a/app/src/styles.css b/app/src/styles.css
+index 1358105..aef06dc 100644
+--- a/app/src/styles.css
++++ b/app/src/styles.css
+@@ -461,3 +461,11 @@ button { transition: background-color 140ms var(--ease), color 140ms var(--ease)
+ }
+ 
+ .side-foot { overflow-wrap: anywhere; }
++
++.quick-pair { padding: 14px 16px; border-block: 1px solid var(--chip-line); margin: 0; }
++.pair-choices { display: grid; grid-template-columns: minmax(0,1fr) auto minmax(0,1fr); align-items: end; gap: 10px; margin: 10px 0; }
++.pair-choices label { color: var(--sub); font-size: 12px; min-width: 0; }
++.pair-choices select { display: block; width: 100%; min-width: 0; margin-top: 4px; height: 32px; text-overflow: ellipsis; color: var(--text, inherit); }
++.quick-pair .btn-row { flex-wrap: wrap; }
++.quick-pair [role=status]:not(:empty) { margin-top: 8px; }
++@media (max-width: 670px) { .pair-choices { grid-template-columns: minmax(0,1fr); justify-items: start; } .pair-choices label { width: 100%; } }
+diff --git a/crates/core/src/wm.rs b/crates/core/src/wm.rs
+index ccb0c27..692a3b9 100644
+--- a/crates/core/src/wm.rs
++++ b/crates/core/src/wm.rs
+@@ -231,6 +231,7 @@ pub enum WinOp {
+     Run(Action),
+     /// Focus it and set its column width (fraction of the screen).
+     Width(f32),
++    Pair { right: isize, percent: u8 },
+ }
+ 
+ /// One window in a [`ColumnView`].
+@@ -3484,6 +3485,26 @@ impl Wm {
+         let Some(si) = self.screen_of(win) else {
+             return false;
+         };
++        if let WinOp::Pair { right, percent } = op {
++            if self.focus_mode.is_some() {
++                return false;
++            }
++            let before = self.screens[si].strip.clone();
++            if !self.screens[si].strip.pair_windows(win, WinId(right), percent) {
++                return false;
++            }
++            self.cur = Some(si);
++            self.push_undo(si, before, "pair windows");
++            // Keep both columns visible even when automatic centering is enabled.
++            self.retries.clear();
++            self.pending_width.clear();
++            self.apply();
++            if !position::is_hung(win) {
++                let _ = position::focus(win);
++            }
++            self.save_session();
++            return true;
++        }
+         {
+             let strip = &mut self.screens[si].strip;
+             if let Some(z) = strip.zones.as_mut() {
+@@ -3496,6 +3517,7 @@ impl Wm {
+             let _ = position::focus(win);
+         }
+         match op {
++            WinOp::Pair { .. } => unreachable!("handled before changing focus"),
+             WinOp::Focus => self.scroll_and_apply(si),
+             WinOp::Run(action) => {
+                 self.log(format!(
+diff --git a/crates/layout/src/model.rs b/crates/layout/src/model.rs
+index dbbe2af..d135321 100644
+--- a/crates/layout/src/model.rs
++++ b/crates/layout/src/model.rs
+@@ -246,6 +246,35 @@ impl Strip {
+         at
+     }
+ 
++    /// Put two unpinned windows side by side in the scrolling area.
++    /// Validate both selections before mutating anything (settings polls asynchronously).
++    pub fn pair_windows(&mut self, left: WinId, right: WinId, percent: u8) -> bool {
++        let share = match percent {
++            33 => 1.0 / 3.0,
++            50 => 0.5,
++            67 => 2.0 / 3.0,
++            _ => return false,
++        };
++        if left == right || self.zones.is_some() || self.bento.is_some() {
++            return false;
++        }
++        for win in [left, right] {
++            let Some(i) = self.index_of(win) else {
++                return false;
++            };
++            if self.columns[i].pinned.is_some() {
++                return false;
++            }
++        }
++        self.remove(left);
++        self.remove(right);
++        self.columns.insert(0, Column::new(right, WidthSpec::Fraction(1.0 - share)));
++        self.columns.insert(0, Column::new(left, WidthSpec::Fraction(share)));
++        self.focused = Some(0);
++        self.scroll_x = 0;
++        true
++    }
++
+     /// Remove a window. An emptied column disappears; focus then moves to
+     /// the left neighbour, like closing a tab.
+     pub fn remove(&mut self, win: WinId) -> bool {
+@@ -782,6 +811,44 @@ mod tests {
+         assert!(gone.columns.is_empty() && gone.focused.is_none());
+     }
+ 
++    #[test]
++    fn pair_from_one_tab_group_is_reversible() {
++        let mut s = strip_of(4);
++        let tile = s.columns.remove(3).tiles.remove(0);
++        s.columns[2].tiles.push(tile);
++        s.columns[2].mode = ColumnMode::Tabbed;
++        s.columns[2].active = 1;
++        s.focused = Some(2);
++        s.scroll_x = 250;
++        s.columns[0].pinned = Some(PinSide::Left);
++        let before = s.clone();
++        assert!(s.pair_windows(WinId(4), WinId(3), 67));
++        assert_eq!(shape(&s), vec![vec![4], vec![3], vec![1], vec![2]]);
++        assert_eq!(s.columns[0].width, WidthSpec::Fraction(2.0 / 3.0));
++        assert_eq!(s.columns[2].pinned, Some(PinSide::Left));
++        assert_eq!((s.focused, s.scroll_x), (Some(0), 0));
++        assert_eq!(restore_like(&s, &before), before);
++    }
++
++    #[test]
++    fn pair_rejects_invalid_requests_atomically() {
++        let mut s = strip_of(3);
++        s.columns[0].pinned = Some(PinSide::Left);
++        let before = s.clone();
++        for (a, b, pct) in [(1, 2, 50), (2, 2, 50), (2, 9, 33), (2, 3, 99)] {
++            assert!(!s.pair_windows(WinId(a), WinId(b), pct));
++            assert_eq!(s, before);
++        }
++        assert!(s.pair_windows(WinId(3), WinId(2), 50));
++        assert_eq!(s.columns[1].width, HALF);
++        assert!(s.pair_windows(WinId(2), WinId(3), 33));
++        assert_eq!(s.columns[0].width, WidthSpec::Fraction(1.0 / 3.0));
++        assert!(s.bento());
++        let grid = s.clone();
++        assert!(!s.pair_windows(WinId(2), WinId(3), 50));
++        assert_eq!(s, grid);
++    }
++
+     fn strip_of(n: isize) -> Strip {
+         let mut s = Strip::new();
+         for i in 1..=n {
