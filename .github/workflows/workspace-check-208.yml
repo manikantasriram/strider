@@ -47,6 +47,11 @@ jobs:
           $harness = $harness.Replace('    Get-Content "$log.out"', '    if (!$runner.WaitForExit(65000)) { Stop-Process -Id $runner.Id; Start-Sleep -Seconds 2 }' + [Environment]::NewLine + '    Get-Content "$log.out"')
           $harness = $harness.Replace('            Get-ScheduledTaskInfo', '            Get-ChildItem -Path "$env:PUBLIC\Documents\*\test-package\test-output.txt*" | ForEach-Object { Get-Content $_.FullName }' + [Environment]::NewLine + '            Get-ScheduledTaskInfo')
           $harness = $harness.Replace('AddMinutes(3)','AddMinutes(2)')
+          # PowerShell -Wait also waits on the new Notepad descendant. Wait on
+          # the test process itself, then close the empty window it created.
+          $harness = $harness.Replace('-WorkingDirectory $qa -PassThru -Wait', '-WorkingDirectory $qa -PassThru' + [Environment]::NewLine + '            if (!$child.WaitForExit(95000)) { throw "Test user timed out" }')
+          $harness = $harness.Replace('    $sample = Start-Process', '    $initialNotes = @(Get-Process -Name notepad -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Id)' + [Environment]::NewLine + '    $sample = Start-Process')
+          $harness = $harness.Replace('    foreach ($proc in @($app, $sample))', '    if ($StandardUser -and $null -ne $initialNotes) { Get-Process -Name notepad -ErrorAction SilentlyContinue | Where-Object { $_.Id -notin $initialNotes -and $_.SessionId -eq (Get-Process -Id $PID).SessionId } | ForEach-Object { [void]$_.CloseMainWindow() } }' + [Environment]::NewLine + '    foreach ($proc in @($app, $sample))')
           Set-Content scripts/test-installed.ps1 $harness -Encoding utf8
           $test = Get-Content scripts/desktop-e2e.cjs -Raw
           $test = $test.Replace("if (process.argv[3])", "if (false)")
