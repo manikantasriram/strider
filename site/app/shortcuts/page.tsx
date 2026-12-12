@@ -15,7 +15,7 @@ export default function Shortcuts() {
       title="Keyboard shortcuts"
       intro={
         <>
-          Hold CapsLock and press one key, or use the Ctrl+Alt version. Every Ctrl+Alt shortcut can be changed in Settings → Hotkeys, where you can
+          Hold CapsLock and press one key, or use the Ctrl+Alt version. Every Ctrl+Alt shortcut can be changed in Shortcuts, where you can
           also switch to a Vim, niri or PaperWM layout in one click.
         </>
       }
@@ -48,7 +48,7 @@ export default function Shortcuts() {
       ))}
       <h2>Good to know</h2>
       <ul>
-        <li>Shift+CapsLock still turns Caps Lock on and off. You can turn the CapsLock shortcuts off entirely in Settings → Hotkeys.</li>
+        <li>Shift+CapsLock still turns Caps Lock on and off. You can turn the CapsLock shortcuts off entirely in Shortcuts.</li>
         <li>If another app already uses a Ctrl+Alt combination, Strider tells you and keeps your previous choice.</li>
         <li>Hold CapsLock (or Ctrl+Alt) for a second to see every shortcut on screen.</li>
         <li>

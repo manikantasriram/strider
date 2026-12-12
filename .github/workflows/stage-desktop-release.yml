@@ -3,29 +3,17 @@ on:
   workflow_dispatch:
   push:
     branches: [develop, main]
-    paths: ['.github/workflows/stage-desktop-release.yml', 'site/**', 'strider-web-207.patch']
+    paths: ['.github/workflows/stage-desktop-release.yml', 'site/**']
 permissions:
   contents: read
 jobs:
   verify:
     runs-on: ubuntu-latest
     timeout-minutes: 12
-    outputs:
-      stage: ${{ steps.patch.outputs.stage }}
     steps:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - name: Verify the reviewed 2.0.7 website changes
-        id: patch
-        if: github.ref == 'refs/heads/develop'
-        run: |
-          if test -f strider-web-207.patch; then
-            echo 'a412826d6f4d128f920859618d254acf4dcfba01d3f0bd340c13debf27d2bb91  strider-web-207.patch' | sha256sum -c -
-            git apply --ignore-space-change --index strider-web-207.patch
-            git diff --cached --check
-            echo "stage=yes" >> "$GITHUB_OUTPUT"
-          fi
       - uses: actions/setup-node@v6
         with:
           node-version: 22
@@ -57,20 +45,27 @@ jobs:
                   assert f'rel="canonical" href="{node.text}"' in html, node.text
           print(exe.name, sha)
           PY
-  stage:
+  release:
     needs: verify
-    if: github.ref == 'refs/heads/develop' && needs.verify.outputs.stage == 'yes'
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     permissions:
       contents: write
     steps:
       - uses: actions/checkout@v6
-      - name: Commit verified web sources on develop
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - name: Release Strider 2.0.8 only when its verified installer first lands on main
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          echo 'a412826d6f4d128f920859618d254acf4dcfba01d3f0bd340c13debf27d2bb91  strider-web-207.patch' | sha256sum -c -
-          git apply --ignore-space-change --index strider-web-207.patch
-          git rm strider-web-207.patch
-          git config user.name 'github-actions[bot]'
-          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git commit -m 'Launch the interactive Strider desktop, new guides and verified 2.0.7 download'
-          git push origin HEAD:refs/heads/develop
+          set -euo pipefail
+          asset=site/public/downloads/Strider_2.0.8_x64-setup.exe
+          if git cat-file -e "HEAD^1:$asset" 2>/dev/null; then exit 0; fi
+          echo '518e5201775e3defbefc05d8a638554265a079b0cd431971b650f83eb3a7d60f  '"$asset" | sha256sum -c -
+          gh release create v2.0.8 "$asset" site/public/downloads/SHA256SUMS.txt \
+            --target "$GITHUB_SHA" --title 'Strider 2.0.8 for Windows' \
+            --notes 'Pin one workspace with CapsLock+L. Use CapsLock+K for the command bar. This release includes six templates, a layout timeline, Smart Snap and local settings backups. The Windows x64 installer is unsigned. Check SHA256SUMS.txt before installing. See https://striderwm.vercel.app/release-notes/ for details.'
+          gh release view v2.0.8 --json url,tagName,assets --jq '{url,tagName,files: [.assets[].name]}'

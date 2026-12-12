@@ -1,4 +1,4 @@
-// Strider's default shortcuts, grouped as on the Hotkeys page of the app.
+// Strider's default shortcuts, grouped as on the Shortcuts page of the app.
 // Each entry: what it does, the CapsLock version, the Ctrl+Alt version.
 // Keep in step with the app (crates/core/src/wm.rs) and the README.
 
@@ -6,6 +6,14 @@ export type Shortcut = { what: string; caps: string; ctrlAlt: string };
 export type ShortcutGroup = { title: string; about: string; items: Shortcut[] };
 
 export const SHORTCUT_GROUPS: ShortcutGroup[] = [
+  {
+    title: 'Workspaces',
+    about: 'Open a command or restore the workspace you pinned.',
+    items: [
+      { what: 'Command bar', caps: 'CapsLock+K', ctrlAlt: 'Ctrl+Alt+Shift+K' },
+      { what: 'Start pinned workspace', caps: 'CapsLock+L', ctrlAlt: 'Ctrl+Alt+Shift+W' },
+    ],
+  },
   {
     title: 'Move focus',
     about: 'Move along the strip, up and down a stack, or straight to a window by its number.',
