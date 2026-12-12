@@ -1,10 +1,13 @@
 name: Windows installer
 on:
   workflow_dispatch:
+  push:
+    branches: [develop]
+    paths: ['app/**', 'crates/**', 'Cargo.*', '.github/workflows/windows-release.yml']
 permissions:
   contents: read
 env:
-  INSTALLER: Strider_2.0.7_x64-setup.exe
+  INSTALLER: Strider_2.0.8_x64-setup.exe
 jobs:
   build:
     runs-on: windows-latest
@@ -26,9 +29,14 @@ jobs:
             target/release/.fingerprint
             target/release/build
           key: desktop-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}-v2
+          restore-keys: |
+            desktop-${{ runner.os }}-
       - run: cargo test --locked -p strider-core -p strider-layout -p strider-platform
       - run: npm ci
         working-directory: app
+      - run: npm run build
+        working-directory: app
+      - run: cargo test --locked -p strider-app --release
       - run: npm run tauri -- build
         working-directory: app
       - run: cargo build --release --locked -p strider-testwin
@@ -66,7 +74,7 @@ jobs:
         with:
           name: desktop-test-package
           path: test-package
-      - name: Exercise a same-version reinstall and the installed WebView
+      - name: Exercise a 2.0.7 upgrade and the installed WebView
         shell: pwsh
         run: |
           7z e -y -otest-package/payload "test-package/$env:INSTALLER" strider-app.exe -r
