@@ -3631,6 +3631,8 @@ impl Wm {
         if self.paused {
             return;
         }
+        if self.focus_mode.is_some() { self.toggle_focus_mode(); }
+        self.undo.clear();
         self.save_session();
         self.animator.set_active(false);
         self.anims.clear();
@@ -4601,6 +4603,8 @@ pub const CAPS_LAYER: &[(u32, &str, Action)] = &[
     (0x5A, "Z", Action::ToggleZones),
     (0x09, "Tab", Action::NextZoneLayout),
     (0x4F, "O", Action::Overview),
+    (0x4B, "K", Action::CommandBar),
+    (0x4C, "L", Action::StartWorkspace),
     (0x20, "Space", Action::JumpSearch),
     (0x55, "U", Action::Undo),
     (0x47, "G", Action::FocusAttention),
@@ -4640,6 +4644,8 @@ mod caps_layer_tests {
             assert!(seen.insert(*vk), "{name} is used twice");
             assert!(*vk != 0x14 && !name.is_empty());
         }
+        assert_eq!(caps_action(0x4B), Some(Action::CommandBar));
+        assert_eq!(caps_action(0x4C), Some(Action::StartWorkspace));
         assert_eq!(caps_action(0x42), Some(Action::Bento));
         assert_eq!(caps_action(0x55), Some(Action::Undo));
         assert_eq!(caps_action(0x39), Some(Action::Jump(9)));
