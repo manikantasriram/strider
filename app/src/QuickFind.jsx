@@ -3,7 +3,7 @@ import { AppWindow, ArrowUpRight, CornerDownLeft, LayoutDashboard, PanelsTopLeft
 import { api } from './api'
 import { appName, displayName, focusedId, matches, orderedLayouts, readFavorites } from './workspace'
 
-export default function QuickFind({ pages, navigate, enabled, onClose, onChange }) {
+export default function QuickFind({ pages, navigate, enabled, onClose, onChange, privacy, standalone }) {
   const dialog = useRef(null)
   const [query, setQuery] = useState('')
   const [selected, setSelected] = useState(0)
@@ -13,6 +13,7 @@ export default function QuickFind({ pages, navigate, enabled, onClose, onChange 
   useEffect(() => {
     const modal = dialog.current
     modal.showModal()
+    modal.querySelector("input")?.focus()
     let disposed = false
     if (enabled) {
       Promise.all([api.getStrips(), api.layoutsList()]).then(([strips, layouts]) => {
@@ -41,7 +42,7 @@ export default function QuickFind({ pages, navigate, enabled, onClose, onChange 
       const name = displayName(strip, i)
       const id = focusedId(strip)
       if (!id) return
-      for (const [op, label, Icon] of [['undo', 'Undo layout change', Undo2], ['bento', 'Bento grid', LayoutDashboard]]) {
+      for (const [op, label, Icon] of [['focus-mode', strip.focusing ? 'Exit Focus' : 'Focus mode', PanelsTopLeft], ['undo', 'Undo layout change', Undo2], ['bento', 'Bento grid', LayoutDashboard]]) {
         if (op === 'bento' && (strip.mode !== 'strip' || strip.columns.length < 2)) continue
         options.push({
           icon: Icon, label, detail: name, keys: 'arrange windows',
@@ -52,7 +53,7 @@ export default function QuickFind({ pages, navigate, enabled, onClose, onChange 
       }
       for (const win of strip.columns.flatMap(column => column.windows)) {
         options.push({
-          icon: AppWindow, label: win.title || win.exe || 'Untitled window',
+          icon: AppWindow, label: privacy ? appName(win.exe) : win.title || win.exe || 'Untitled window',
           detail: appName(win.exe) + ' · ' + name, keys: win.exe + ' switch focus window',
           run: async () => {
             if (!await api.windowOp(win.id, 'focus')) throw new Error('This window is no longer available.')
@@ -73,13 +74,13 @@ export default function QuickFind({ pages, navigate, enabled, onClose, onChange 
     try {
       const result = await item.run()
       if (item.detail !== 'Settings') onChange(result)
-      onClose()
+      if (!standalone || item.detail !== 'Settings') onClose()
     } catch (e) { setError(e.message || String(e)); setBusy(false) }
   }
 
   return <dialog ref={dialog} className="quick-find" aria-label="Quick search"
-    onCancel={e => { e.preventDefault(); onClose() }}
-    onClick={e => { if (e.target === dialog.current) onClose() }}>
+    onCancel={e => { e.preventDefault(); if (!busy) onClose() }}
+    onClick={e => { if (!busy && e.target === dialog.current) onClose() }}>
     <div>
       <div className="find-input">
         <Search size={18} aria-hidden/>
@@ -96,7 +97,7 @@ export default function QuickFind({ pages, navigate, enabled, onClose, onChange 
               setSelected((current + (e.key === 'ArrowDown' ? 1 : -1) + filtered.length) % filtered.length)
             }
           }}/>
-        <button className="btn icon" aria-label="Close search" onClick={onClose}><X aria-hidden/></button>
+        <button className="btn icon" disabled={busy} aria-label="Close search" onClick={onClose}><X aria-hidden/></button>
       </div>
       {error && <p className="find-notice" role="alert">{error}</p>}
       <div id="find-list" role="listbox" aria-label="Results" className="find-results" aria-busy={busy}>

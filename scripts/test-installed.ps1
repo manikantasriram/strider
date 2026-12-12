@@ -99,7 +99,7 @@ try {
     Remove-Item Env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS
     $node = Join-Path $Build 'node.exe'
     $test = Join-Path $Build 'desktop-e2e.cjs'
-    $runner = Start-Process $node -ArgumentList @(('"' + $test + '"'), "$port") -PassThru -Wait -RedirectStandardOutput "$log.out" -RedirectStandardError "$log.err"
+    $runner = Start-Process $node -ArgumentList @(('"' + $test + '"'), "$port", ('"' + $exe + '"')) -PassThru -Wait -RedirectStandardOutput "$log.out" -RedirectStandardError "$log.err"
     Get-Content "$log.out","$log.err" | Add-Content $log
     if ($runner.ExitCode -ne 0) { throw 'Installed desktop test failed. See the step log.' }
     $status = 'PASS'
