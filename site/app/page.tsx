@@ -2,6 +2,8 @@ import ProductSchema, { productFaq } from './components/ProductSchema';
 import { Footer, Header } from './components/Chrome';
 import StripDemo from './components/StripDemo';
 import Studio from './components/Studio';
+import KeyStage from './components/KeyStage';
+import WorkspacePreview from './components/WorkspacePreview';
 import SendToPC from './components/SendToPC';
 import { ArrowDownToLine, ArrowUpRight, Check, Monitor, Play } from 'lucide-react';
 import './studio.css';
@@ -87,31 +89,34 @@ export default function Home() {
       <main id="main" className="home">
         <ProductSchema />
         <section className="intro-stage" aria-labelledby="hero-title">
-          <div className="intro-copy wrap">
-            <a className="release-link" href="/release-notes/"><span>v{APP_VERSION}</span> Meet Quick Pair <ArrowUpRight size={15} aria-hidden/></a>
+          <div className="hero-grid wrap">
+          <div className="intro-copy">
+            <a className="release-link" href="/release-notes/"><span>v{APP_VERSION}</span> What’s new in Strider <ArrowUpRight size={15} aria-hidden/></a>
             <h1 id="hero-title">One screen. <span>More room.</span></h1>
-            <p>Strider is a scrolling window manager for Windows. Pair two apps, glide to the next, or see them all at once.</p>
+            <p>Strider is a scrolling window manager for Windows. Pair two apps, then glide to the next with a keystroke.</p>
             <div className="intro-links">
               <a href={DOWNLOAD_URL} download className="btn btn-primary"><ArrowDownToLine aria-hidden/> Download for Windows</a>
-              <a className="btn" href="#demo"><Play aria-hidden/> Try the live demo</a>
+              <a className="btn" href="#play"><Play aria-hidden/> Try the demo</a>
             </div>
             <div className="fineprint">{TRIAL_DAYS} days free · No card required · <a href="#pricing">${PRICE} once</a></div>
             <SendToPC />
           </div>
-          <Studio />
+          <KeyStage />
+          </div>
           <div className="safety-row wrap"><span><Monitor aria-hidden/>Windows 10 &amp; 11 x64</span><span><Check aria-hidden/>No admin rights</span><span><Check aria-hidden/>Restores on quit</span><a href="/guide/#install">Unsigned installer · Verify SHA-256</a></div>
         </section>
         <section id="how" className="band story" aria-labelledby="how-title">
           <div className="wrap">
             <div className="section-head">
               <span className="eyebrow">How it works</span>
-              <h2 id="how-title">Keep the work in front of you.</h2>
-              <p className="lede">A brief, a browser and an editor fit on one laptop. You decide how much space each one gets.</p>
+              <h2 id="how-title">Try it on a virtual desktop.</h2>
+              <p className="lede">Swipe between apps, pair two windows or fit all three in a Bento grid. Your own desktop stays untouched.</p>
             </div>
+            <Studio />
             <div className="workflow">
-              <a href="/guides/split-screen-windows/"><span>01 / Quick Pair</span><strong>Write with a reference.</strong><p>Put your draft on the left and your source on the right. Give the draft two thirds of the screen and swap sides when you need to.</p><ArrowUpRight aria-hidden/></a>
+              <a href="/guides/split-screen-windows/"><span>01 / Quick Pair</span><strong>Write with a reference.</strong><p>Put your draft on the left and your source on the right. Drag the divider in Settings to give either app 25% to 75% of the screen.</p><ArrowUpRight aria-hidden/></a>
               <a href="/features/capslock-shortcuts/"><span>02 / Scrolling strip</span><strong>Check one more thing.</strong><p>Open a chat or a terminal. It joins the strip without shrinking your work. Hold CapsLock and tap an arrow to glide back.</p><ArrowUpRight aria-hidden/></a>
-              <a href="/guides/save-window-layouts/"><span>03 / Saved layouts</span><strong>Start here tomorrow.</strong><p>Save this arrangement as Writing. Next time, open your apps and choose Writing from the tray to put them back in place.</p><ArrowUpRight aria-hidden/></a>
+              <a href="/guides/save-window-layouts/"><span>03 / Saved layouts</span><strong>Start here tomorrow.</strong><p>Star your writing layout. Next time, open your apps, press Ctrl+K in Settings and type its name to bring it back.</p><ArrowUpRight aria-hidden/></a>
             </div>
             {(VIDEO_SRC || existsSync('public/media/strider-workspace.mp4')) &&
               <figure className="real-film"><video controls playsInline preload="none" poster={VIDEO_POSTER || '/media/strider-workspace.webp'} aria-label="Recorded Strider walkthrough on Windows">
@@ -134,16 +139,7 @@ export default function Home() {
         </section>
 
         <section id="features" className="band" aria-labelledby="features-title">
-          <div className="wrap feature-duo">
-            <div>
-              <span className="eyebrow">Your desktop, your rules</span>
-              <h2 id="features-title">Set it up once.</h2>
-              <p className="lede">Keep chat pinned to the edge. Stack terminals in one column. Give your browser a default width or tell Strider to leave an app alone.</p>
-              <p>Each monitor gets its own strip. Switch to fixed zones for precise placement, or pause tiling from the tray.</p>
-              <a href="/guide/#settings">Explore settings →</a>
-            </div>
-            <img width="780" height="700" src="/strider-settings-preview.webp" alt="Strider settings on Windows" loading="lazy" decoding="async"/>
-          </div>
+          <WorkspacePreview />
         </section>
         <section id="shortcuts" aria-labelledby="shortcuts-title">
           <div className="wrap keys-panel">
