@@ -7,7 +7,7 @@ on:
 permissions:
   contents: read
 env:
-  PATCH_SHA: 8f5942e189d1aea8a4412aed9a7197733df74474edb2351249b5c07a57ed6ca7
+  PATCH_SHA: e8aa6d926853571c6b3dbc545e715a602d3d009674944b0fc6d4f8b26dafb3cf
   INSTALLER: Strider_2.0.7_x64-setup.exe
 jobs:
   build:
@@ -97,6 +97,8 @@ jobs:
       - name: Exercise a same-version reinstall and the installed WebView
         shell: pwsh
         run: |
+          7z e -y -otest-package/payload "test-package/$env:INSTALLER" strider-app.exe -r
+          if ($LASTEXITCODE -ne 0 -or !(Test-Path test-package/payload/strider-app.exe)) { throw 'Could not extract the packaged app for verification' }
           npm install --prefix test-package --no-save --ignore-scripts --no-audit --no-fund playwright-core@1.56.1
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           Copy-Item scripts/desktop-e2e.cjs test-package -Force

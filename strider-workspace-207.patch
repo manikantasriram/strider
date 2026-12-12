@@ -1143,10 +1143,10 @@ index 0000000000000000000000000000000000000000..1d99ea88de8e4cb42d75234571b5ae28
 +run().catch(e => { console.error(e); process.exit(1) })
 diff --git a/scripts/test-installed.ps1 b/scripts/test-installed.ps1
 new file mode 100644
-index 0000000000000000000000000000000000000000..2743c2705c8bb4b9dda9957a98802fa3ae07f831
+index 0000000000000000000000000000000000000000..138c4bdffe3d08ffb3214bae7579e5c331f138ee
 --- /dev/null
 +++ b/scripts/test-installed.ps1
-@@ -0,0 +1,102 @@
+@@ -0,0 +1,112 @@
 +param(
 +    [Parameter(Mandatory)][string]$Build,
 +    [switch]$Interactive,
@@ -1221,13 +1221,23 @@ index 0000000000000000000000000000000000000000..2743c2705c8bb4b9dda9957a98802fa3
 +    $setup = 'Strider_2.0.7_x64-setup.exe'
 +    $old = Join-Path $root "site\public\downloads\$setup"
 +    $new = Join-Path $Build $setup
-+    foreach ($installer in @($old, $new)) {
-+        $install = Start-Process -FilePath $installer -ArgumentList '/S' -Wait -PassThru
++    function Install-Desktop([string]$file, [string]$flags) {
++        $install = Start-Process -FilePath $file -ArgumentList $flags -Wait -PassThru
 +        if ($install.ExitCode -ne 0 -or !(Test-Path $exe)) { throw "NSIS install failed: $($install.ExitCode)" }
++        return (Get-FileHash $exe).Hash
 +    }
-+    if ((Get-FileHash $exe).Hash -ne (Get-FileHash (Join-Path $Build 'strider-app.exe')).Hash) {
-+        throw 'Installed binary differs from the new release.'
++    # Tauri stamps the bundle type into the executable while packaging NSIS.
++    # Compare with the actual archive payload, not the pre-bundle Cargo output.
++    $payload = (Get-FileHash (Join-Path $Build 'payload\strider-app.exe')).Hash
++    $original = Install-Desktop $old '/S'
++    $updated = Install-Desktop $new '/S'
++    "EXE old $original new $updated payload $payload" | Add-Content $log
++    if ($original -eq $payload) { throw 'This test requires distinct original and new executables.' }
++    if ($updated -eq $original) {
++        'Retrying the upgrade with the NSIS update flag' | Add-Content $log
++        $updated = Install-Desktop $new '/S /UPDATE'
 +    }
++    if ($updated -ne $payload) { throw 'Installed binary differs from the new NSIS payload.' }
 +    'PASS existing 2.0.7 updated to the tested build' | Add-Content $log
 +    $sample = Start-Process (Join-Path $Build 'strider-testwin.exe') -ArgumentList '3' -PassThru
 +    Start-Sleep -Seconds 2
