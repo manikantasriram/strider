@@ -1,0 +1,1404 @@
+diff --git a/README.md b/README.md
+index 2608c6b..040ca9c 100644
+--- a/README.md
++++ b/README.md
+@@ -7,10 +7,16 @@ size. You move along the strip with the keyboard, mouse wheel or touchpad
+ instead of digging through overlapping windows. It's inspired by PaperWM,
+ niri and ChainYourMac, built natively for Windows.
+ 
+-Version **2.0.6** · Built by [Manikanta Sriram](https://manikantasriram.vercel.app/) · [Release notes](https://striderwm.vercel.app/release-notes/) · [Website and live demo](https://striderwm.vercel.app/)
++Version **2.0.7** · Built by [Manikanta Sriram](https://manikantasriram.vercel.app/) · [Release notes](https://striderwm.vercel.app/release-notes/) · [Website and live demo](https://striderwm.vercel.app/)
+ 
+ ---
+ 
++## Quick Pair in 2.0.7
++
++Open **Settings → Windows** in Strip mode. On one display choose two unpinned windows, pick Wide left, Equal or Wide right and select **Pair windows**. Swap exchanges the selections. Undo with the default Ctrl+Alt+U. Save the result in **Saved layouts** below the strip.
++
++[Try the interactive workspace](https://striderwm.vercel.app/#play) · [Split-screen guide](https://striderwm.vercel.app/guides/split-screen-windows/) · [Restore a saved layout](https://striderwm.vercel.app/guides/save-window-layouts/)
++
+ ## Contents
+ 
+ 1. [What it does](#what-it-does)
+@@ -71,7 +77,7 @@ Version **2.0.6** · Built by [Manikanta Sriram](https://manikantasriram.vercel.
+ 
+ ## Install
+ 
+-1. Download and run [Strider_2.0.6_x64-setup.exe](https://striderwm.vercel.app/downloads/Strider_2.0.6_x64-setup.exe) for Windows x64. It installs for your account only (no admin rights) into
++1. Download and run [Strider_2.0.7_x64-setup.exe](https://striderwm.vercel.app/downloads/Strider_2.0.7_x64-setup.exe) for Windows x64. It installs for your account only (no admin rights) into
+    `%LOCALAPPDATA%\Strider\` and adds a **Strider** shortcut to the Start menu.
+ 2. Strider starts in the **tray** (bottom-right of the taskbar), and your open windows line up on the strip.
+ 3. From now on it starts with Windows automatically. Turn that off in **Settings → General → Startup** if you prefer.
+@@ -80,9 +86,9 @@ To uninstall: **Windows Settings → Apps → Strider**, or run `%LOCALAPPDATA%\
+ 
+ Requirements: Windows 10 (1809+) or Windows 11, x64. WebView2 (included in Windows 11, and installed automatically on Windows 10 if missing).
+ 
+-On first run, Settings opens a short tour. Open two apps to try scrolling and Bento, then save the arrangement. To upgrade, exit Strider from the tray and run the 2.0.6 installer. Your settings stay in your Windows profile.
++On first run, Settings opens a short tour. Open two apps to try scrolling and Bento, then save the arrangement. To upgrade, exit Strider from the tray and run the 2.0.7 installer. Your settings stay in your Windows profile.
+ 
+-To check the download, run `Get-FileHash .\Strider_2.0.6_x64-setup.exe -Algorithm SHA256` in PowerShell and compare the result with the [published SHA-256 checksum](https://striderwm.vercel.app/downloads/SHA256SUMS.txt).
++To check the download, run `Get-FileHash .\Strider_2.0.7_x64-setup.exe -Algorithm SHA256` in PowerShell and compare the result with the [published SHA-256 checksum](https://striderwm.vercel.app/downloads/SHA256SUMS.txt).
+ 
+ ### Pricing and licence
+ 
+@@ -445,6 +451,9 @@ Every change is tested at three levels before it ships.
+ 
+ | Version | Date | Highlights |
+ |---|---|---|
++| **2.0.7** | 12 December 2026 | Quick Pair, reversible two-window splits, interactive web preview, installation checklist and guides. |
++| **2.0.6** | 8 December 2026 | First-run tour and saved layouts from the tray. |
++| **2.0.5** | 8 December 2026 | Windows identification fix for trial and licence activation. |
+ | **2.0.2** | 7 December 2026 | **Connected to Dodo Payments** (test mode while the account is verified), with **one PC per licence**: the app checks keys with Dodo's licence API and the Buy button opens Dodo's checkout for the Strider product. After paying, buyers land on the new website page `/thanks/`, which shows their key (read from the address bar in the browser only, never sent anywhere) and how to activate it. The Buy button no longer points at `strider.app`, a domain Strider doesn't own. The website now names Dodo Payments as the seller on its pricing, privacy and terms pages. Tested: a full test purchase with Dodo's test card (key shown on `/thanks/`, activated, refused on a second PC, deactivated), a real call to Dodo's test server with an unknown key, 154 unit tests including one that checks the shipped store settings, and the licence suite (18/18). | Code clean-up, no change in behaviour. Removed code nothing used (`Combo::with_ctrl`, `Island::body_rect`, and a `checkoutUrl` value sent to the settings window that it never read; the Buy button asks the app to open the checkout instead). Items in `strider-core` that were marked public but unreachable from outside the crate are now `pub(crate)`, so the compiler reports them if they ever become unused. Two needless path qualifications removed in the test-window tool. **New: a crash log.** If Strider ever crashes, the message, thread and a backtrace are written to `%APPDATA%\Strider\crash.log` (before, a release build had no console, so the message was lost); the crash handler now starts first thing, before any window is touched. Package metadata corrected: the licence field now says proprietary, matching the `LICENSE` file (it wrongly said MIT), and three crate descriptions no longer mention old development milestones. Every gate (fmt, clippy with warnings as errors, 153 unit tests), the full release audit (139/139 after one test fix), the licence suite (18/18), 8 back-to-back restarts and the live test on real windows (11/11) were rerun. |
+ | **2.0.0** | 6 December 2026 | First paid release: 14-day trial and a one-time licence; CapsLock two-key shortcuts; overview, jump search, shortcut sheet; undo; saved layouts and display profiles; focus mode; attention alerts; keymap presets; macOS-style settings app with a live Windows page; MSIX for the Microsoft Store. Fixes: bento hiding a stubborn window, busy cursor, stale focus border on maximize, Win-augmented hotkeys sticking. Full notes: [release-notes-2.0.md](docs/release-notes-2.0.md). |
+ | 1.2.0 | 2 December 2026 | Zones (FancyZones-style): Priority, Main + side, columns, rows and custom grids, with Shift+drag snapping. |
+diff --git a/site/app/components/Chrome.tsx b/site/app/components/Chrome.tsx
+index f1cfb48..f3ed943 100644
+--- a/site/app/components/Chrome.tsx
++++ b/site/app/components/Chrome.tsx
+@@ -17,8 +17,8 @@ export function Logo() {
+ const NAV = [
+   ['How it works', '/#how'],
+   ['Features', '/#features'],
++  ['Live demo', '/#demo'],
+   ['Shortcuts', '/#shortcuts'],
+-  ['Pricing', '/#pricing'],
+   ['Guide', '/guide/'],
+   ['FAQ', '/#faq'],
+ ] as const;
+@@ -57,7 +57,7 @@ const FOOT: { title: string; links: [string, string][] }[] = [
+     title: 'Product',
+     links: [
+       ['Download', '/#get'],
+-      ['Pricing', '/#pricing'],
++      ['Shortcuts', '/#shortcuts'],
+       ['Features', '/#features'],
+       ['Release notes', '/release-notes/'],
+     ],
+diff --git a/site/app/components/FeatureLanding.tsx b/site/app/components/FeatureLanding.tsx
+index 8203989..0ee58b5 100644
+--- a/site/app/components/FeatureLanding.tsx
++++ b/site/app/components/FeatureLanding.tsx
+@@ -18,7 +18,7 @@ export default function FeatureLanding({ route }: { route: Route }) {
+       <Header />
+       <main id="main" className="doc">
+         <article className="wrap">
+-          <p className="eyebrow">Strider for Windows</p>
++          <p className="eyebrow"><a href="/">Strider for Windows</a></p>
+           <h1>{title}</h1>
+           <p className="intro">{description}</p>
+           {sections.map(([heading, text]) => (
+@@ -27,6 +27,7 @@ export default function FeatureLanding({ route }: { route: Route }) {
+               <p>{text}</p>
+             </section>
+           ))}
++          <p><a href="/#play">Try the interactive preview</a> · <a href="/#pricing">See pricing and trial terms</a></p>
+           <div className="cta-row">
+             <DownloadButtons />
+             <a className="btn" href="/guide/">Read the user guide</a>
+diff --git a/site/app/components/HashScroll.tsx b/site/app/components/HashScroll.tsx
+index 45d7f42..2d060e1 100644
+--- a/site/app/components/HashScroll.tsx
++++ b/site/app/components/HashScroll.tsx
+@@ -11,7 +11,8 @@ import { useEffect } from 'react';
+  */
+ export default function HashScroll() {
+   useEffect(() => {
+-    const id = decodeURIComponent(window.location.hash.slice(1));
++    let id: string;
++    try { id = decodeURIComponent(window.location.hash.slice(1)); } catch { return; }
+     if (!id) return;
+     const go = () => document.getElementById(id)?.scrollIntoView({ behavior: 'instant', block: 'start' });
+     go();
+diff --git a/site/app/components/LaunchActions.tsx b/site/app/components/LaunchActions.tsx
+index 3f1fede..80629c0 100644
+--- a/site/app/components/LaunchActions.tsx
++++ b/site/app/components/LaunchActions.tsx
+@@ -13,7 +13,7 @@ export default function LaunchActions({ downloadUrl, checkoutUrl, location = 'he
+       whileTap={reduced === false ? { scale: .98 } : undefined}
+       transition={{ type: 'spring', stiffness: 480, damping: 33 }}>
+       <ArrowDownToLine aria-hidden="true" />
+-      Try free for {TRIAL_DAYS} days
++      Download · {TRIAL_DAYS} days free
+     </motion.a>
+   );
+   const buy = checkoutUrl && (
+diff --git a/site/app/components/ProductSchema.tsx b/site/app/components/ProductSchema.tsx
+index 5ac7c49..06ae534 100644
+--- a/site/app/components/ProductSchema.tsx
++++ b/site/app/components/ProductSchema.tsx
+@@ -18,12 +18,16 @@ export default function ProductSchema() {
+       operatingSystem: 'Windows 10, Windows 11 (x64)',
+       applicationCategory: 'UtilitiesApplication',
+       softwareVersion: APP_VERSION,
++      author: { '@type': 'Person', name: 'Manikanta Sriram' },
++      image: new URL('/opengraph-image', SITE_URL).toString(),
++      screenshot: new URL('/strider-settings-preview.webp', SITE_URL).toString(),
++      featureList: ['Scrolling strip', 'Quick Pair', 'Bento Grid', 'Custom zones', 'Saved layouts'],
+       description: DESCRIPTION,
+       url: SITE_URL,
+       downloadUrl: new URL(DOWNLOAD_URL, SITE_URL).toString(),
+       offers: [
+-        { '@type': 'Offer', name: '14-day free trial', price: '0', priceCurrency: 'USD' },
+-        { '@type': 'Offer', name: 'Personal (one PC)', price: String(PRICE), priceCurrency: 'USD' },
++        { '@type': 'Offer', name: '14-day free trial', url: new URL('/#get', SITE_URL).toString(), price: '0', priceCurrency: 'USD' },
++        { '@type': 'Offer', name: 'Personal (one PC)', url: new URL('/#pricing', SITE_URL).toString(), price: String(PRICE), priceCurrency: 'USD' },
+       ],
+     },
+     {
+@@ -33,6 +37,6 @@ export default function ProductSchema() {
+     },
+   ];
+   return data.map(item => (
+-    <script key={item['@type']} type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(item).replace(/</g, '\u003c') }} />
++    <script key={item['@type']} type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(item).replace(/</g, '\\u003c') }} />
+   ));
+ }
+diff --git a/site/app/components/SendToPC.tsx b/site/app/components/SendToPC.tsx
+new file mode 100644
+index 0000000..fc41764
+--- /dev/null
++++ b/site/app/components/SendToPC.tsx
+@@ -0,0 +1,25 @@
++'use client';
++
++import { useState } from 'react';
++import { Copy, Check } from 'lucide-react';
++import { SITE_URL } from '../site';
++
++export default function SendToPC() {
++  const [state, setState] = useState<'ready'|'copied'|'manual'>('ready');
++  const address = new URL('/', SITE_URL).href;
++  async function copy() {
++    try {
++      await navigator.clipboard.writeText(address);
++      setState('copied');
++    } catch { setState('manual'); }
++  }
++  return (
++    <div className="take-link">
++      <button type="button" onClick={copy}>
++        {state==='copied' ? <Check size={16} aria-hidden/> : <Copy size={16} aria-hidden/>}
++        <span aria-live="polite">{state==='copied' ? 'Link copied. Open it on your PC.' : 'On your phone? Copy the link for your PC'}</span>
++      </button>
++      {state==='manual' && <input readOnly aria-label="Strider website link" value={address} onFocus={e=>e.target.select()} />}
++    </div>
++  );
++}
+diff --git a/site/app/components/SiteAnalytics.tsx b/site/app/components/SiteAnalytics.tsx
+index 9090ea4..dd85e44 100644
+--- a/site/app/components/SiteAnalytics.tsx
++++ b/site/app/components/SiteAnalytics.tsx
+@@ -1,24 +1,55 @@
+ 'use client';
+ 
++import { useEffect } from 'react';
+ import { Analytics, type BeforeSendEvent } from '@vercel/analytics/next';
+ import { SpeedInsights } from '@vercel/speed-insights/next';
++import { track } from '@vercel/analytics';
++import { DOWNLOAD_URL, CHECKOUT_URL } from '../site';
+ 
+-/** Removes the query string, so a licence key in the thank-you page's address never leaves the browser. */
+ function withoutQuery<T extends { url: string }>(event: T): T {
+   const url = new URL(event.url);
+   url.search = '';
++  url.hash = '';
+   return { ...event, url: url.toString() };
+ }
+ 
+-/**
+- * Vercel Web Analytics (cookieless page views) and Speed Insights (real-world
+- * loading speed). Both send addresses without their query string.
+- */
++// Optional for projects with custom events enabled. Never send URLs or user input.
++function event(name: 'download_click' | 'checkout_click' | 'demo_interaction') {
++  if (process.env.NEXT_PUBLIC_ANALYTICS_EVENTS === '1') {
++    try { track(name); } catch { /* Analytics must never block the download. */ }
++  }
++}
++
+ export function SiteAnalytics() {
+-  return (
+-    <>
+-      <Analytics beforeSend={(event: BeforeSendEvent) => withoutQuery(event)} />
+-      <SpeedInsights beforeSend={(event) => withoutQuery(event)} />
+-    </>
+-  );
++  useEffect(() => {
++    let timer: number | undefined, tried = false;
++    function click(e: MouseEvent) {
++      if (!(e.target instanceof Element) || e.defaultPrevented || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
++      if (!tried && e.target.closest('#play button, #demo button')) {
++        event('demo_interaction');
++        tried = true;
++      }
++      const link = e.target.closest('a');
++      if (!link) return;
++      const href = link.getAttribute('href');
++      if (CHECKOUT_URL && href === CHECKOUT_URL) event('checkout_click');
++      if (!DOWNLOAD_URL || href !== DOWNLOAD_URL) return;
++      event('download_click');
++      // Keep the native anchor and file download. A page visit is an intent signal,
++      // not a confirmed install. Do not disturb licence keys or external downloads.
++      if (link.origin !== location.origin || link.target || /^\/(install|thanks)(\/|$)/.test(location.pathname)) return;
++      link.download = '';
++      const current = location.href;
++      clearTimeout(timer);
++      timer = window.setTimeout(() => {
++        if (current === location.href) window.location.assign('/install/');
++      }, 750);
++    }
++    document.addEventListener('click', click);
++    return () => { document.removeEventListener('click', click); clearTimeout(timer); };
++  }, []);
++  return <>
++    <Analytics beforeSend={(e: BeforeSendEvent) => withoutQuery(e)} />
++    <SpeedInsights beforeSend={e => withoutQuery(e)} />
++  </>;
+ }
+diff --git a/site/app/components/StriderPricing.tsx b/site/app/components/StriderPricing.tsx
+index 4d28cf6..861fa61 100644
+--- a/site/app/components/StriderPricing.tsx
++++ b/site/app/components/StriderPricing.tsx
+@@ -3,7 +3,7 @@ import { CHECKOUT_URL, DOWNLOAD_URL, PRICE, PROVIDER, TRIAL_DAYS } from '../site
+ import RegionalPricing from './RegionalPricing';
+ 
+ const benefits = [
+-  'Scrolling strip, Bento Grid and custom zones',
++  'Quick Pair, scrolling strip, Bento Grid and custom zones',
+   'Saved layouts, shortcuts and window search',
+   'All updates throughout version 2.x',
+ ];
+@@ -22,11 +22,11 @@ export default function StriderPricing() {
+           <div className="offer-actions">
+             {CHECKOUT_URL && (
+               <a className="btn btn-primary" href={CHECKOUT_URL}>
+-                <KeyRound aria-hidden /> Buy Personal licence
++                <KeyRound aria-hidden /> Buy licence for ${PRICE}
+               </a>
+             )}
+             <a className={`btn ${CHECKOUT_URL ? '' : 'btn-primary'}`} href={DOWNLOAD_URL}>
+-              <ArrowDownToLine aria-hidden /> Try free for {TRIAL_DAYS} days
++              <ArrowDownToLine aria-hidden /> Download · {TRIAL_DAYS} days free
+             </a>
+           </div>
+           <p className="offer-download-note">Windows 10/11 x64 · No card needed for the trial</p>
+diff --git a/site/app/components/Studio.tsx b/site/app/components/Studio.tsx
+new file mode 100644
+index 0000000..232e510
+--- /dev/null
++++ b/site/app/components/Studio.tsx
+@@ -0,0 +1,135 @@
++'use client';
++
++import { useEffect, useRef, useState, type CSSProperties } from 'react';
++import { ArrowLeftRight, ChevronLeft, ChevronRight, Columns2, GalleryHorizontal, LayoutGrid, Mountain, NotebookPen, Code2, RotateCcw } from 'lucide-react';
++
++const layouts = [
++  { title: 'Scroll', icon: GalleryHorizontal, help: 'Move along the strip without squeezing the other windows.' },
++  { title: 'Quick Pair', icon: Columns2, help: 'Give one app more space or split the screen down the middle.' },
++  { title: 'Bento', icon: LayoutGrid, help: 'Bring all three windows into view in a single grid.' },
++] as const;
++const apps = ['Editor', 'Preview', 'Notes'] as const;
++const icons = [Code2, Mountain, NotebookPen];
++
++function Vista() {
++  return <div className="vista">
++    <svg viewBox="0 0 640 380" preserveAspectRatio="xMidYMid slice" aria-hidden>
++      <defs>
++        <linearGradient id="dawn" x2="0" y2="1">
++          <stop stopColor="#645bc3"/><stop offset=".35" stopColor="#f29999"/><stop offset=".65" stopColor="#ffcb89"/><stop offset="1" stopColor="#f88761"/>
++        </linearGradient>
++        <linearGradient id="rock" x2=".8" y2="1"><stop stopColor="#da6177"/><stop offset="1" stopColor="#43367b"/></linearGradient>
++        <linearGradient id="lake" x2="0" y2="1"><stop stopColor="#ffc78b"/><stop offset="1" stopColor="#8056a1"/></linearGradient>
++      </defs>
++      <path fill="url(#dawn)" d="M0 0h640v380H0z"/>
++      <circle cx="416" cy="161" r="61" fill="#fff1bf"/>
++      <path fill="#ffe8d5" opacity=".42" d="m44 148 92-4 26-6 81 8ZM326 104l58-8 12 2 14-5 69 10ZM484 138l120-7 27 7Z"/>
++      <path fill="#c67093" d="M0 194l97-40 49 17 72-44 28 18 22-6 72 65 26-20 22 12 86-55 34 19 30-21 102 53v110H0Z"/>
++      <path fill="url(#rock)" d="M0 128l68 28 26-5 83 54 54-15 94 52 57-9 51-36 32 1 89-68 11 7 75-53v187H0Z"/>
++      <path fill="#ffab89" opacity=".7" d="M388 232l45-35 32 1 89-68-28 44-40 24 5 8-25-3ZM70 158l24-7 83 54-33-8-14-19Z"/>
++      <path fill="#513977" d="M0 165l80 45 38-3 71 36 110 22 129-20 117-45 95-7v126H0Z"/>
++      <path fill="url(#lake)" d="M0 262h640v118H0z"/>
++      <path fill="#ffdfa9" opacity=".7" d="M240 265h224l-68 3 81 4-116 4 55 2-141 4 60-6-43-2 49-8Z"/>
++      <path fill="#302c5d" d="M0 188l140 70 107 17L0 291Zm640 31-146 32-69 21 215 8Z"/>
++      <path fill="#161c39" d="M0 231l163 58 274 91H0Zm640 7-139 52-112 50-149 40h400Z"/>
++      {Array.from({length:46},(_,i) => {
++        const x = i < 23 ? i*10 : 640-(i-23)*10, y=247+Math.min(x,640-x)*.38;
++        return <path key={i} d="M0 0l-6 19h3l-6 13h4l-6 15h22L5 32h4L3 19h3Z" fill="#161c39"
++          transform={`translate(${x} ${y+9}) scale(${.4+(i*13%9)*.12}) translate(0 -45)`}/>;
++      })}
++    </svg>
++    <div><small>FIELD GUIDE &nbsp; / &nbsp; 01</small><strong>Alpine.</strong></div>
++  </div>;
++}
++
++function Content({ id }: { id: number }) {
++  if (id === 1) return <Vista />;
++  if (id === 2) return <div className="brief"><small>PROJECT NOTES</small><strong>Field guide</strong>
++    <span>✓ &nbsp; Choose a trail</span><span>✓ &nbsp; Design the cover</span><span>○ &nbsp; Publish the story</span>
++    <div><i/><i/><i/><i/></div></div>;
++  return <div className="source"><small>◈ &nbsp; cover.css</small>
++    <pre><b>.alpine</b>{' {\n  display: '}<em>grid</em>{';\n  color: '}<em>#ff986b</em>{';\n  gap: '}<em>24px</em>{';\n}\n\n'}<b>.cover</b>{' {\n  inset: '}<em>0</em>{';\n}'}</pre>
++  </div>;
++}
++
++export default function Studio() {
++  const [mode, setMode] = useState(0);
++  const [focus, setFocus] = useState(1);
++  const [reverse, setReverse] = useState(false);
++  const [width, setWidth] = useState(67);
++  const start = useRef<number | null>(null);
++  const host = useRef<HTMLDivElement>(null);
++  const canvas = useRef<HTMLCanvasElement>(null);
++  useEffect(() => {
++    const box = host.current, layer = canvas.current;
++    if (!box || !layer || !('IntersectionObserver' in window) || !('ResizeObserver' in window)) return;
++    const reduce = matchMedia('(prefers-reduced-motion: reduce)');
++    const network = (navigator as Navigator & { connection?: {saveData?: boolean} }).connection;
++    if (network?.saveData) return;
++    let stop: (() => void) | undefined, cancelled = false, loading = false;
++    const observer = new IntersectionObserver(async ([entry]) => {
++      if (!entry.isIntersecting || loading || stop || reduce.matches) return;
++      loading = true;
++      try {
++        const { mountHeroRenderer } = await import('./hero-renderer');
++        if (!cancelled && !reduce.matches) stop = mountHeroRenderer(box, layer);
++      } catch { /* The interactive desktop stays usable without WebGL. */ }
++      finally { loading = false; }
++    });
++    function sync() {
++      observer.disconnect();
++      if (reduce.matches) { stop?.(); stop = undefined; }
++      else observer.observe(box!);
++    }
++    sync();
++    reduce.addEventListener('change', sync);
++    return () => { cancelled = true; observer.disconnect(); reduce.removeEventListener('change', sync); stop?.(); };
++  }, []);
++  const first = reverse ? 0 : 1, second = reverse ? 1 : 0;
++  const message = mode === 0 ? apps[focus] + ' in focus' : mode === 1 ? apps[first] + ' ' + width + '%, ' + apps[second] + ' ' + (100-width) + '%' : 'All three windows visible';
++  return <div className="studio" data-fit={mode!==0} id="play" aria-label="Interactive window layout preview" role="group">
++    <div className="studio-stage" ref={host} onPointerDown={e => {
++      if (mode===0 && e.isPrimary && e.button===0) {
++        start.current=e.clientX;
++        e.currentTarget.setPointerCapture(e.pointerId);
++      }
++    }} onPointerCancel={()=>{start.current=null;}} onPointerUp={e=>{
++      if (start.current===null || !e.isPrimary) return;
++      const dx=e.clientX-start.current;
++      start.current=null;
++      if (mode===0 && Math.abs(dx)>38) setFocus(n=>(n+(dx<0?1:2))%3);
++    }}>
++      <canvas aria-hidden ref={canvas} />
++      <div className="planes" aria-hidden>
++        {apps.map((name, i) => {
++          const diff = (i-focus+4)%3-1, Icon = icons[i];
++          const [x,y,w,h,rot,z] = mode === 0
++            ? [24 + diff*54.8, diff ? 7 : 1, 52, diff ? 86 : 98, -diff*18, diff ? -36 : 6]
++            : mode === 1 ? (i === 2 ? [116,8,38,84,-12,-55] : [i===first ? 2 : 3+width*.95,3,i===first ? width*.95 : (100-width)*.95,94,0,0])
++            : (i === 1 ? [2,3,56,94,0,0] : [59,i===0 ? 3 : 51.5,39,45.5,0,0]);
++          return <div key={name} className={'plane plane-'+i} data-current={mode===0 ? !diff : i===1} style={{left:x+'%',top:y+'%',width:w+'%',height:h+'%',transform:'translateZ('+z+'px) rotateY('+rot+'deg)', opacity: mode===1 && i===2 ? 0 : 1} as CSSProperties}>
++            <div className="frame-bar"><Icon size={15}/>{name}<span>− &nbsp; □ &nbsp; ×</span></div>
++            <Content id={i}/>
++          </div>;
++        })}
++      </div>
++    </div>
++    <div className="studio-actions" role="group" aria-label="Preview layout">
++      {layouts.map(({title,icon: Icon},i) => <button key={title} type="button" aria-pressed={mode===i} onClick={()=>setMode(i)}><Icon aria-hidden size={17}/>{title}</button>)}
++    </div>
++    <div className="studio-adjust">
++      {mode===0 && <>
++        <button type="button" aria-label="Previous window" onClick={()=>setFocus((focus+2)%3)}><ChevronLeft aria-hidden size={18}/></button>
++        <span>{apps[focus]} · {focus+1}/3</span>
++        <button type="button" aria-label="Next window" onClick={()=>setFocus((focus+1)%3)}><ChevronRight aria-hidden size={18}/></button>
++      </>}
++      {mode===1 && <>
++        {[67,50,33].map((n,i)=><button type="button" aria-pressed={width===n} onClick={()=>setWidth(n)} key={n}>{['2 : 1','1 : 1','1 : 2'][i]}</button>)}
++        <button type="button" onClick={()=>setReverse(!reverse)}><ArrowLeftRight size={15} aria-hidden/> Swap</button>
++      </>}
++      {mode===2 && <button type="button" onClick={()=>{setMode(0);setFocus(1);}}><RotateCcw size={15} aria-hidden/> Back to strip</button>}
++    </div>
++    <span className="sr-only" role="status">{message}</span>
++    <p className="studio-hint">{layouts[mode].help}</p>
++  </div>;
++}
+diff --git a/site/app/components/hero-renderer.ts b/site/app/components/hero-renderer.ts
+index 9b07623..784e6ff 100644
+--- a/site/app/components/hero-renderer.ts
++++ b/site/app/components/hero-renderer.ts
+@@ -79,17 +79,17 @@ export function mountHeroRenderer(host: HTMLDivElement, canvas: HTMLCanvasElemen
+     {
+       points: [[-5.9, -1.7, -.3], [-3.6, -1.9, 0], [-1.7, -1.45, .4], [.1, -.5, .75], [2.3, 1.2, .2], [3.9, 1.85, -.1], [6.0, 1.5, -.5]],
+       width: 1.0,
+-      colors: ['#163d45', '#7cddd0', '#547b97'],
++      colors: ['#241552', '#adb4ff', '#8763f4'],
+     },
+     {
+       points: [[-5.4, -2.3, -.55], [-3.4, -2.25, -.3], [-1.1, -1.9, .17], [.85, -.83, .40], [2.75, .75, .04], [4.15, 1.4, -.3], [5.8, 1.1, -.65]],
+       width: .66,
+-      colors: ['#0b2c37', '#469e9d', '#344e91'],
++      colors: ['#381c70', '#7558e3', '#ff9a95'],
+     },
+     {
+       points: [[-5.7, 1.88, -.8], [-3.9, 1.95, -.63], [-1.8, 1.15, -.45], [.25, -.2, -.48], [2.35, -.92, -.17], [4.0, -1.05, .1], [5.7, -.45, -.1]],
+       width: .64,
+-      colors: ['#123146', '#6389c2', '#599f9e'],
++      colors: ['#232051', '#8495ff', '#ffb398'],
+     },
+   ] satisfies { points: Array<[number, number, number]>; width: number; colors: [string, string, string] }[];
+   const geometry = paths.map(({ points, width, colors }) => {
+@@ -104,6 +104,7 @@ export function mountHeroRenderer(host: HTMLDivElement, canvas: HTMLCanvasElemen
+   let pointerX = 0;
+   let pointerY = 0;
+   let lastFrame = 0;
++  let settleAt = 0;
+ 
+   function render(now: number) {
+     frame = 0;
+@@ -114,13 +115,14 @@ export function mountHeroRenderer(host: HTMLDivElement, canvas: HTMLCanvasElemen
+     sculpture.rotation.x += ((pointerY * .11) - sculpture.rotation.x) * easing;
+     sculpture.rotation.y += ((pointerX * .13) - sculpture.rotation.y) * easing;
+     sculpture.position.x += ((pointerX * .22) - sculpture.position.x) * easing;
+-    sculpture.position.y = Math.sin(now * .00058) * .06;
++    sculpture.position.y += (pointerY * .13 - sculpture.position.y) * easing;
+     renderer.render(scene, camera);
+     if (!host.dataset.webgl) host.dataset.webgl = 'true';
+-    frame = requestAnimationFrame(render);
++    if (now < settleAt) frame = requestAnimationFrame(render);
+   }
+ 
+   function sync() {
++    settleAt = performance.now() + 720;
+     if (visible && !document.hidden && !lost) {
+       if (!frame) {
+         lastFrame = 0;
+@@ -151,10 +153,12 @@ export function mountHeroRenderer(host: HTMLDivElement, canvas: HTMLCanvasElemen
+     if (!bounds.width || !bounds.height) return;
+     pointerX = (event.clientX - bounds.left) / bounds.width * 2 - 1;
+     pointerY = (event.clientY - bounds.top) / bounds.height * 2 - 1;
++    sync();
+   }
+   function leave() {
+     pointerX = 0;
+     pointerY = 0;
++    sync();
+   }
+   function loseContext(event: Event) {
+     event.preventDefault();
+diff --git a/site/app/globals.css b/site/app/globals.css
+index ce0b92b..ba19f35 100644
+--- a/site/app/globals.css
++++ b/site/app/globals.css
+@@ -1,6 +1,6 @@
+ /*
+   Strider site.
+-  Type: Outfit (geometric sans) everywhere, JetBrains Mono only for keys and code.
++  Type: DM Sans everywhere, JetBrains Mono only for keys and code.
+   Colour: taken from the app icon. Ink-navy ground, slate windows, one signal blue
+   for actions, and the app's amber focus ring as the only second colour.
+   No gradients on controls, no blur, no decorative pills.
+diff --git a/site/app/guide/page.tsx b/site/app/guide/page.tsx
+index c1b34bb..f1a65e1 100644
+--- a/site/app/guide/page.tsx
++++ b/site/app/guide/page.tsx
+@@ -1,6 +1,6 @@
+ import type { Metadata } from 'next';
+ import { LegalPage } from '../components/Chrome';
+-import { SUPPORT_EMAIL, TRIAL_DAYS } from '../site';
++import { APP_VERSION, SUPPORT_EMAIL, TRIAL_DAYS } from '../site';
+ 
+ export const metadata: Metadata = {
+   title: 'User guide',
+@@ -35,7 +35,7 @@ export default function Guide() {
+       <p>You need Windows 10 (version 1809 or later) or Windows 11 on a 64-bit PC. Everything is free for {TRIAL_DAYS} days.</p>
+ 
+       <p>Strider’s installer is unsigned, so Windows may display a SmartScreen warning. You can verify the file against the published checksum.</p>
+-      <p>Compare the installer’s SHA-256 with the <a href="/downloads/SHA256SUMS.txt">published checksum</a>. In PowerShell, run <code>Get-FileHash .\Strider_2.0.6_x64-setup.exe -Algorithm SHA256</code>.</p>
++      <p>Compare the installer’s SHA-256 with the <a href="/downloads/SHA256SUMS.txt">published checksum</a>. In PowerShell, run <code>Get-FileHash .\Strider_{APP_VERSION}_x64-setup.exe -Algorithm SHA256</code>.</p>
+ 
+       <h2 id="strip">2. The strip</h2>
+       <p>
+@@ -49,6 +49,10 @@ export default function Guide() {
+         <li>Each display and each virtual desktop has its own strip. <code>CapsLock+M</code> sends a window to the next display.</li>
+       </ul>
+ 
++      <h3 id="quick-pair">Pair two windows</h3>
++      <p>In Strip mode, go to Settings → Windows. Pick two unpinned windows on the same display. Select Wide left, Equal or Wide right, then Pair windows. Swap reverses the choices. Press Ctrl+Alt+U to undo the last change with the default bindings.</p>
++      <p><a href="/guides/split-screen-windows/">See the split-screen walkthrough</a> or <a href="/guides/save-window-layouts/">save and restore this arrangement</a>.</p>
++
+       <h2 id="widths">3. Widths</h2>
+       <p>
+         <code>CapsLock+R</code> cycles a window through width presets (25, 33, 50, 66 and 75% by default; edit them in Settings → General).{' '}
+diff --git a/site/app/guides/save-window-layouts/page.tsx b/site/app/guides/save-window-layouts/page.tsx
+new file mode 100644
+index 0000000..87e405f
+--- /dev/null
++++ b/site/app/guides/save-window-layouts/page.tsx
+@@ -0,0 +1,7 @@
++import FeatureLanding, { landingMetadata } from '../../components/FeatureLanding';
++
++const route = 'guides/save-window-layouts';
++export const metadata = landingMetadata(route);
++export default function Page() {
++  return <FeatureLanding route={route} />;
++}
+diff --git a/site/app/guides/split-screen-windows/page.tsx b/site/app/guides/split-screen-windows/page.tsx
+new file mode 100644
+index 0000000..3ac3644
+--- /dev/null
++++ b/site/app/guides/split-screen-windows/page.tsx
+@@ -0,0 +1,7 @@
++import FeatureLanding, { landingMetadata } from '../../components/FeatureLanding';
++
++const route = 'guides/split-screen-windows';
++export const metadata = landingMetadata(route);
++export default function Page() {
++  return <FeatureLanding route={route} />;
++}
+diff --git a/site/app/install/page.tsx b/site/app/install/page.tsx
+new file mode 100644
+index 0000000..9cfd9e4
+--- /dev/null
++++ b/site/app/install/page.tsx
+@@ -0,0 +1,26 @@
++import type { Metadata } from 'next';
++import { LegalPage } from '../components/Chrome';
++import { APP_VERSION, DOWNLOAD_URL, TRIAL_DAYS, PRICE } from '../site';
++
++export const metadata: Metadata = {
++  title: 'Install Strider and set up Quick Pair',
++  description: 'Verify the Windows installer and arrange your first two windows.',
++  robots: { index: false, follow: true },
++  alternates: { canonical: '/install/' },
++};
++
++export default function Install() {
++  return <LegalPage title="Set up your first pair" intro="Look for the Strider installer in your browser’s Downloads list. If it didn’t start, use the link below.">
++    <div className="cta-row"><a className="btn btn-primary" href={DOWNLOAD_URL} download>Download v{APP_VERSION} again</a>
++      <a className="btn" href="/guide/#install">Installation help</a></div>
++    <h2>1. Check the installer</h2>
++    <p>Use a Windows 10 (1809 or newer) or Windows 11 x64 PC. The installer is unsigned, so Windows may show a SmartScreen warning. Check the file against the <a href="/downloads/SHA256SUMS.txt">published SHA-256</a>. If the values differ, stop and <a href="/support/">contact support</a>.</p>
++    <p>From your Downloads folder, run this in PowerShell.</p>
++    <pre style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}><code>{'Get-FileHash .\\Strider_'+APP_VERSION+'_x64-setup.exe -Algorithm SHA256'}</code></pre>
++    <h2>2. Start with two apps</h2>
++    <p>Run the verified installer. Open a browser and a document on the same monitor. Find Strider in the system tray and open Settings → Windows. Start in Strip mode with both windows unpinned.</p>
++    <h2>3. Make room for your work</h2>
++    <p>Choose the document on the left and the browser on the right. Choose Wide left and click Pair windows. Press Ctrl+Alt+U to undo with the default shortcuts, or <a href="/guides/save-window-layouts/">save this arrangement</a> below the strip.</p>
++    <p>All features are free for {TRIAL_DAYS} days from first launch. There’s no automatic charge. <a href="/#pricing">Keep using Strider for ${PRICE} once.</a></p>
++  </LegalPage>;
++}
+diff --git a/site/app/landing-pages.ts b/site/app/landing-pages.ts
+index 5616ceb..0187ec1 100644
+--- a/site/app/landing-pages.ts
++++ b/site/app/landing-pages.ts
+@@ -1,4 +1,48 @@
+ export const landingPages = {
++  "guides/split-screen-windows": [
++    "How to split your screen on Windows 11 or 10",
++    "Use Windows Snap for a quick 50/50 split or use Strider Quick Pair to put two open apps in a 2:1 layout and keep other windows on the strip.",
++    [
++      [
++        "Start with Windows Snap",
++        "Select your first window and press Windows key + Left Arrow. Choose a second window from Snap Assist, or focus the other app and press Windows key + Right Arrow. If a basic split does the job, you can stop here. Pause Strider while using native Snap."
++      ],
++      [
++        "Give your editor two thirds of the screen",
++        "With Strider running in Strip mode, open your editor and browser on the same display. Open Settings → Windows. Under Quick Pair, choose the editor on the left and the browser on the right. Select Wide left and click Pair windows. You can also choose Equal or Wide right."
++      ],
++      [
++        "Reverse the split or undo it",
++        "Select Swap and then Pair windows to exchange sides. Other apps stay on the strip. With the default shortcuts, Ctrl+Alt+U undoes the last layout change. If you separated two tabs, undo brings them back together."
++      ],
++      [
++        "If a window is missing",
++        "Check that both windows are tiled on this display, unpinned and outside full screen. Exit Focus mode and return to Strip mode from Bento or Zones. A pinned column keeps its space, so the pair shares the remaining width. Apps with large minimum widths may need an equal split or more screen space."
++      ]
++    ]
++  ],
++  "guides/save-window-layouts": [
++    "Save and restore window layouts on Windows",
++    "Keep a layout for writing, another for coding and a third for calls. Reapply widths, order and stacks to open windows from the Strider tray.",
++    [
++      [
++        "Make one layout worth saving",
++        "Open a document and the browser you use for research. Use Quick Pair in Settings → Windows to put the document on the wide side. Keep your notes in a separate column so you can scroll to them."
++      ],
++      [
++        "Give the arrangement a specific name",
++        "Go to Saved layouts below the live strip on the Windows page. Enter a distinct name such as Writing – laptop, then choose Save current layout. Use a different name when you save a second arrangement."
++      ],
++      [
++        "Restore it from the system tray",
++        "Open the apps you need first. Choose the saved layout from the tray menu, which lists the ten most recent layouts, or use Apply under Saved layouts. Strider matches open windows by app and title. It does not open files, launch apps or recover browser tabs."
++      ],
++      [
++        "When your monitor changes",
++        "A laptop panel and a wide external screen have different useful widths. Save a separate named layout for each setup. If two windows share a title, open the right document before applying the layout and check its position afterward."
++      ]
++    ]
++  ],
+   "vs/paperwm-for-windows": [
+     "PaperWM for Windows users",
+     "A scrolling window manager inspired by PaperWM, built for Windows 10 and 11.",
+diff --git a/site/app/layout.tsx b/site/app/layout.tsx
+index 1da11d7..b7510ce 100644
+--- a/site/app/layout.tsx
++++ b/site/app/layout.tsx
+@@ -12,7 +12,7 @@ import './launch.css';
+ const dmSans = DM_Sans({ subsets: ['latin'], display: 'swap', variable: '--font-sans' });
+ const mono = JetBrains_Mono({ subsets: ['latin'], display: 'swap', variable: '--font-mono', weight: ['400', '500'] });
+ 
+-const title = 'Strider | Scrolling Window Manager for Windows 10 and 11';
++const title = 'Strider for Windows 11 & 10 | Scrolling Window Manager';
+ 
+ export const metadata: Metadata = {
+   metadataBase: new URL(SITE_URL),
+diff --git a/site/app/opengraph-image.tsx b/site/app/opengraph-image.tsx
+index c7b84fc..157a515 100644
+--- a/site/app/opengraph-image.tsx
++++ b/site/app/opengraph-image.tsx
+@@ -2,7 +2,7 @@ import { ImageResponse } from 'next/og';
+ 
+ // Social preview image, rendered once at build time (static export).
+ export const dynamic = 'force-static';
+-export const alt = 'Strider: all your windows side by side. Nothing ever shrinks.';
++export const alt = 'Strider: one screen, more room. A scrolling window manager for Windows.';
+ export const size = { width: 1200, height: 630 };
+ export const contentType = 'image/png';
+ 
+@@ -23,7 +23,7 @@ export default function OG() {
+           height: '100%',
+           display: 'flex',
+           flexDirection: 'column',
+-          background: 'linear-gradient(160deg, #1f2f4c, #131d31 75%)',
++          background: 'linear-gradient(160deg, #343062, #100f21 75%)',
+           color: '#ffffff',
+           padding: '64px 72px 0',
+           position: 'relative',
+@@ -38,9 +38,9 @@ export default function OG() {
+           <div style={{ fontSize: 40, fontWeight: 800 }}>Strider</div>
+           <div style={{ fontSize: 26, color: '#a6b3c8', marginLeft: 8 }}>for Windows 10 and 11</div>
+         </div>
+-        <div style={{ display: 'flex', flexDirection: 'column', marginTop: 40, fontSize: 70, fontWeight: 800, lineHeight: 1.05, letterSpacing: -2 }}>
+-          <span>All your windows side by side.</span>
+-          <span>Nothing ever shrinks.</span>
++        <div style={{ display: 'flex', flexDirection: 'column', marginTop: 40, fontSize: 62, fontWeight: 800, lineHeight: 1.05, letterSpacing: -2 }}>
++          <span>One screen. More room.</span>
++          <span>Scroll, split and save your layout.</span>
+         </div>
+         <div style={{ display: 'flex', position: 'absolute', left: 0, right: 0, bottom: 0, height: 210 }}>
+           {cols.map(([x, w, focus], i) => (
+@@ -55,7 +55,7 @@ export default function OG() {
+                 borderRadius: 14,
+                 background: focus ? '#5b9bff' : '#5d7396',
+                 opacity: focus ? 1 : 0.75,
+-                border: focus ? '4px solid #f59e0b' : '0',
++                border: focus ? '4px solid #ffb494' : '0',
+                 display: 'flex',
+               }}
+             />
+diff --git a/site/app/page.tsx b/site/app/page.tsx
+index 63fe980..d17e31c 100644
+--- a/site/app/page.tsx
++++ b/site/app/page.tsx
+@@ -1,124 +1,28 @@
+ import ProductSchema, { productFaq } from './components/ProductSchema';
+ import { Footer, Header } from './components/Chrome';
+ import StripDemo from './components/StripDemo';
+-import WorkspaceReel from './components/WorkspaceReel';
+-import WorkspaceFilm from './components/WorkspaceFilm';
++import Studio from './components/Studio';
++import SendToPC from './components/SendToPC';
++import { ArrowDownToLine, ArrowUpRight, Check, Monitor, Play } from 'lucide-react';
++import './studio.css';
++
+ import { existsSync } from 'node:fs';
+ import LaunchActions from './components/LaunchActions';
+-import Toolkit from './components/Toolkit';
+-import Versus from './components/Versus';
+-import Keys from './components/Keys';
+-import { BentoArt, StacksArt, StripArt, WidthsArt, ZonesArt, icons } from './components/Diagrams';
+-import StriderPricing from './components/StriderPricing';
+-import { landingPages } from './landing-pages';
+-import { SHORTCUT_GROUPS } from './shortcuts-data';
+-import { APP_VERSION, CHECKOUT_URL, DOWNLOAD_URL, SUPPORT_EMAIL, VIDEO_SRC, VIDEO_POSTER } from './site';
+-
+-const Check = (
+-  <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+-    <path d="m4.5 10.5 3.5 3.5 7.5-8" />
+-  </svg>
+-);
+-
+-const Shield = (
+-  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+-    <path d="M12 3 5 6v5c0 4.4 2.9 8.3 7 10 4.1-1.7 7-5.6 7-10V6l-7-3Z" />
+-    <path d="m9 12 2 2 4-4" />
+-  </svg>
+-);
+-
+-const DEPTH = [340, 520, 300, 420, 560, 360, 480, 320];
+-const STEPS = [
+-  {
+-    title: 'A new window never covers another',
+-    body: 'Open an app and its window lands right after the one you are using. Nothing is covered and nothing is squeezed to make room.',
+-  },
+-  {
+-    title: 'Glide to any window',
+-    body: 'Press a key, turn the wheel with Ctrl+Alt held, or click a dot in the island. The strip glides until the window you want is in view.',
+-  },
+-  {
+-    title: 'Tomorrow starts where you left off',
+-    body: 'Order, widths, stacks and pins come back after a restart. Quit Strider and every window goes back exactly where it was before.',
+-  },
+-];
+ 
+-const ARRANGE = [
+-  {
+-    art: <StripArt />,
+-    title: 'One strip, every window at a useful size',
+-    body: 'Every normal window joins a horizontal strip. Windows past the edge of the screen stay live, so switching to them is instant. Each display and each virtual desktop gets its own strip.',
+-    keys: [
+-      ['Ctrl+Alt+← / →', 'move along'],
+-      ['Ctrl+Alt+Shift+← / →', 'carry a window'],
+-    ],
+-  },
+-  {
+-    art: <WidthsArt />,
+-    title: 'Widths you choose',
+-    body: 'Cycle a window through width presets, make it full width, or centre it. Drag an edge to any width and Strider keeps it. An app that refuses a size keeps its own width and the rest flows around it.',
+-    keys: [
+-      ['Ctrl+Alt+R', 'cycle width'],
+-      ['Ctrl+Alt+F', 'full width'],
+-    ],
+-  },
+-  {
+-    art: <StacksArt />,
+-    title: 'Stacks and tabs',
+-    body: 'Put windows on top of each other in one column, make one taller or shorter, or turn the column into tabs with a clickable tab bar.',
+-    keys: [
+-      ['Ctrl+Alt+[ / ]', 'stack'],
+-      ['Ctrl+Alt+Shift+T', 'tabs'],
+-    ],
+-  },
+-  {
+-    art: <BentoArt />,
+-    title: 'Bento: everything on one screen',
+-    body: 'One key fits every window into a single grid that exactly fills the screen. Press again for Focus, one big tile, then Columns. Drag a tile edge and its neighbour gives up the space live.',
+-    keys: [
+-      ['Ctrl+Alt+B', 'bento'],
+-      ['Ctrl+Alt+Shift+B', 'pop out all'],
+-    ],
+-  },
+-  {
+-    art: <ZonesArt />,
+-    title: 'Zones, for a fixed layout',
+-    body: 'Give a display fixed zones: a wide centre, main and side, columns, rows, or any grid up to 6 by 6. Hold Shift while dragging a window to drop it into one.',
+-    keys: [
+-      ['Ctrl+Alt+Z', 'zones on or off'],
+-      ['Ctrl+Alt+Shift+Z', 'next layout'],
+-    ],
+-  },
+-];
+ 
+-const MORE = [
+-  { icon: icons.island, title: 'Dot island', body: 'One dot per window at the bottom of the screen. Hover for a title, click to jump, drag to reorder.' },
+-  { icon: icons.overview, title: 'Overview', isNew: true, body: 'Zoom out to see every window as a live thumbnail, then pick one with the keys or a click.' },
+-  { icon: icons.search, title: 'Jump search', isNew: true, body: 'Type a few letters of a window’s title or app and go straight to it, even one hidden in a tab.' },
+-  { icon: icons.layouts, title: 'Saved layouts', isNew: true, body: 'Save the arrangement on screen as “Coding” or “Meetings” and bring it back in one click.' },
+-  { icon: icons.attention, title: 'Attention', isNew: true, body: 'A window that flashes its taskbar button gets a red dot, so a finished build is never missed.' },
+-  { icon: icons.rules, title: 'Per-app rules', body: 'Make an app always float, open at a set width, take a fixed slot, or open pinned to an edge.' },
+-  { icon: icons.pin, title: 'Pin to an edge', body: 'Pin a window to the left or right edge. It stays put while the rest of the strip scrolls past.' },
+-  { icon: icons.displays, title: 'One strip per display', body: 'Send a window to the next display with one key, or turn Strider off for a presentation screen.' },
+-  { icon: icons.floating, title: 'Dialogs and games left alone', body: 'Dialogs and pop-ups float on top by themselves, and anything in fullscreen is never moved.' },
+-];
++import Keys from './components/Keys';
+ 
+-const SPECS: [string, string][] = [
+-  ['Runs on', 'Windows 10 (1809 or later) and Windows 11, 64-bit'],
+-  ['Built with', 'Rust, documented Windows APIs only'],
+-  ['Footprint', 'About 19 MB of memory, 0% CPU when idle'],
+-  ['Permissions', 'None. Installs for your account, no admin'],
+-];
++import StriderPricing from './components/StriderPricing';
++import { landingPages } from './landing-pages';
+ 
+-// Real customer quotes only, with their permission. The section stays hidden while this is empty.
+-const QUOTES: { quote: string; name: string; role: string }[] = [];
++import { APP_VERSION, CHECKOUT_URL, DOWNLOAD_URL, SUPPORT_EMAIL, VIDEO_SRC, VIDEO_POSTER, PRICE, TRIAL_DAYS } from './site';
+ 
+ const FAQ: { q: string; a: React.ReactNode }[] = [
+   {
+     q: 'Can Strider lose my windows?',
+     a: (
+       <p>
+-        No. When you quit, every window goes back to the place and size it had before Strider started. If Strider crashes, it restores your windows
++        Strider restores the previous window positions when you quit. If Strider crashes, it tries to restore your windows
+         before it closes, and if it is ever killed outright, the next start brings back any window it had moved off screen.
+       </p>
+     ),
+@@ -139,7 +43,7 @@ const FAQ: { q: string; a: React.ReactNode }[] = [
+     q: 'Do the shortcuts clash with my other apps?',
+     a: (
+       <p>
+-        The two-key shortcuts use CapsLock, which no app uses as a shortcut key, so they never clash. Shift+CapsLock still toggles Caps Lock. Every
++        The two-key shortcuts use CapsLock, which may overlap with custom keyboard mappings. Shift+CapsLock still toggles Caps Lock. Every
+         Ctrl+Alt shortcut can be changed, and Strider tells you if one is already taken.
+       </p>
+     ),
+@@ -152,8 +56,7 @@ const FAQ: { q: string; a: React.ReactNode }[] = [
+     q: 'Does Strider collect any data?',
+     a: (
+       <p>
+-        No. Strider has no analytics or tracking. The only time it goes online is to check a licence key, and then it sends only the key and a device
+-        name. The <a href="/privacy/">privacy policy</a> has the details.
++        The desktop app has no usage analytics or tracking. It contacts Dodo Payments for licence activation and checks. The <a href="/privacy/">privacy policy</a> has the details.
+       </p>
+     ),
+   },
+@@ -183,43 +86,45 @@ export default function Home() {
+       <Header />
+       <main id="main" className="home">
+         <ProductSchema />
+-        <div className="spotlight launch-hero">
++        <section className="intro-stage" aria-labelledby="hero-title">
++          <div className="intro-copy wrap">
++            <a className="release-link" href="/release-notes/"><span>v{APP_VERSION}</span> Meet Quick Pair <ArrowUpRight size={15} aria-hidden/></a>
++            <h1 id="hero-title">One screen. <span>More room.</span></h1>
++            <p>Strider is a scrolling window manager for Windows. Pair two apps, glide to the next, or see them all at once.</p>
++            <div className="intro-links">
++              <a href={DOWNLOAD_URL} download className="btn btn-primary"><ArrowDownToLine aria-hidden/> Download for Windows</a>
++              <a className="btn" href="#demo"><Play aria-hidden/> Try the live demo</a>
++            </div>
++            <div className="fineprint">{TRIAL_DAYS} days free · No card required · <a href="#pricing">${PRICE} once</a></div>
++            <SendToPC />
++          </div>
++          <Studio />
++          <div className="safety-row wrap"><span><Monitor aria-hidden/>Windows 10 &amp; 11 x64</span><span><Check aria-hidden/>No admin rights</span><span><Check aria-hidden/>Restores on quit</span><a href="/guide/#install">Unsigned installer · Verify SHA-256</a></div>
++        </section>
++        <section id="how" className="band story" aria-labelledby="how-title">
+           <div className="wrap">
+-            <section className="hero" aria-labelledby="hero-title">
+-              <span className="eyebrow">Scrolling window manager for Windows</span>
+-              <h1 id="hero-title" className="display">
+-                Open another app. <span className="hero-os">Keep your editor wide.</span>
+-              </h1>
+-              <p className="lede">
+-                Strider puts your Windows apps side by side. Scroll from your code to your docs and terminal, or fit everything on one screen with Bento Grid.
+-              </p>
+-              <LaunchActions downloadUrl={DOWNLOAD_URL} checkoutUrl={CHECKOUT_URL} />
+-              <p className="cta-note">Windows 10/11 x64 · 14-day trial · No card required</p>
+-              <p className="install-note">Version {APP_VERSION} · <a href="/guide/#install">Installer, SmartScreen and checksum</a></p>
+-            </section>
+-
+-            {VIDEO_SRC || existsSync('public/media/strider-workspace.mp4')
+-              ? <WorkspaceFilm
+-                  src={VIDEO_SRC || '/media/strider-workspace.mp4'}
+-                  poster={VIDEO_POSTER || '/media/strider-workspace.webp'}
+-                />
+-              : <WorkspaceReel />}
+-
+-            <div className="trust">
+-              <span>{Shield} Written in Rust</span>
+-              <span>{Shield} No injection into other apps</span>
+-              <span>{Shield} No desktop tracking</span>
+-              <span>{Shield} No admin rights needed</span>
+-              <span>{Shield} Restore windows on quit</span>
+-            </div>
++            <div className="section-head">
++              <span className="eyebrow">How it works</span>
++              <h2 id="how-title">Keep the work in front of you.</h2>
++              <p className="lede">A brief, a browser and an editor fit on one laptop. You decide how much space each one gets.</p>
++            </div>
++            <div className="workflow">
++              <a href="/guides/split-screen-windows/"><span>01 / Quick Pair</span><strong>Write with a reference.</strong><p>Put your draft on the left and your source on the right. Give the draft two thirds of the screen and swap sides when you need to.</p><ArrowUpRight aria-hidden/></a>
++              <a href="/features/capslock-shortcuts/"><span>02 / Scrolling strip</span><strong>Check one more thing.</strong><p>Open a chat or a terminal. It joins the strip without shrinking your work. Hold CapsLock and tap an arrow to glide back.</p><ArrowUpRight aria-hidden/></a>
++              <a href="/guides/save-window-layouts/"><span>03 / Saved layouts</span><strong>Start here tomorrow.</strong><p>Save this arrangement as Writing. Next time, open your apps and choose Writing from the tray to put them back in place.</p><ArrowUpRight aria-hidden/></a>
++            </div>
++            {(VIDEO_SRC || existsSync('public/media/strider-workspace.mp4')) &&
++              <figure className="real-film"><video controls playsInline preload="none" poster={VIDEO_POSTER || '/media/strider-workspace.webp'} aria-label="Recorded Strider walkthrough on Windows">
++                <source src={VIDEO_SRC || '/media/strider-workspace.mp4'} type="video/mp4"/>
++                <track src="/media/strider-workspace.vtt" kind="captions" srcLang="en" label="English"/>
++              </video><figcaption>On a real Windows desktop. Watch the strip grow, then switch to Bento Grid.</figcaption></figure>}
+           </div>
+-        </div>
+-
++        </section>
+         <section className="demo-section" id="demo" aria-labelledby="demo-title">
+           <div className="wrap">
+             <div className="section-head">
+-              <h2 id="demo-title">Open another window and see what moves</h2>
+-              <p className="lede">Try the scrolling strip first. Use Bento Grid when you want every window in view.</p>
++              <h2 id="demo-title">Take the strip for a spin.</h2>
++              <p className="lede">Open a window, change its width, then try Bento Grid. This demo runs in your browser and leaves your desktop alone.</p>
+             </div>
+             <div className="desk-frame">
+               <StripDemo />
+@@ -228,185 +133,46 @@ export default function Home() {
+           </div>
+         </section>
+ 
+-        <Toolkit />
+-
+-        <section id="how" aria-labelledby="how-title">
+-          <div className="wrap">
+-            <div className="section-head">
+-              <span className="eyebrow">How it works</span>
+-              <h2 id="how-title">Open another app. Keep your window width.</h2>
+-              <p className="lede">
+-                A tiling grid gives every window a slice of one screen, so each new app makes the others smaller. Strider lays windows side by side
+-                on a strip that keeps going past the edge. Open a few and see.
+-              </p>
+-            </div>
+-            <Versus />
+-            <div className="steps">
+-              {STEPS.map((s, i) => (
+-                <div key={s.title}>
+-                  <span className="num">0{i + 1}</span>
+-                  <h3>{s.title}</h3>
+-                  <p>{s.body}</p>
+-                </div>
+-              ))}
+-            </div>
+-          </div>
+-        </section>
+-
+         <section id="features" className="band" aria-labelledby="features-title">
+-          <div className="wrap">
+-            <div className="section-head">
+-              <span className="eyebrow">Features</span>
+-              <h2 id="features-title">Arrange Windows around the way you work</h2>
+-              <p className="lede">
+-                If you have used a scrolling window manager on Linux, you already know how this works. Strider adds what you expect from a Windows
+-                app: a real settings window, a tray icon, and nothing to configure before it is useful.
+-              </p>
+-            </div>
+-            <div className="feature-rows">
+-              {ARRANGE.map((f) => (
+-                <article className="card feature-row" key={f.title}>
+-                  <div className="art">{f.art}</div>
+-                  <div>
+-                    <h3>{f.title}</h3>
+-                    <p>{f.body}</p>
+-                    <div className="keyline">
+-                      {f.keys.map(([k, what]) => (
+-                        <span key={k}>
+-                          <Keys combo={k} /> {what}
+-                        </span>
+-                      ))}
+-                    </div>
+-                  </div>
+-                </article>
+-              ))}
+-            </div>
+-            <div className="grid3">
+-              {MORE.map((f) => (
+-                <div className="card" key={f.title}>
+-                  {f.icon}
+-                  <h3>
+-                    {f.title}
+-                    {f.isNew && <span className="new">New in 2.0</span>}
+-                  </h3>
+-                  <p>{f.body}</p>
+-                </div>
+-              ))}
+-            </div>
++          <div className="wrap feature-duo">
++            <div>
++              <span className="eyebrow">Your desktop, your rules</span>
++              <h2 id="features-title">Set it up once.</h2>
++              <p className="lede">Keep chat pinned to the edge. Stack terminals in one column. Give your browser a default width or tell Strider to leave an app alone.</p>
++              <p>Each monitor gets its own strip. Switch to fixed zones for precise placement, or pause tiling from the tray.</p>
++              <a href="/guide/#settings">Explore settings →</a>
++            </div>
++            <img width="780" height="700" src="/strider-settings-preview.webp" alt="Strider settings on Windows" loading="lazy" decoding="async"/>
+           </div>
+         </section>
+-
+         <section id="shortcuts" aria-labelledby="shortcuts-title">
+-          <div className="wrap">
+-            <div className="section-head">
+-              <span className="eyebrow">Shortcuts</span>
+-              <h2 id="shortcuts-title">Move, resize and find windows with two keys</h2>
+-              <p className="lede">
+-                Hold CapsLock and press one key. Strider uses CapsLock for its shortcut layer. Shift+CapsLock still toggles capital letters.
+-                Prefer Ctrl+Alt, Vim keys or a niri layout? One click in Settings.
+-              </p>
+-            </div>
+-            <div className="shortcut-grid">
+-              {SHORTCUT_GROUPS.slice(0, 4).map((g) => (
+-                <div className="card shortcut-card" key={g.title}>
+-                  <h3>{g.title}</h3>
+-                  <p>{g.about}</p>
+-                  <ul className="shortcut-list">
+-                    {g.items.map((s) => (
+-                      <li key={s.what}>
+-                        <span>{s.what}</span>
+-                        <Keys combo={s.caps || s.ctrlAlt} />
+-                      </li>
+-                    ))}
+-                  </ul>
+-                </div>
+-              ))}
++          <div className="wrap keys-panel">
++            <div><h2 id="shortcuts-title">Less reaching for the mouse.</h2>
++              <p>Hold CapsLock to see the shortcut sheet. Prefer Ctrl+Alt? Change it in Settings.</p>
++              <a href="/shortcuts/">See all shortcuts →</a>
+             </div>
+-            <p className="caps-note">
+-              Every shortcut, with its Ctrl+Alt version, is on the <a href="/shortcuts/">shortcuts page</a>. In the app, hold CapsLock for a
+-              second to see them all on screen.
+-            </p>
+-          </div>
+-        </section>
+-
+-        <section className="band specs-band" aria-labelledby="specs-title">
+-          <div className="wrap">
+-            <h2 id="specs-title" className="sr-only">
+-              Specifications
+-            </h2>
+-            <dl className="specs">
+-              {SPECS.map(([k, v]) => (
+-                <div key={k}>
+-                  <dt>{k}</dt>
+-                  <dd>{v}</dd>
+-                </div>
+-              ))}
+-            </dl>
+-          </div>
+-        </section>
+-
+-        <section aria-labelledby="comparison-title">
+-          <div className="wrap">
+-            <div className="section-head">
+-              <h2 id="comparison-title">Compare Windows window managers</h2>
+-            </div>
+-            <div className="table-scroll" role="region" aria-label="Window manager comparison" tabIndex={0}>
+-              <table>
+-                <thead><tr><th scope="col">App</th><th scope="col">Layout</th><th scope="col">Setup</th></tr></thead>
+-                <tbody>
+-                  <tr><th scope="row">Strider</th><td>Scrolling strip, Bento Grid and Zones</td><td>Native Settings with per-app rules</td></tr>
+-                  <tr><th scope="row">GlazeWM</th><td>Automatic tiling workspaces</td><td>YAML configuration</td></tr>
+-                  <tr><th scope="row">komorebi</th><td>Automatic tiling with multiple layout modes</td><td>Configuration and command-line tooling</td></tr>
+-                  <tr><th scope="row">Microsoft FancyZones</th><td>Manual snapping to predefined zones</td><td>PowerToys layout editor</td></tr>
+-                </tbody>
+-              </table>
+-            </div>
+-            <ul className="topic-links">
+-              {Object.entries(landingPages).map(([path, [title]]) => <li key={path}><a href={`/${path}/`}>{title}</a></li>)}
+-            </ul>
+-          </div>
+-        </section>
+-
+-        <section className="band" aria-labelledby="safety-title">
+-          <div className="wrap">
+-            <div className="section-head">
+-              <h2 id="safety-title">Your windows and data stay yours</h2>
+-              <p className="lede">Strider restores your windows on quit and does not inject code into other apps or collect desktop telemetry.</p>
+-            </div>
+-            <p>Windows may show a SmartScreen prompt for the unsigned installer. The <a href="/guide/">installation guide</a> has the checksum.</p>
++            <div>{[['Move between windows','CapsLock+→'],['Search open windows','CapsLock+Space'],['Fit windows in Bento Grid','CapsLock+B'],['Undo a layout change','CapsLock+U']].map(([label,combo]) => <div key={label}><span>{label}</span><Keys combo={combo}/></div>)}</div>
+           </div>
+         </section>
+ 
+         <section id="pricing" aria-labelledby="pricing-title">
+           <div className="wrap pricing-wrap">
+             <div className="section-head">
+-              <h2 id="pricing-title">Buy Strider</h2>
+-              <p className="lede">Try every feature free for 14 days, then buy once to keep your workspace.</p>
++              <h2 id="pricing-title">Try it free. Buy it once.</h2>
++              <p className="lede">Use every feature for 14 days. No card, no automatic charge, no subscription.</p>
+             </div>
+             <StriderPricing />
+           </div>
+         </section>
+ 
+-        {QUOTES.length > 0 && (
+-          <section aria-labelledby="quotes-title" style={{ paddingTop: 0 }}>
+-            <div className="wrap">
+-              <div className="section-head">
+-                <h2 id="quotes-title">From people who use it.</h2>
+-              </div>
+-              <div className="quotes">
+-                {QUOTES.map((q) => (
+-                  <figure className="card" key={q.name}>
+-                    <blockquote>“{q.quote}”</blockquote>
+-                    <figcaption>
+-                      {q.name}, {q.role}
+-                    </figcaption>
+-                  </figure>
+-                ))}
+-              </div>
++        <section aria-labelledby="comparison-title">
++          <div className="wrap">
++            <div className="section-head"><h2 id="comparison-title">Find your Windows workflow.</h2></div>
++            <div className="learn-links">
++              {Object.entries(landingPages).map(([path,[title]]) => <a key={path} href={'/'+path+'/'}>{title} <ArrowUpRight size={16} aria-hidden/></a>)}
+             </div>
+-          </section>
+-        )}
+-
++          </div>
++        </section>
+         <section id="faq" className="band" aria-labelledby="faq-title">
+           <div className="wrap" style={{ maxWidth: 860 }}>
+             <div className="section-head">
+@@ -436,10 +202,10 @@ export default function Home() {
+         <section id="get" className="closing" aria-labelledby="get-title">
+           <div className="wrap">
+             <h2 id="get-title" className="display">
+-              Give your busiest workspace more room
++              Get your screen back.
+             </h2>
+             <p className="lede">
+-              Free 14-day trial. Windows 10 and 11.
++              Start with two open apps. Pair them in Settings → Windows.
+             </p>
+             <LaunchActions downloadUrl={DOWNLOAD_URL} checkoutUrl={CHECKOUT_URL} location="closing" />
+           </div>
+diff --git a/site/app/privacy/page.tsx b/site/app/privacy/page.tsx
+index b4f3da1..cb559d0 100644
+--- a/site/app/privacy/page.tsx
++++ b/site/app/privacy/page.tsx
+@@ -103,7 +103,7 @@ export default function Privacy() {
+         </li>
+         <li>
+           We count page views with Vercel Web Analytics and measure how fast pages load with Vercel Speed Insights. Both work without cookies and
+-          do not identify you. Addresses are recorded without any query string, so a licence key in an address can never reach them.
++          do not identify you. We remove query strings and fragments from analytics URLs. Visits to the installation checklist help estimate download interest. When interaction counts are enabled, we also count clicks on the demo, installer and checkout. These counts do not tell us whether you installed Strider.
+         </li>
+       </ul>
+ 
+diff --git a/site/app/release-notes/page.tsx b/site/app/release-notes/page.tsx
+index ff91bbc..c3a6fa6 100644
+--- a/site/app/release-notes/page.tsx
++++ b/site/app/release-notes/page.tsx
+@@ -8,6 +8,15 @@ export const metadata: Metadata = {
+ };
+ 
+ const RELEASES: { version: string; date: string; items: string[] }[] = [
++  {
++    version: '2.0.7',
++    date: '12 December 2026',
++    items: [
++      'Quick Pair puts two unpinned windows on the same display side by side in Strip mode. Choose Wide left, Equal or Wide right in Settings → Windows.',
++      'Swap the two selections before applying. The split can be undone in one step, including when both windows came from the same tab group.',
++      'A stale or invalid pair leaves the existing layout intact.',
++    ],
++  },
+   {
+     version: '2.0.6',
+     date: '8 December 2026',
+diff --git a/site/app/site.ts b/site/app/site.ts
+index bb7769d..5900d26 100644
+--- a/site/app/site.ts
++++ b/site/app/site.ts
+@@ -23,7 +23,7 @@ export const PROVIDER = PAYMENT_PROVIDER || 'our payment provider';
+ export const PROVIDER_START = PAYMENT_PROVIDER || 'Our payment provider';
+ 
+ /** Direct download of the NSIS installer for Windows x64. */
+-export const APP_VERSION = '2.0.6';
++export const APP_VERSION = '2.0.7';
+ export const DOWNLOAD_URL = process.env.NEXT_PUBLIC_DOWNLOAD_URL || `/downloads/Strider_${APP_VERSION}_x64-setup.exe`;
+ 
+ /** The 30-second product video (an .mp4 in public/media). Empty = a placeholder pointing to the live demo. */
+@@ -37,6 +37,6 @@ export const AUTHOR = 'Manikanta Sriram';
+ export const AUTHOR_URL = 'https://manikantasriram.vercel.app/';
+ export const REPO_URL = 'https://github.com/manikantasriram/strider';
+ 
+-export const TAGLINE = 'All your windows side by side. Nothing ever shrinks.';
++export const TAGLINE = 'One screen. More room.';
+ export const DESCRIPTION =
+-  'Strider is a scrolling and tiling window manager for Windows 10 and 11. Arrange windows in a horizontal strip, Bento Grid or custom zones. Try every feature free for 14 days.';
++  'Strider is a scrolling window manager for Windows 10 and 11. Split your screen, save layouts and tile apps with Bento Grid. Try it free for 14 days.';
+diff --git a/site/app/studio.css b/site/app/studio.css
+new file mode 100644
+index 0000000..4f08da1
+--- /dev/null
++++ b/site/app/studio.css
+@@ -0,0 +1,137 @@
++/* Strider 2.0.7 */
++:root { --bg:#0b0b13; --bg-2:#10101d; --surface:#161626; --surface-2:#212136; --line:#29293e; --line-2:#40405f; --top-bg:#0b0b13f2; --blue:#b7bcff; --blue-hover:#d5d9ff; --blue-soft:#9b96ff21; --blue-ink:#101128; --sub:#b8b9cf; --faint:#a3a4bd; }
++:root[data-theme='light'] { --bg:#fafaff; --bg-2:#f0f1fc; --top-bg:#fafaffed; --blue:#443bba; --blue-hover:#332997; --blue-soft:#5c52e912; --sub:#494a66; --line:#dedff2; --line-2:#c2c3db; }
++.home .intro-stage { padding:clamp(2rem,4vw,4.3rem) 0 2rem; overflow:clip; text-align:center; background:radial-gradient(ellipse 70% 55% at 50% 64%,var(--blue-soft),transparent); }
++.intro-copy { position:relative; z-index:1; }
++.release-link { display:inline-flex; gap:10px; align-items:center; font-size:14px; color:var(--sub); font-weight:550; text-decoration:none; }
++.release-link span { padding:2px 8px; background:var(--blue-soft); color:var(--blue); border-radius:7px; font-size:12px; font-weight:700; }
++.intro-copy h1 { font-size:clamp(3.7rem,7.35vw,7.25rem); line-height:1.03; letter-spacing:-.075em; font-weight:650; margin:20px auto 18px; text-wrap:balance; }
++.intro-copy h1 span { white-space:nowrap; background:linear-gradient(115deg,#accaff 3%,#bcacff 54%,#ffae91); color:transparent; background-clip:text; padding-right:.06em; }
++[data-theme=light] .intro-copy h1 span { background-image:linear-gradient(115deg,#1d58bf,#5a42c9 55%,#b03a53); }
++.intro-copy p { font-size:clamp(1.04rem,1.5vw,1.28rem); line-height:1.52; color:var(--sub); max-width:40rem; margin:auto; text-wrap:balance; }
++.intro-links { margin:1.6rem auto .75rem; display:flex; gap:12px; justify-content:center; flex-wrap:wrap; }
++.intro-links .btn { min-height:54px; font-size:1rem; border-radius:14px; padding-inline:23px; }
++.intro-links .btn-primary { box-shadow:0 12px 32px -16px #776beaaf, inset 0 1px 0 #ffffff4a; }
++.fineprint,.studio-hint,.safety-row,.real-film figcaption { font-size:.9rem; color:var(--sub); }
++.fineprint a { color:inherit; text-underline-offset:3px; }
++.studio { margin:clamp(.5rem,1.5vw,2rem) auto 0; max-width:1560px; }
++.studio-stage { height:clamp(240px,31vw,465px); width:100%; position:relative; isolation:isolate; perspective:1350px; }
++.studio-stage canvas { position:absolute; inset:0; height:100%; width:100%; opacity:.85; pointer-events:none; mask-image:linear-gradient(0deg,transparent,#000 24%,#000 80%,transparent); }
++.planes { position:absolute; inset:9% 0; width:min(79%,1130px); margin:auto; transform-style:preserve-3d; container-type:inline-size; }
++.plane { position:absolute; overflow:hidden; border-radius:clamp(8px,1.15vw,18px); border:1px solid #ffffff52; color:#f2f2ff; background:#171627; box-shadow:0 18px 40px -14px #07041966,0 2px 7px #0002,inset 0 1px #ffffff29; transition:transform .62s var(--spring),width .62s var(--spring),height .62s var(--spring),left .62s var(--spring),top .62s var(--spring),opacity .36s; text-align:left; display:flex; flex-direction:column; font:500 clamp(10px,1.35cqw,16px)/1.55 var(--font-sans),sans-serif; }
++.plane[data-current=true] { outline:2px solid #ffc899; outline-offset:3px; }
++.frame-bar { display:flex; gap:.6em; align-items:center; height:2.45em; flex:none; color:#eff1ff; background:linear-gradient(110deg,#2a2a40,#1d1e32); padding:0 1.05em; font-size:.89em; white-space:nowrap; }
++.frame-bar span { margin-left:auto; opacity:.74; }
++.vista { position:relative; flex:1; color:white; min-height:0; }
++.vista svg { width:100%; height:100%; position:absolute; inset:0; }
++.vista>div { position:absolute; bottom:5%; left:6%; }
++.vista strong { display:block; font-size:clamp(32px,6.7cqw,90px); font-weight:600; letter-spacing:-.08em; line-height:1; }
++.vista small,.brief small { font-size:.76em; letter-spacing:.18em; font-weight:700; }
++.plane-0 { background:linear-gradient(135deg,#25263c,#0e0f1c); }
++.source { font-family:var(--font-mono),monospace; padding:1em 1.65em; color:#e9eafa; margin-left:auto; width:100%; max-width:29cqw; }
++.source small { color:#a9bcfc; }
++.source pre { margin:1em 0 0; font:inherit; font-size:.94em; background:none; padding:0; }
++.source b { color:#e6b3ff; }
++.source em { color:#9fe3d5; font-style:normal; }
++.plane-2 { color:#282132; background:linear-gradient(139deg,#fff6ea,#ffe4d5); }
++.brief { padding:1.9em 2.2em; white-space:nowrap; }
++.brief strong { display:block; font-size:2.1em; line-height:1.3; margin:.15em 0 .45em; letter-spacing:-.06em; }
++.brief span { display:block; line-height:1.94; }
++.brief div { display:flex; gap:.6em; margin-top:1.25em; }
++.brief i { width:2.3em; height:2.3em; background:#f49f73; border-radius:50%; }
++.brief i:nth-child(2) { background:#df7580; }
++.brief i:nth-child(3) { background:#845baa; }
++.brief i:last-child { background:#332c59; }
++.studio-actions,.studio-adjust,.safety-row { display:flex; align-items:center; justify-content:center; }
++.studio-actions { margin:10px auto 0; border:1px solid var(--line-2); border-radius:18px; width:max-content; max-width:100%; background:var(--surface); padding:5px; gap:4px; }
++.studio :is(.studio-actions,.studio-adjust) button { display:inline-flex; align-items:center; justify-content:center; gap:7px; font:600 .95rem var(--font-sans),sans-serif; padding:0 18px; height:44px; border:0; background:none; border-radius:12px; color:var(--sub); cursor:pointer; white-space:nowrap; transition:background .2s,color .2s; }
++.studio button:hover { background:var(--surface-2); color:var(--ink); }
++.studio .studio-actions button[aria-pressed=true] { background:var(--ink); color:var(--bg); }
++.studio-adjust { gap:6px; margin-top:.45rem; color:var(--ink); font-size:.88rem; }
++.studio .studio-adjust button { padding:0 13px; font-size:.88rem; }
++.studio .studio-adjust button[aria-pressed=true] { background:var(--blue-soft); color:var(--blue); }
++.studio-adjust span { min-width:108px; }
++.studio-hint { margin:0 auto; padding-inline:18px; text-wrap:balance; }
++.safety-row { gap:.8rem 2rem; flex-wrap:wrap; margin-top:2.2rem; border-top:1px solid var(--line); padding-top:1.65rem; }
++.safety-row span { display:inline-flex; align-items:center; gap:.5rem; }
++.safety-row svg { width:17px; height:17px; color:var(--blue); }
++.workflow,.learn-links { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:1.25rem; }
++.workflow a,.learn-links a { text-decoration:none; color:var(--ink); }
++.workflow a { display:flex; align-items:start; flex-direction:column; border:1px solid var(--line); background:var(--surface); border-radius:22px; padding:clamp(1.2rem,2.4vw,2rem); transition:transform .22s,border-color .22s; }
++.workflow a:hover { border-color:var(--blue); transform:translateY(-3px); }
++.workflow a span,.workflow a svg { color:var(--blue); font-weight:650; font-size:.86rem; }
++.workflow a strong { font-size:clamp(1.35rem,2vw,1.72rem); letter-spacing:-.045em; line-height:1.2; margin:1.4rem 0 .65rem; }
++.workflow a p,.feature-duo p,.keys-panel p { font-size:1.02rem; margin:0 0 1.2rem; color:var(--sub); }
++.workflow a svg { margin-top:auto; }
++.real-film { margin:clamp(2rem,5vw,4rem) auto 0; max-width:950px; text-align:center; }
++.real-film video { display:block; width:100%; aspect-ratio:16/9; background:#0b0d14; border-radius:18px; border:1px solid var(--line-2); margin-bottom:1rem; }
++.keys-panel,.feature-duo { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); align-items:center; gap:clamp(2rem,8vw,7rem); }
++.keys-panel h2,.feature-duo h2 { margin:1rem 0 1.3rem; letter-spacing:-.055em; }
++.feature-duo img { width:100%; height:auto; aspect-ratio:780/700; border-radius:18px; box-shadow:0 18px 40px -20px #09051b55; }
++.keys-panel>div+div>div,.learn-links a { padding:1rem 0; display:flex; align-items:center; justify-content:space-between; gap:.8rem; flex-wrap:wrap; border-bottom:1px solid var(--line); }
++.keys-panel>div+div>div { font-size:1rem; }
++.learn-links { grid-template-columns:repeat(2,minmax(0,1fr)); column-gap:2.75rem; row-gap:0; }
++.learn-links a { flex-wrap:nowrap; }
++.learn-links svg { flex-shrink:0; color:var(--blue); }
++.learn-links a:hover { color:var(--blue); }
++#pricing { background:radial-gradient(ellipse 50% 70% at 50% 55%,var(--blue-soft),transparent),var(--bg-2); }
++#pricing .section-head { max-width:100%; }
++#pricing .section-head h2 { max-width:none; }
++#pricing .personal-offer { border-radius:24px; }
++@media(max-width:840px) {
++  .workflow,.feature-duo,.keys-panel,.learn-links { grid-template-columns:minmax(0,1fr); }
++  .feature-duo img { max-width:480px; justify-self:center; }
++  .workflow a { position:relative; }
++  .workflow a svg { position:absolute; right:20px; top:20px; }
++  .workflow a p { margin:0; }
++  .studio-stage { height:clamp(220px,43vw,370px); }
++  .planes { width:98%; inset:12% 0; }
++  .intro-copy h1 { font-size:clamp(3.35rem,9vw,4.6rem); }
++  .intro-copy p { max-width:35rem; }
++  .studio-actions { margin-top:0; }
++}
++@media(max-width:600px) {
++  .intro-copy h1 span { display:block; }
++  .intro-copy h1 { font-size:clamp(2.95rem,13.3vw,4.7rem); margin:18px auto 14px; }
++  .intro-copy p { font-size:1rem; max-width:24rem; }
++  .intro-links { display:grid; margin:20px auto 12px; max-width:22rem; grid-template-columns:minmax(0,1fr); gap:8px; }
++  .intro-links .btn { min-height:48px; padding:10px; }
++  .fineprint { font-size:.82rem; }
++  .planes { inset:12% -14%; width:128%; }
++  .frame-bar { padding:0 .7em; }
++  .frame-bar span { display:none; }
++  .frame-bar svg { width:12px; }
++  .brief,.source { padding:1em; }
++  .studio .studio-actions button { font-size:.82rem; gap:5px; padding:0 10px; }
++  .studio-actions { padding:3px; gap:1px; border-radius:15px; }
++  .safety-row { margin-top:1.5rem; font-size:.82rem; gap:.5rem 1rem; }
++  .safety-row a { flex-basis:100%; }
++  .studio-adjust { margin-top:.22rem; }
++  .studio-hint { min-height:2.8em; }
++  .studio-stage:has(.planes) { height:clamp(215px,54vw,305px); }
++  .studio[data-fit=true] .planes { width:99%; inset:10% 0; }
++}
++@media(max-width:360px) { .studio .studio-actions button { padding-inline:8px; } .studio-actions svg { display:none; } }
++@media(prefers-reduced-motion:reduce) { .studio *,.workflow a { transition:none !important; animation:none !important; } }
++@media(forced-colors:active) { .intro-copy h1 span { color:CanvasText; } .studio button[aria-pressed=true] { outline:2px solid; } }
++.intro-copy h1 span { margin-left:.07em; }
++.studio[data-fit=false] .studio-stage { touch-action:pan-y pinch-zoom; cursor:grab; user-select:none; }
++.studio[data-fit=false] .studio-stage:active { cursor:grabbing; }
++.studio .plane { transition-property:transform,width,height,left,top,opacity,outline-color; }
++.studio .source { max-width:33cqw; }
++@media(min-width:850px) {
++  .home .intro-stage { padding-top:clamp(2rem,3.3vw,4.4rem); }
++  .intro-copy h1 { font-size:clamp(3.7rem,7vw,7rem); letter-spacing:-.066em; }
++  .intro-copy p { max-width:42rem; }
++  .studio { margin-top:.7rem; }
++}
++@media(prefers-reduced-motion:no-preference) {
++  .planes { animation:studio-enter .85s cubic-bezier(.23,.79,.22,1) both; }
++  @keyframes studio-enter { from { transform:translateY(22px) rotateX(7deg) scale(.96); } to { transform:none; } }
++}
++.take-link { display:none; }
++@media(max-width:680px), (pointer:coarse) {
++  .take-link { display:grid; justify-items:center; margin-top:2px; }
++  .take-link button { display:inline-flex; align-items:center; gap:7px; font:600 .83rem var(--font-sans),sans-serif; min-height:44px; color:var(--blue); background:transparent; border:none; cursor:pointer; }
++  .take-link input { width:min(100%,20rem); font-size:1rem; border-radius:8px; padding:10px; color:var(--ink); background:var(--surface); border:1px solid var(--line-2); }
++}
+diff --git a/site/public/llms-full.txt b/site/public/llms-full.txt
+index ea81614..b6dd722 100644
+--- a/site/public/llms-full.txt
++++ b/site/public/llms-full.txt
+@@ -3,15 +3,17 @@
+ > Strider is a scrolling window manager for Windows 10 (1809+) and Windows 11 x64. It arranges windows in a horizontal strip and also supports Bento Grid and custom snapping zones.
+ 
+ - [Website and pricing](https://striderwm.vercel.app/)
+-- [Download Strider 2.0.6 for Windows](https://striderwm.vercel.app/downloads/Strider_2.0.6_x64-setup.exe)
++- [Download Strider 2.0.7 for Windows](https://striderwm.vercel.app/downloads/Strider_2.0.7_x64-setup.exe)
+ - [Installer SHA-256](https://striderwm.vercel.app/downloads/SHA256SUMS.txt)
++- [Quick Pair and split screen](https://striderwm.vercel.app/guides/split-screen-windows/)
++- [Save and restore layouts](https://striderwm.vercel.app/guides/save-window-layouts/)
+ - [User guide](https://striderwm.vercel.app/guide/)
+ - [Keyboard shortcuts](https://striderwm.vercel.app/shortcuts/)
+ - [Privacy](https://striderwm.vercel.app/privacy/)
+ 
+ Open windows keep their selected widths while the strip grows. Strider uses Rust and documented Win32 APIs, with a Tauri settings window. It does not inject DLLs or collect desktop telemetry. Strider restores windows when it quits.
+ 
+-The installer starts a full-featured 14-day trial on first launch. After 14 days, window management pauses until a valid licence is activated. Personal is a one-time licence for one PC with 2.x updates. It is $12 during the launch offer and $19 regular. Pro Duo and Team are planned for two and five PCs. Check the site for availability.
++The installer starts a full-featured 14-day trial on first launch. After 14 days, window management pauses until a valid licence is activated. Personal is a one-time licence for one PC with 2.x updates. It costs $12 USD once. Dodo shows the local total before payment.
+ 
+ Activate a key in Settings → Licence. Use Deactivate on the old PC before moving a Personal key. Dodo Payments handles checkout and key issuance.
+ 
+diff --git a/site/public/llms.txt b/site/public/llms.txt
+index 6681d0f..b511174 100644
+--- a/site/public/llms.txt
++++ b/site/public/llms.txt
+@@ -3,15 +3,17 @@
+ > Strider is a scrolling window manager for Windows 10 (1809+) and Windows 11 x64. It arranges windows in a horizontal strip and also supports Bento Grid and custom snapping zones.
+ 
+ - [Website and pricing](https://striderwm.vercel.app/)
+-- [Download Strider 2.0.6 for Windows](https://striderwm.vercel.app/downloads/Strider_2.0.6_x64-setup.exe)
++- [Download Strider 2.0.7 for Windows](https://striderwm.vercel.app/downloads/Strider_2.0.7_x64-setup.exe)
+ - [Installer SHA-256](https://striderwm.vercel.app/downloads/SHA256SUMS.txt)
++- [Quick Pair and split screen](https://striderwm.vercel.app/guides/split-screen-windows/)
++- [Save and restore layouts](https://striderwm.vercel.app/guides/save-window-layouts/)
+ - [User guide](https://striderwm.vercel.app/guide/)
+ - [Keyboard shortcuts](https://striderwm.vercel.app/shortcuts/)
+ - [Privacy](https://striderwm.vercel.app/privacy/)
+ 
+ Open windows keep their selected widths while the strip grows. Strider uses Rust and documented Win32 APIs, with a Tauri settings window. It does not inject DLLs or collect desktop telemetry. Strider restores windows when it quits.
+ 
+-The installer starts a full-featured 14-day trial on first launch. After 14 days, window management pauses until a valid licence is activated. Personal is a one-time licence for one PC with 2.x updates. It is $12 during the launch offer and $19 regular. Pro Duo and Team are planned for two and five PCs. Check the site for availability.
++The installer starts a full-featured 14-day trial on first launch. After 14 days, window management pauses until a valid licence is activated. Personal is a one-time licence for one PC with 2.x updates. It costs $12 USD once. Dodo shows the local total before payment.
+ 
+ Activate a key in Settings → Licence. Use Deactivate on the old PC before moving a Personal key. Dodo Payments handles checkout and key issuance.
+ 
