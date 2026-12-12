@@ -291,7 +291,6 @@ main.home .intro-stage::before {
     @keyframes rise {
       from {
         transform: translateY(22px);
-        opacity: 0.48;
       }
       to {
         transform: translateY(0);
@@ -345,10 +344,11 @@ main.home .intro-stage::before {
   gap: 6%;
 }
 .workspace-options {
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   align-items: center;
   gap: 6px;
-  flex-wrap: wrap;
+  max-width: 31rem;
   margin-bottom: 18px;
 }
 .workspace-options button,
@@ -368,19 +368,25 @@ main.home .intro-stage::before {
   padding: 0 14px;
   cursor: pointer;
 }
-.workspace-options button:is(:hover, [aria-pressed='true']) {
+.workspace-options button:hover {
+  border-color: var(--blue);
+}
+.workspace-options button[aria-pressed='true'] {
   background: var(--blue-soft);
   color: var(--blue);
   border-color: var(--blue);
 }
 .workspace-preview p {
-  min-height: 6.3em;
+  min-height: 5.1em;
 }
 .workspace-frame {
   perspective: 1400px;
   isolation: isolate;
   position: relative;
   min-width: 0;
+  aspect-ratio: 4/3;
+  display: grid;
+  place-items: center;
 }
 .workspace-frame::before {
   content: '';
@@ -396,7 +402,10 @@ main.home .intro-stage::before {
   display: block;
   cursor: zoom-in;
   position: relative;
-  width: 100%;
+  width: auto;
+  max-width: 100%;
+  max-height: 100%;
+  height: auto;
   padding: 0;
   border-radius: 18px;
   background: transparent;
@@ -416,7 +425,8 @@ main.home .intro-stage::before {
 .home .workspace-preview img {
   animation: none;
   display: block;
-  aspect-ratio: 920/700;
+  aspect-ratio: auto;
+  height: auto;
   box-shadow:
     0 20px 42px -15px #0806295e,
     0 0 0 1px #9c9ad34a;
@@ -456,7 +466,7 @@ main.home .intro-stage::before {
     min-height: 0;
   }
 }
-@media (max-width: 470px) {
+@media (max-width: 470px), (min-width: 901px) and (max-width: 1090px) {
   .workspace-options {
     gap: 5px;
   }

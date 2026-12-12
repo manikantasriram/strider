@@ -6,6 +6,7 @@ import '@fontsource/jetbrains-mono/latin-400.css'
 import './styles.css'
 import './workspace.css'
 import './studio.css'
+import './responsive.css'
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>

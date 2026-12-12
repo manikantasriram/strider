@@ -9,6 +9,16 @@ export const metadata: Metadata = {
 
 const RELEASES: { version: string; date: string; items: string[] }[] = [
   {
+    version: '2.0.9',
+    date: '13 December 2026',
+    items: [
+      'After the tour, Settings opens maximized. Use F11 or the full screen button to hide the taskbar. Press Escape to return.',
+      'Home adapts to your window. Wide screens show the layout and workspace controls side by side. Narrow windows get a folding sidebar and tiles that wrap.',
+      'Search Open windows by title, app or display. Select a result to edit it, or press Enter to switch to the first match.',
+      'Quick restore puts up to three saved workspaces on Home, with your pinned layout first. Apply arranges open windows. To launch supported apps, choose Start in Workspaces.',
+    ],
+  },
+  {
     version: '2.0.8',
     date: '13 December 2026',
     items: [

@@ -1,4 +1,4 @@
-/* Strider 2.0.8 */
+/* Strider 2.0.9 */
 :root { --bg:#0b0b13; --bg-2:#10101d; --surface:#161626; --surface-2:#212136; --line:#29293e; --line-2:#40405f; --top-bg:#0b0b13f2; --blue:#b7bcff; --blue-hover:#d5d9ff; --blue-soft:#9b96ff21; --blue-ink:#101128; --sub:#b8b9cf; --faint:#a3a4bd; }
 :root[data-theme='light'] { --bg:#fafaff; --bg-2:#f0f1fc; --top-bg:#fafaffed; --blue:#443bba; --blue-hover:#332997; --blue-soft:#5c52e912; --sub:#494a66; --line:#dedff2; --line-2:#c2c3db; }
 .home .intro-stage { padding:clamp(2rem,4vw,4.3rem) 0 2rem; overflow:clip; text-align:center; background:radial-gradient(ellipse 70% 55% at 50% 64%,var(--blue-soft),transparent); }

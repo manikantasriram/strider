@@ -7,11 +7,20 @@ size. You move along the strip with the keyboard, mouse wheel or touchpad
 instead of digging through overlapping windows. It's inspired by PaperWM,
 niri and ChainYourMac, built natively for Windows.
 
-Version **2.0.8** · Built by [Manikanta Sriram](https://manikantasriram.vercel.app/) · [Release notes](https://striderwm.vercel.app/release-notes/) · [Website and live demo](https://striderwm.vercel.app/)
+Version **2.0.9** · Built by [Manikanta Sriram](https://manikantasriram.vercel.app/) · [Release notes](https://striderwm.vercel.app/release-notes/) · [Website and live demo](https://striderwm.vercel.app/)
 
 ---
 
-## Your workspace, one shortcut · 2.0.8
+## A workspace that fits your screen · 2.0.9
+
+![Strider Home with Quick Pair, Quick restore and Open windows](site/public/media/home.webp)
+
+- **Full screen** — Settings opens maximized after onboarding. Press **F11** or use the sidebar button for full screen. **Esc** exits. Restore the window to resize it down to 420 × 400 logical pixels.
+- **Compact view** — The sidebar folds to icons in narrow windows. Expand it for labels and timers. Tiles wrap under Quick Pair. [Compare the layouts](https://striderwm.vercel.app/#features).
+- **Open windows** — Filter by title, app or display. Press **Enter** to switch to the first match or select a result to edit it. **Esc** clears an active filter first.
+- **Quick restore** — Apply up to three saved layouts directly from Home, with your pinned workspace first. Apply only moves matching windows that are already open.
+
+## Your workspace, one shortcut
 
 1. On **Home**, arrange two open windows or use **Workspaces** to preview one of six starter templates. Adjust the split before applying it.
 2. In **Workspaces**, name the current arrangement and choose **Save current layout**. Use **Apply** for open windows. **Start** asks before launching supported apps and restoring the arrangement.
@@ -94,7 +103,7 @@ Open **Home** in Strip mode. On one display choose two unpinned windows, drag th
 
 ## Install
 
-1. Download and run [Strider_2.0.8_x64-setup.exe](https://striderwm.vercel.app/downloads/Strider_2.0.8_x64-setup.exe) for Windows x64. It installs for your account only (no admin rights) into
+1. Download and run [Strider_2.0.9_x64-setup.exe](https://striderwm.vercel.app/downloads/Strider_2.0.9_x64-setup.exe) for Windows x64. It installs for your account only (no admin rights) into
    `%LOCALAPPDATA%\Strider\` and adds a **Strider** shortcut to the Start menu.
 2. Strider starts in the **tray** (bottom-right of the taskbar), and your open windows line up on the strip.
 3. From now on it starts with Windows automatically. Turn that off in **Settings → General → Startup** if you prefer.
@@ -105,7 +114,7 @@ Requirements: Windows 10 (1809+) or Windows 11, x64. WebView2 (included in Windo
 
 On first run, Settings opens a short tour. Open two apps to try scrolling and Bento, then save the arrangement. To upgrade, exit Strider from the tray and run the 2.0.7 installer. Your settings stay in your Windows profile.
 
-To check the download, run `Get-FileHash .\Strider_2.0.8_x64-setup.exe -Algorithm SHA256` in PowerShell and compare the result with the [published SHA-256 checksum](https://striderwm.vercel.app/downloads/SHA256SUMS.txt).
+To check the download, run `Get-FileHash .\Strider_2.0.9_x64-setup.exe -Algorithm SHA256` in PowerShell and compare the result with the [published SHA-256 checksum](https://striderwm.vercel.app/downloads/SHA256SUMS.txt).
 
 ### Pricing and licence
 
@@ -469,6 +478,7 @@ Every change is tested at three levels before it ships.
 
 | Version | Date | Highlights |
 |---|---|---|
+| **2.0.9** | 13 December 2026 | Full screen, compact sidebar, adaptable layouts, window search across displays and Quick restore |
 | **2.0.8** | 13 December 2026 | Redesigned desktop, pinned workspaces, six templates, command bar, Smart Snap, Timeline and local backup |
 | **2.0.7** | 12 December 2026 | Adjustable Quick Pair, Ctrl+K search, layout favorites, workspace presets, interactive web preview and installation guides. |
 | **2.0.6** | 8 December 2026 | First-run tour and saved layouts from the tray. |
