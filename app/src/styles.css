@@ -461,3 +461,11 @@ button { transition: background-color 140ms var(--ease), color 140ms var(--ease)
 }
 
 .side-foot { overflow-wrap: anywhere; }
+
+.quick-pair { padding: 14px 16px; border-block: 1px solid var(--chip-line); margin: 0; }
+.pair-choices { display: grid; grid-template-columns: minmax(0,1fr) auto minmax(0,1fr); align-items: end; gap: 10px; margin: 10px 0; }
+.pair-choices label { color: var(--sub); font-size: 12px; min-width: 0; }
+.pair-choices select { display: block; width: 100%; min-width: 0; margin-top: 4px; height: 32px; text-overflow: ellipsis; color: var(--text, inherit); }
+.quick-pair .btn-row { flex-wrap: wrap; }
+.quick-pair [role=status]:not(:empty) { margin-top: 8px; }
+@media (max-width: 670px) { .pair-choices { grid-template-columns: minmax(0,1fr); justify-items: start; } .pair-choices label { width: 100%; } }

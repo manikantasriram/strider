@@ -664,6 +664,25 @@ fn window_op(
 }
 
 #[tauri::command]
+fn pair_windows(
+    state: State<StriderApp>,
+    left: String,
+    right: String,
+    percent: u8,
+) -> Result<bool, String> {
+    let left: isize = left.parse().map_err(|_| "Unknown left window")?;
+    let right: isize = right.parse().map_err(|_| "Unknown right window")?;
+    if left == right || !matches!(percent, 33 | 50 | 67) {
+        return Err("Choose two different windows and a valid split.".into());
+    }
+    let op = strider_core::WinOp::Pair { right, percent };
+    state
+        .core
+        .ask(move |tx| Command::WindowOp(left, op, tx))
+        .ok_or_else(no_answer)
+}
+
+#[tauri::command]
 fn list_windows(state: State<StriderApp>) -> Result<Vec<strider_core::AppWindow>, String> {
     state.core.ask(Command::Windows).ok_or_else(no_answer)
 }
@@ -736,6 +755,7 @@ fn main() {
             touchpad_status,
             open_touchpad_settings,
             window_op,
+            pair_windows,
             license_status,
             license_activate,
             license_refresh,
