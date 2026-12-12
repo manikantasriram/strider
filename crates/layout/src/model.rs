@@ -246,6 +246,35 @@ impl Strip {
         at
     }
 
+    /// Put two unpinned windows side by side in the scrolling area.
+    /// Validate both selections before mutating anything (settings polls asynchronously).
+    pub fn pair_windows(&mut self, left: WinId, right: WinId, percent: u8) -> bool {
+        let share = match percent {
+            33 => 1.0 / 3.0,
+            50 => 0.5,
+            67 => 2.0 / 3.0,
+            _ => return false,
+        };
+        if left == right || self.zones.is_some() || self.bento.is_some() {
+            return false;
+        }
+        for win in [left, right] {
+            let Some(i) = self.index_of(win) else {
+                return false;
+            };
+            if self.columns[i].pinned.is_some() {
+                return false;
+            }
+        }
+        self.remove(left);
+        self.remove(right);
+        self.columns.insert(0, Column::new(right, WidthSpec::Fraction(1.0 - share)));
+        self.columns.insert(0, Column::new(left, WidthSpec::Fraction(share)));
+        self.focused = Some(0);
+        self.scroll_x = 0;
+        true
+    }
+
     /// Remove a window. An emptied column disappears; focus then moves to
     /// the left neighbour, like closing a tab.
     pub fn remove(&mut self, win: WinId) -> bool {
@@ -780,6 +809,44 @@ mod tests {
         // Nothing left at all: an empty strip, no focus.
         let gone = restore_like(&Strip::new(), &before);
         assert!(gone.columns.is_empty() && gone.focused.is_none());
+    }
+
+    #[test]
+    fn pair_from_one_tab_group_is_reversible() {
+        let mut s = strip_of(4);
+        let tile = s.columns.remove(3).tiles.remove(0);
+        s.columns[2].tiles.push(tile);
+        s.columns[2].mode = ColumnMode::Tabbed;
+        s.columns[2].active = 1;
+        s.focused = Some(2);
+        s.scroll_x = 250;
+        s.columns[0].pinned = Some(PinSide::Left);
+        let before = s.clone();
+        assert!(s.pair_windows(WinId(4), WinId(3), 67));
+        assert_eq!(shape(&s), vec![vec![4], vec![3], vec![1], vec![2]]);
+        assert_eq!(s.columns[0].width, WidthSpec::Fraction(2.0 / 3.0));
+        assert_eq!(s.columns[2].pinned, Some(PinSide::Left));
+        assert_eq!((s.focused, s.scroll_x), (Some(0), 0));
+        assert_eq!(restore_like(&s, &before), before);
+    }
+
+    #[test]
+    fn pair_rejects_invalid_requests_atomically() {
+        let mut s = strip_of(3);
+        s.columns[0].pinned = Some(PinSide::Left);
+        let before = s.clone();
+        for (a, b, pct) in [(1, 2, 50), (2, 2, 50), (2, 9, 33), (2, 3, 99)] {
+            assert!(!s.pair_windows(WinId(a), WinId(b), pct));
+            assert_eq!(s, before);
+        }
+        assert!(s.pair_windows(WinId(3), WinId(2), 50));
+        assert_eq!(s.columns[1].width, HALF);
+        assert!(s.pair_windows(WinId(2), WinId(3), 33));
+        assert_eq!(s.columns[0].width, WidthSpec::Fraction(1.0 / 3.0));
+        assert!(s.bento());
+        let grid = s.clone();
+        assert!(!s.pair_windows(WinId(2), WinId(3), 50));
+        assert_eq!(s, grid);
     }
 
     fn strip_of(n: isize) -> Strip {

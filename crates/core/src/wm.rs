@@ -231,6 +231,7 @@ pub enum WinOp {
     Run(Action),
     /// Focus it and set its column width (fraction of the screen).
     Width(f32),
+    Pair { right: isize, percent: u8 },
 }
 
 /// One window in a [`ColumnView`].
@@ -3484,6 +3485,26 @@ impl Wm {
         let Some(si) = self.screen_of(win) else {
             return false;
         };
+        if let WinOp::Pair { right, percent } = op {
+            if self.focus_mode.is_some() {
+                return false;
+            }
+            let before = self.screens[si].strip.clone();
+            if !self.screens[si].strip.pair_windows(win, WinId(right), percent) {
+                return false;
+            }
+            self.cur = Some(si);
+            self.push_undo(si, before, "pair windows");
+            // Keep both columns visible even when automatic centering is enabled.
+            self.retries.clear();
+            self.pending_width.clear();
+            self.apply();
+            if !position::is_hung(win) {
+                let _ = position::focus(win);
+            }
+            self.save_session();
+            return true;
+        }
         {
             let strip = &mut self.screens[si].strip;
             if let Some(z) = strip.zones.as_mut() {
@@ -3496,6 +3517,7 @@ impl Wm {
             let _ = position::focus(win);
         }
         match op {
+            WinOp::Pair { .. } => unreachable!("handled before changing focus"),
             WinOp::Focus => self.scroll_and_apply(si),
             WinOp::Run(action) => {
                 self.log(format!(

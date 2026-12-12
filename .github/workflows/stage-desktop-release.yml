@@ -1,52 +1,76 @@
-name: Check clean launch media for Strider
+name: Check the Strider download and product site
 on:
+  workflow_dispatch:
   push:
-    branches: [develop]
-    paths: [.github/workflows/stage-desktop-release.yml]
+    branches: [develop, main]
+    paths: ['.github/workflows/stage-desktop-release.yml', 'site/**', 'strider-web-207.patch']
 permissions:
   contents: read
 jobs:
-  clean-preview:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    outputs:
+      stage: ${{ steps.patch.outputs.stage }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Verify the reviewed 2.0.7 website changes
+        id: patch
+        if: github.ref == 'refs/heads/develop'
+        run: |
+          if test -f strider-web-207.patch; then
+            echo 'a412826d6f4d128f920859618d254acf4dcfba01d3f0bd340c13debf27d2bb91  strider-web-207.patch' | sha256sum -c -
+            git apply --ignore-space-change --index strider-web-207.patch
+            git diff --cached --check
+            echo "stage=yes" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+      - name: Build the production export
+        working-directory: site
+        run: |
+          npm ci
+          npm run build
+      - name: Verify the download, SHA-256 and search pages
+        working-directory: site/out
+        run: |
+          python - <<'PY'
+          import hashlib, re, xml.etree.ElementTree as XML
+          from pathlib import Path
+          from urllib.parse import urlsplit
+          page = Path("index.html").read_text()
+          hrefs = set(re.findall(r'href="(/downloads/[^"]+\.exe)"', page))
+          assert len(hrefs) == 1, hrefs
+          exe = Path(hrefs.pop()[1:])
+          binary = exe.read_bytes()
+          assert binary.startswith(b'MZ') and len(binary) > 500000
+          sha = hashlib.sha256(binary).hexdigest()
+          assert f"{sha}  {exe.name}" in Path("downloads/SHA256SUMS.txt").read_text().splitlines()
+          assert 'SoftwareApplication' in page and 'Quick Pair' in page
+          assert Path('install/index.html').is_file()
+          for node in XML.parse("sitemap.xml").iter():
+              if node.tag.endswith("loc"):
+                  html = (Path(urlsplit(node.text).path.lstrip('/')) / "index.html").read_text()
+                  assert f'rel="canonical" href="{node.text}"' in html, node.text
+          print(exe.name, sha)
+          PY
+  stage:
+    needs: verify
+    if: github.ref == 'refs/heads/develop' && needs.verify.outputs.stage == 'yes'
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.sha }}
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-      - name: Exclude the review recording from the release
-        run: git rm site/public/media/strider-workspace.mp4 site/public/media/strider-workspace.webp
-      - run: npm ci
-        working-directory: site
-      - run: npm run build
-        working-directory: site
-      - name: Stage the clean site on develop
+      - uses: actions/checkout@v6
+      - name: Commit verified web sources on develop
         run: |
+          echo 'a412826d6f4d128f920859618d254acf4dcfba01d3f0bd340c13debf27d2bb91  strider-web-207.patch' | sha256sum -c -
+          git apply --ignore-space-change --index strider-web-207.patch
+          git rm strider-web-207.patch
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git commit -m 'Hold the desktop recording for a clean retake'
+          git commit -m 'Launch the interactive Strider desktop, new guides and verified 2.0.7 download'
           git push origin HEAD:refs/heads/develop
-
-  capture:
-    runs-on: windows-latest
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.sha }}
-          persist-credentials: false
-      - name: Record and verify ordinary user windows on the clean desktop
-        run: |
-          if (!(Get-Command ffmpeg -ErrorAction SilentlyContinue)) {
-            choco install ffmpeg --yes --no-progress
-            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-            $env:Path += ";${env:ChocolateyInstall}\\bin"
-          }
-          ./scripts/record-workspace.ps1 -Installer site/public/downloads/Strider_2.0.6_x64-setup.exe
-      - uses: actions/upload-artifact@v4
-        with:
-          name: strider-clean-desktop
-          path: workspace-recording/
-          if-no-files-found: error

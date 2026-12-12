@@ -3,15 +3,17 @@
 > Strider is a scrolling window manager for Windows 10 (1809+) and Windows 11 x64. It arranges windows in a horizontal strip and also supports Bento Grid and custom snapping zones.
 
 - [Website and pricing](https://striderwm.vercel.app/)
-- [Download Strider 2.0.6 for Windows](https://striderwm.vercel.app/downloads/Strider_2.0.6_x64-setup.exe)
+- [Download Strider 2.0.7 for Windows](https://striderwm.vercel.app/downloads/Strider_2.0.7_x64-setup.exe)
 - [Installer SHA-256](https://striderwm.vercel.app/downloads/SHA256SUMS.txt)
+- [Quick Pair and split screen](https://striderwm.vercel.app/guides/split-screen-windows/)
+- [Save and restore layouts](https://striderwm.vercel.app/guides/save-window-layouts/)
 - [User guide](https://striderwm.vercel.app/guide/)
 - [Keyboard shortcuts](https://striderwm.vercel.app/shortcuts/)
 - [Privacy](https://striderwm.vercel.app/privacy/)
 
 Open windows keep their selected widths while the strip grows. Strider uses Rust and documented Win32 APIs, with a Tauri settings window. It does not inject DLLs or collect desktop telemetry. Strider restores windows when it quits.
 
-The installer starts a full-featured 14-day trial on first launch. After 14 days, window management pauses until a valid licence is activated. Personal is a one-time licence for one PC with 2.x updates. It is $12 during the launch offer and $19 regular. Pro Duo and Team are planned for two and five PCs. Check the site for availability.
+The installer starts a full-featured 14-day trial on first launch. After 14 days, window management pauses until a valid licence is activated. Personal is a one-time licence for one PC with 2.x updates. It costs $12 USD once. Dodo shows the local total before payment.
 
 Activate a key in Settings → Licence. Use Deactivate on the old PC before moving a Personal key. Dodo Payments handles checkout and key issuance.
 

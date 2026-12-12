@@ -25,6 +25,7 @@ const real = {
   getIcons: (ids) => invoke('get_icons', { ids }),
   touchpadStatus: () => invoke('touchpad_status'),
   openTouchpadSettings: () => invoke('open_touchpad_settings'),
+  pairWindows: (left, right, percent) => invoke('pair_windows', { left, right, percent }),
   windowOp: (id, op, value) => invoke('window_op', { id, op, value: value ?? null }),
   licenseStatus: () => invoke('license_status'),
   licenseActivate: (key) => invoke('license_activate', { key }),
@@ -123,7 +124,7 @@ const mock = {
     defaults: Object.fromEntries(ACTIONS.map(([id, , d]) => [id, d])),
     autostart: mockAutostart,
     settingsPath: 'C:\\Users\\you\\AppData\\Roaming\\Strider\\settings.json',
-    version: '2.0.6 (browser preview)',
+    version: '2.0.7 (browser preview)',
     showTour: new URLSearchParams(location.search).has('tour'),
     capsKeys: [['Left', 'focus left'], ['Right', 'focus right'], ['A', 'move left'], ['D', 'move right'], ['R', 'cycle width'], ['F', 'full width'], ['B', 'bento grid / pop out all'], ['U', 'undo the last layout change'], ['O', 'overview: see every window'], ['Space', 'jump search: find any window'], ['1', 'jump']],
   }),
@@ -158,7 +159,25 @@ const mock = {
   getIcons: () => delay([]),
   touchpadStatus: () => delay({ present: true }),
   openTouchpadSettings: () => delay(null),
+  pairWindows: (left, right, percent) => {
+    const s = mockStrips[0]
+    const available = s.columns.filter(c => !c.pinned).flatMap(c => c.windows)
+    const a = available.find(w => w.id === left)
+    const b = available.find(w => w.id === right)
+    if (!a || !b || a === b || s.mode !== 'strip') return delay(false)
+    beforePair = structuredClone(mockStrips)
+    const rest = s.columns.map(c => ({...c, windows: c.windows.filter(w => w !== a && w !== b)})).filter(c => c.windows.length)
+    const col = (w, width) => ({ width, pinned: null, tabbed: false, windows: [{ ...w, active: true }] })
+    mockStrips = [{ ...s, focused: 0, columns: [col(a, percent), col(b, 100 - percent), ...rest] }]
+    return delay(true)
+  },
   windowOp: (id, op, value) => {
+    if (op === 'undo' && beforePair) {
+      mockStrips = beforePair
+      beforePair = null
+      return delay(true)
+    }
+    if (op !== 'focus') beforePair = null
     const cols = mockStrips[0].columns
     const ci = cols.findIndex((c) => c.windows.some((w) => w.id === id))
     if (ci < 0) return delay(false)
@@ -189,6 +208,7 @@ const mock = {
 }
 
 let mockLayouts = [{ name: 'Coding', savedAt: 1796500000, windows: 4, displays: 1, apps: 'Code, chrome, WindowsTerminal' }]
+let beforePair
 let mockStrips = [{
   display: '\\\\.\\DISPLAY1', primary: true, mode: 'strip', focused: 1,
   columns: [

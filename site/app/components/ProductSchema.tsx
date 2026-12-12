@@ -18,12 +18,16 @@ export default function ProductSchema() {
       operatingSystem: 'Windows 10, Windows 11 (x64)',
       applicationCategory: 'UtilitiesApplication',
       softwareVersion: APP_VERSION,
+      author: { '@type': 'Person', name: 'Manikanta Sriram' },
+      image: new URL('/opengraph-image', SITE_URL).toString(),
+      screenshot: new URL('/strider-settings-preview.webp', SITE_URL).toString(),
+      featureList: ['Scrolling strip', 'Quick Pair', 'Bento Grid', 'Custom zones', 'Saved layouts'],
       description: DESCRIPTION,
       url: SITE_URL,
       downloadUrl: new URL(DOWNLOAD_URL, SITE_URL).toString(),
       offers: [
-        { '@type': 'Offer', name: '14-day free trial', price: '0', priceCurrency: 'USD' },
-        { '@type': 'Offer', name: 'Personal (one PC)', price: String(PRICE), priceCurrency: 'USD' },
+        { '@type': 'Offer', name: '14-day free trial', url: new URL('/#get', SITE_URL).toString(), price: '0', priceCurrency: 'USD' },
+        { '@type': 'Offer', name: 'Personal (one PC)', url: new URL('/#pricing', SITE_URL).toString(), price: String(PRICE), priceCurrency: 'USD' },
       ],
     },
     {
@@ -33,6 +37,6 @@ export default function ProductSchema() {
     },
   ];
   return data.map(item => (
-    <script key={item['@type']} type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(item).replace(/</g, '\u003c') }} />
+    <script key={item['@type']} type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(item).replace(/</g, '\\u003c') }} />
   ));
 }

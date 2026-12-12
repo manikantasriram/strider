@@ -1,4 +1,48 @@
 export const landingPages = {
+  "guides/split-screen-windows": [
+    "How to split your screen on Windows 11 or 10",
+    "Use Windows Snap for a quick 50/50 split or use Strider Quick Pair to put two open apps in a 2:1 layout and keep other windows on the strip.",
+    [
+      [
+        "Start with Windows Snap",
+        "Select your first window and press Windows key + Left Arrow. Choose a second window from Snap Assist, or focus the other app and press Windows key + Right Arrow. If a basic split does the job, you can stop here. Pause Strider while using native Snap."
+      ],
+      [
+        "Give your editor two thirds of the screen",
+        "With Strider running in Strip mode, open your editor and browser on the same display. Open Settings → Windows. Under Quick Pair, choose the editor on the left and the browser on the right. Select Wide left and click Pair windows. You can also choose Equal or Wide right."
+      ],
+      [
+        "Reverse the split or undo it",
+        "Select Swap and then Pair windows to exchange sides. Other apps stay on the strip. With the default shortcuts, Ctrl+Alt+U undoes the last layout change. If you separated two tabs, undo brings them back together."
+      ],
+      [
+        "If a window is missing",
+        "Check that both windows are tiled on this display, unpinned and outside full screen. Exit Focus mode and return to Strip mode from Bento or Zones. A pinned column keeps its space, so the pair shares the remaining width. Apps with large minimum widths may need an equal split or more screen space."
+      ]
+    ]
+  ],
+  "guides/save-window-layouts": [
+    "Save and restore window layouts on Windows",
+    "Keep a layout for writing, another for coding and a third for calls. Reapply widths, order and stacks to open windows from the Strider tray.",
+    [
+      [
+        "Make one layout worth saving",
+        "Open a document and the browser you use for research. Use Quick Pair in Settings → Windows to put the document on the wide side. Keep your notes in a separate column so you can scroll to them."
+      ],
+      [
+        "Give the arrangement a specific name",
+        "Go to Saved layouts below the live strip on the Windows page. Enter a distinct name such as Writing – laptop, then choose Save current layout. Use a different name when you save a second arrangement."
+      ],
+      [
+        "Restore it from the system tray",
+        "Open the apps you need first. Choose the saved layout from the tray menu, which lists the ten most recent layouts, or use Apply under Saved layouts. Strider matches open windows by app and title. It does not open files, launch apps or recover browser tabs."
+      ],
+      [
+        "When your monitor changes",
+        "A laptop panel and a wide external screen have different useful widths. Save a separate named layout for each setup. If two windows share a title, open the right document before applying the layout and check its position afterward."
+      ]
+    ]
+  ],
   "vs/paperwm-for-windows": [
     "PaperWM for Windows users",
     "A scrolling window manager inspired by PaperWM, built for Windows 10 and 11.",

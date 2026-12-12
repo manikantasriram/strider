@@ -424,6 +424,51 @@ function Segmented({ value, options, onChange }) {
 
 const WIDTHS = [[25, '¼'], [33, '⅓'], [50, '½'], [66, '⅔'], [75, '¾'], [100, 'Full']]
 
+function QuickPair({ strip, refresh }) {
+  const choices = strip.columns.filter(c => !c.pinned).flatMap(c => c.windows)
+  const [pair, setPair] = useState(null)
+  const [percent, setPercent] = useState(67)
+  const [busy, setBusy] = useState(false)
+  const [note, setNote] = useState('')
+  const [left, right] = pair ?? choices.slice(0, 2).map(w => w.id)
+  const valid = left !== right && [left, right].every(id => choices.some(w => w.id === id))
+  function select(a, b) { setPair([a, b]); setNote('') }
+  async function apply() {
+    if (!valid || busy) return
+    setBusy(true)
+    setNote('')
+    try {
+      const success = await api.pairWindows(left, right, percent)
+      setNote(success ? 'Paired. Press Ctrl+Alt+U to undo, or save this layout in Layouts.' : 'Check both windows are still tiled and exit Focus mode before pairing.')
+      await refresh()
+    } catch (e) { setNote(String(e)) }
+    finally { setBusy(false) }
+  }
+  if (strip.mode !== 'strip' || choices.length < 2) return (
+    <p className="quick-pair small">Quick Pair needs two unpinned windows on this display in Strip mode.</p>
+  )
+  const options = (other) => choices.map(w => <option key={w.id} value={w.id} disabled={w.id === other}>{w.title || w.exe || 'Window ' + w.id}</option>)
+  return (
+    <div className="quick-pair" role="group" aria-label="Quick Pair">
+      <strong>Quick Pair</strong>
+      <div className="pair-choices">
+        <label>Left window<select value={left} onChange={e => select(e.target.value, right)} disabled={busy}>{options(right)}</select></label>
+        <button className="btn" disabled={busy || !valid} onClick={() => select(right, left)}>Swap</button>
+        <label>Right window<select value={right} onChange={e => select(left, e.target.value)} disabled={busy}>{options(left)}</select></label>
+      </div>
+      <div className="btn-row">
+        {[[67, 'Wide left'], [50, 'Equal'], [33, 'Wide right']].map(([value, label]) => (
+          <button key={value} className={'chip ' + (percent === value ? 'on' : '')} aria-pressed={percent === value} disabled={busy}
+            onClick={() => { setPercent(value); setNote('') }}>{label}</button>
+        ))}
+        {valid ? <button className="btn primary" disabled={busy} onClick={apply}>{busy ? 'Pairing…' : 'Pair windows'}</button>
+          : <button className="btn" onClick={() => { setPair(null); setNote('') }}>Reset selection</button>}
+      </div>
+      <div className="small" role="status">{valid ? note : 'A selected window moved or closed. Reset to choose again.'}</div>
+    </div>
+  )
+}
+
 /** The live strip: every tiled window, and controls for any one of them. */
 function Windows({ paused, settings, update, setStatus }) {
   const [strips, setStrips] = useState(null)
@@ -485,6 +530,7 @@ function Windows({ paused, settings, update, setStatus }) {
                 <span className="mode-pill">{s.mode}</span>
                 <span className="small" style={{ marginLeft: 'auto' }}>{s.columns.length} column{s.columns.length === 1 ? '' : 's'}</span>
               </div>
+              <QuickPair strip={s} refresh={refresh} />
               {s.columns.length === 0 ? <div className="strip-empty">No windows here yet.</div> : (
                 <motion.div className="strip-view" layout>
                   {s.columns.map((c, ci) => (

@@ -9,6 +9,15 @@ export const metadata: Metadata = {
 
 const RELEASES: { version: string; date: string; items: string[] }[] = [
   {
+    version: '2.0.7',
+    date: '12 December 2026',
+    items: [
+      'Quick Pair puts two unpinned windows on the same display side by side in Strip mode. Choose Wide left, Equal or Wide right in Settings → Windows.',
+      'Swap the two selections before applying. The split can be undone in one step, including when both windows came from the same tab group.',
+      'A stale or invalid pair leaves the existing layout intact.',
+    ],
+  },
+  {
     version: '2.0.6',
     date: '8 December 2026',
     items: [
