@@ -64,10 +64,25 @@ No additional login, activation key or payment is required inside the app. Launc
 
 **runFullTrust justification** Strider is a Win32 desktop window manager. It needs to enumerate and position other normal desktop windows, register user-selected global shortcuts, observe foreground and display changes and provide a tray menu. The process uses the signed-in user's rights. It does not require an elevated account, system service or driver. Startup is disabled by default and user-controlled. Layout actions are exposed via strider://. Window titles and layout data are processed locally.
 
+## Test evidence
+
+The Windows workflow produces a separate windows-test-results archive with native WebView screenshots from the disposable validation desktop. They use synthetic test windows and should be treated as test evidence. The removal workflow checks the last standalone installer on a fresh standard account, verifies its published checksum and tests the fallback described on the support page. A passing fallback does not diagnose an existing machine.
+
 ## Release gates
 
 - Test the final reserved identity on clean Windows 10 and 11 x64 machines, as a standard user. Verify actual Store acquisition, offline reopen, reinstall from Library, update, and removal while closed and running. Confirm no loose executable, copied key or test package is offered. Check WebView2 availability and fresh-machine setup.
-- Run the current Windows App Certification Kit on the installed candidate. Keep the report with the release. Resolve failures and review all warnings. Hosted smoke tests do not substitute for certification.
+- Run the current Windows App Certification Kit on the installed candidate. Keep the report with the release. Resolve failures and review all warnings. Hosted smoke tests do not substitute for certification. On a test PC use the Windows App Certification Kit from the Windows SDK, choose Validate a Windows Store app, select the installed candidate and save the report. For command-line testing, run the following in an elevated PowerShell session with STORE_IDENTITY_NAME set to the exact reserved package name.
+
+```powershell
+$pkg = Get-AppxPackage -Name $env:STORE_IDENTITY_NAME
+if (!$pkg -or $pkg.Name -ne $env:STORE_IDENTITY_NAME) { throw 'Install the correct candidate first.' }
+$kit = Join-Path $(${env:ProgramFiles(x86)}) 'Windows Kits\10\App Certification Kit\appcert.exe'
+& $kit reset
+if ($LASTEXITCODE -ne 0) { throw 'Kit reset failed' }
+& $kit test -packagefullname $pkg.PackageFullName -reportoutputpath "$PWD\Strider-report.xml"
+if ($LASTEXITCODE -ne 0) { throw 'Inspect the kit output and report' }
+```
+
 - Confirm first launch, quitting, reconnecting a physical dock, different scaling, shortcuts already in use, accessibility with Narrator, keyboard navigation, reduced motion, high contrast and recovery after sleep. Test admin and fixed windows, fullscreen, empty workspaces and missing apps. Recheck the reported Adobe limitations against real installations.
 - Verify clean transition from an earlier installation. Back up layouts, quit and remove the legacy app first. The two editions have different distribution identities. Do not make a previous purchaser buy again without resolving their receipt.
 - Recheck all public links, support inbox, publisher details, local data disclosures and third-party rights. Have the verified account owner approve final legal declarations, pricing and release timing.

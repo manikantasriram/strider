@@ -19,7 +19,15 @@ export default function Support() {
     <p>From the tray menu, choose Quit Strider. For the Store edition, open Windows Settings → Apps → Installed apps (Apps &amp; features on Windows 10), select Strider and choose Uninstall.</p>
     <h3>Older installer says “Insufficient permissions to close Strider”</h3>
     <p>The older installer uses Windows Restart Manager. If the error persists after quitting, check Task Manager → Details for strider-app.exe under your Windows account. Closing the Settings window leaves the tray app running.</p>
-    <p>If the app is already closed and removal still fails, contact support with the version and a screenshot of Show details. Avoid deleting your settings or ending unrelated Windows processes. The Store edition uses Windows package removal instead of the older uninstaller.</p>
+    <p>For a standard 2.0.9 installation, this workaround passed a clean Windows test without a restart. Back up any layouts you want to keep. Skip these steps for Microsoft Store installs.</p>
+    <ol>
+      <li>Close the failed uninstall window. Quit Strider from the tray. Continue only if Task Manager shows no <code>strider-app.exe</code> running.</li>
+      <li>Open <code>%LOCALAPPDATA%\Strider</code> in File Explorer. Turn on File name extensions. Check that both <code>strider-app.exe</code> and <code>uninstall.exe</code> are present.</li>
+      <li>Rename only <code>strider-app.exe</code> to <code>strider-app.exe.previous</code>. If that name already exists or Windows blocks the rename, stop and contact support.</li>
+      <li>Retry Uninstall in Windows Settings → Apps. If it fails, close the uninstaller and rename the file back to <code>strider-app.exe</code>. Never overwrite another file.</li>
+      <li>After Windows confirms removal and Strider disappears from Installed apps, you can remove the single <code>strider-app.exe.previous</code> file you renamed if it remains.</li>
+    </ol>
+    <p>If the steps don’t match your installation or the error returns, send support your version and a screenshot of Show details. Leave your settings and unrelated Windows processes alone.</p>
     <h2 id="previous">Earlier purchases</h2>
     <p>Keep your receipt. A purchase made before the Store edition does not automatically transfer to your Microsoft account. Contact support before buying again. Include the order reference only. Never send a full key, password or card details.</p>
     <h2>Talk to the developer</h2>

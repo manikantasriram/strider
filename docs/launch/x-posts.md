@@ -4,7 +4,7 @@
 
 Opening a third app shouldn't shrink your editor. Strider puts Windows apps on a strip you can scroll. Need everything in view? Switch to Bento Grid.
 
-Windows 10/11. Try all features for 14 days, then $12 once for one PC.
+Try it in the browser. The Windows 10/11 x64 app is coming to Microsoft Store as a one-time purchase.
 https://striderwm.vercel.app/
 
 ## Follow-up posts
@@ -19,7 +19,7 @@ https://striderwm.vercel.app/
 
 5. If you like niri’s scrolling columns on Linux and work on Windows too, I’d love to know which parts of that workflow you miss most.
 
-6. Strider now brings your windows back to where they were when you quit. I spent quite a bit of time testing this with windows on multiple displays and with Explorer restarting.
+6. One layout for my laptop, another for my desk. I’m testing linked layouts in Strider so reconnecting a monitor can bring the right windows back into place.
 
 7. The hardest windows to tile are the ones with strong opinions about their minimum size. Strider can switch a cramped stack to tabs when an app needs more height.
 
@@ -31,4 +31,4 @@ https://striderwm.vercel.app/
 
 11. I write most of Strider in Rust. The Windows integration uses documented Win32 APIs to move windows. Here’s a short clip of a terminal and editor gliding into place.
 
-12. Try the Strider browser demo ahead of the Windows Store release. I’d particularly like feedback on ultrawide displays and apps that open a lot of dialogs. There’s a 14-day trial. https://striderwm.vercel.app/
+12. Try the Strider browser demo ahead of the Microsoft Store release. I’d particularly like feedback on ultrawide displays and apps that open a lot of dialogs. https://striderwm.vercel.app/
