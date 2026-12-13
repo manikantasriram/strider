@@ -48,6 +48,9 @@ pub struct Settings {
     pub indicator: bool,
     /// Per-app rules.
     pub rules: Vec<Rule>,
+    /// Local, opt-in mappings. Neither trigger starts applications.
+    pub app_workspaces: BTreeMap<String, String>,
+    pub display_workspaces: BTreeMap<String, String>,
     /// Monitor device names Strider leaves alone (e.g. a presentation screen).
     pub disabled_displays: Vec<String>,
     /// Bring column order and stacks back after a restart.
@@ -182,6 +185,8 @@ impl Default for Settings {
             dim_amount: 30,
             indicator: true,
             rules: Vec::new(),
+            app_workspaces: BTreeMap::new(),
+            display_workspaces: BTreeMap::new(),
             disabled_displays: Vec::new(),
             restore_session: true,
             indicator_style: IndicatorStyle::default(),
@@ -285,6 +290,13 @@ impl Settings {
         self.dim_amount = self.dim_amount.min(90);
         self.border_color = format!("#{:06X}", parse_color(&self.border_color));
         self.rules.retain(|r| !r.app.trim().is_empty());
+        self.app_workspaces = self.app_workspaces.into_iter()
+            .map(|(k,v)| (k.trim().to_ascii_lowercase(), v.trim().to_owned()))
+            .filter(|(k,v)| k.ends_with(".exe") && k.len() <= 255 &&
+                !k.contains(['/', '\\', ':']) && !v.is_empty() && v.chars().count() <= 40)
+            .take(64).collect();
+        self.display_workspaces.retain(|k,v| !k.is_empty() && k.len() <= 2048
+            && !v.is_empty() && v.chars().count() <= 40);
         self.indicator_style = self.indicator_style.clamped();
         if strider_layout::zones::ZoneTemplate::from_id(&self.zone_layout).is_none() {
             self.zone_layout = "priority".into();
@@ -328,6 +340,8 @@ impl Settings {
         opts.dim_alpha = (self.dim_amount.min(90) * 255 / 100) as u8;
         opts.indicator = self.indicator;
         opts.rules = self.rules.clone();
+        opts.app_workspaces = self.app_workspaces.clone();
+        opts.display_workspaces = self.display_workspaces.clone();
         opts.disabled_displays = self.disabled_displays.clone();
         opts.restore_session = self.restore_session;
         opts.indicator_style = self.indicator_style.clone().clamped();

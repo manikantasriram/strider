@@ -72,7 +72,7 @@ pub fn save(name: &str, session: &Session) -> Result<(), String> {
     let path = file_for(name)?;
     let layout = SavedLayout {
         name: name.trim().to_string(),
-        saved_at: crate::license::now(),
+        saved_at: std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_secs() as i64,
         session: session.clone(),
     };
     std::fs::create_dir_all(dir()).map_err(|e| format!("couldn't save the layout: {e}"))?;

@@ -1,12 +1,22 @@
-# Build Strider's MSIX package for the Microsoft Store.
-#
-#   pwsh packaging/build-msix.ps1            # uses the version in tauri.conf.json
-#
-# Needs: a release build (cd app; npx tauri build) and the Windows 10/11 SDK
-# (makeappx.exe). The package is unsigned: the Store signs it on submission.
-param([string]$Version = "")
+# Build only with all Partner Center values, or opt in to a local test identity.
+param(
+  [switch]$Validation,
+  [string]$Name = $env:STORE_IDENTITY_NAME,
+  [string]$Publisher = $env:STORE_PUBLISHER,
+  [string]$PublisherDisplayName = $env:STORE_PUBLISHER_DISPLAY_NAME,
+  [string]$ReservedName = "Strider"
+)
 $ErrorActionPreference = "Stop"
 $root = Split-Path $PSScriptRoot -Parent
+$Version = ""
+if ($Validation) {
+  $Name = 'Strider.Desktop.Validation'
+  $Publisher = 'CN=Strider.Desktop.Validation'
+  $PublisherDisplayName = 'Strider Local Validation'
+} elseif (!$Name -or !$Publisher -or !$PublisherDisplayName -or $Name -like '*.Validation' -or $Publisher -notlike 'CN=*' -or $Name -notmatch '^[A-Za-z0-9.-]{3,50}$') {
+  throw 'Supply the reserved Partner Center name, publisher and display name. For CI only, use -Validation.'
+}
+if (!$ReservedName.Trim()) { throw 'A reserved display name is required.' }
 if (-not $Version) {
   $Version = (Get-Content "$root\app\src-tauri\tauri.conf.json" -Raw | ConvertFrom-Json).version
 }
@@ -37,11 +47,19 @@ $g.DrawImage($src, 80, 0, 150, 150)
 $wide.Save("$stage\Assets\Wide310x150Logo.png", [System.Drawing.Imaging.ImageFormat]::Png)
 $g.Dispose(); $wide.Dispose(); $src.Dispose()
 
-(Get-Content "$PSScriptRoot\msix\AppxManifest.xml" -Raw).Replace("{{VERSION}}", $msixVersion) |
-  Set-Content "$stage\AppxManifest.xml" -Encoding utf8
-
-$out = "$root\target\msix\Strider_${Version}_x64.msix"
+[xml]$manifest = Get-Content "$PSScriptRoot\msix\AppxManifest.xml" -Raw
+($manifest.DocumentElement.SelectSingleNode("*[local-name()='Identity']")).SetAttribute("Name", $Name)
+($manifest.DocumentElement.SelectSingleNode("*[local-name()='Identity']")).SetAttribute("Publisher", $Publisher)
+($manifest.DocumentElement.SelectSingleNode("*[local-name()='Identity']")).SetAttribute("Version", $msixVersion)
+($manifest.SelectSingleNode("//*[local-name()='PublisherDisplayName']")).InnerText = $PublisherDisplayName
+($manifest.SelectSingleNode("//*[local-name()='Properties']/*[local-name()='DisplayName']")).InnerText = $ReservedName
+($manifest.SelectSingleNode("//*[local-name()='VisualElements']")).SetAttribute("DisplayName", $ReservedName)
+$manifest.Save("$stage\AppxManifest.xml")
+if (Select-String -LiteralPath "$stage\AppxManifest.xml" -SimpleMatch '{{' -Quiet) { throw 'Unresolved manifest field' }
+$kind = if ($Validation) { "VALIDATION-ONLY" } else { "Store" }
+$out = "$root\target\msix\Strider_${Version}_x64_$kind.msix"
 if (Test-Path $out) { Remove-Item $out }
 & $makeappx.FullName pack /o /d $stage /p $out | Out-Host
 if ($LASTEXITCODE -ne 0) { throw "makeappx failed" }
-"Built $out (MSIX version $msixVersion). Before submitting, replace YourPublisher.Strider, the CN=0000... publisher and 'Your Publisher Name' in packaging/msix/AppxManifest.xml with your Partner Center identity."
+"Built $out ($msixVersion). $kind"
+Get-FileHash $out -Algorithm SHA256

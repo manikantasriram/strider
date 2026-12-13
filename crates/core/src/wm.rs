@@ -8,7 +8,7 @@
 //! 4. a "settle" pass checks where windows actually ended up (DESIGN.md 4.3),
 //! 5. overlays follow: focus border, dimming, tab bars, strip indicator.
 
-use std::collections::{HashMap, VecDeque};
+use std::collections::{BTreeMap, HashMap, VecDeque};
 use std::sync::mpsc::{Receiver, Sender};
 use std::time::{Duration, Instant};
 
@@ -82,6 +82,8 @@ pub struct Options {
     pub dim_alpha: u8,
     pub indicator: bool,
     pub rules: Vec<Rule>,
+    pub app_workspaces: BTreeMap<String, String>,
+    pub display_workspaces: BTreeMap<String, String>,
     pub disabled_displays: Vec<String>,
     pub restore_session: bool,
     pub indicator_style: IndicatorStyle,
@@ -97,7 +99,7 @@ pub struct Options {
     pub gestures: bool,
     /// CapsLock + one key runs actions (the two-key layer).
     pub caps_layer: bool,
-    /// Start paused: touch no windows until resumed (the trial has ended).
+    /// Start paused: touch no windows until resumed.
     pub start_paused: bool,
 }
 
@@ -121,6 +123,8 @@ impl Default for Options {
             dim_alpha: 76,
             indicator: true,
             rules: Vec::new(),
+            app_workspaces: BTreeMap::new(),
+            display_workspaces: BTreeMap::new(),
             disabled_displays: Vec::new(),
             restore_session: true,
             indicator_style: IndicatorStyle::default(),
@@ -285,6 +289,7 @@ pub struct Report {
     pub windows: usize,
     pub monitor: String,
     pub displays: Vec<DisplayInfo>,
+    pub display_key: String,
     pub focus_border: bool,
     pub dim_inactive: bool,
 }
@@ -733,6 +738,7 @@ const FULLSCREEN_TIMER: usize = 8;
 const ZONE_DRAG_TIMER: usize = 9;
 /// Ctrl+Alt held this long on their own shows the cheat sheet.
 const CHEAT_TIMER: usize = 10;
+const WORKSPACE_TIMER: usize = 11;
 const CHEAT_MS: u32 = 900;
 const SETTLE_MS: u32 = 250;
 
@@ -806,6 +812,7 @@ pub(crate) struct Wm {
     focus_mode: Option<FocusModeSaved>,
     /// The display setup last seen (for display profiles).
     display_setup: String,
+    pending_workspace: Option<(WinId, String, String)>,
     /// Windows that flashed for attention, newest last (cleared on focus).
     attention: Vec<WinId>,
     /// When each window joined a strip (to tell a user's maximize from an
@@ -908,6 +915,7 @@ impl Wm {
             recent: Vec::new(),
             focus_mode: None,
             display_setup: String::new(),
+            pending_workspace: None,
             attention: Vec::new(),
             managed_since: HashMap::new(),
             undo: Vec::new(),
@@ -1179,6 +1187,7 @@ impl Wm {
                 primary.rect.h,
                 primary.scale_percent()
             ),
+            display_key: display_key(&self.monitors),
             displays: self
                 .monitors
                 .iter()
@@ -1212,7 +1221,7 @@ impl Wm {
     /// The first start: tile now, or wait paused if asked to.
     pub(crate) fn begin(&mut self) {
         // The setup at start isn't a change: profiles apply only when it changes.
-        self.display_setup = display_profile_name(&self.monitors);
+        self.display_setup = display_key(&self.monitors);
         if self.opts.start_paused {
             self.paused = true;
             self.log("started paused");
@@ -1477,6 +1486,9 @@ impl Wm {
             Some(r) if r.action == "width" => WidthSpec::Fraction(percent_to_fraction(
                 r.value.unwrap_or(50).clamp(5, 300) as u32,
             )),
+            Some(r) if r.action == "adaptive" => WidthSpec::Fraction(percent_to_fraction(
+                adaptive_width(max_w, self.screens[si].monitor.scale_percent())
+            )),
             _ => WidthSpec::Pixels(frame.w.min(max_w)),
         };
         let strip = &mut self.screens[si].strip;
@@ -1574,6 +1586,7 @@ impl Wm {
             Input::Host(HostMsg::Timer(PAN_TIMER)) => self.pan_settle(),
             Input::Host(HostMsg::Timer(DRAG_TIMER)) => self.drag_tick(),
             Input::Host(HostMsg::Timer(ADOPT_TIMER)) => self.adopt_tick(),
+            Input::Host(HostMsg::Timer(WORKSPACE_TIMER)) => self.auto_workspace(),
             Input::Host(HostMsg::Timer(FULLSCREEN_TIMER)) => self.fullscreen_tick(),
             Input::Host(HostMsg::Timer(ZONE_DRAG_TIMER)) => self.zone_drag_tick(),
             Input::Host(HostMsg::Timer(CHEAT_TIMER)) => {
@@ -1771,7 +1784,34 @@ impl Wm {
         if !ours {
             return None;
         }
-        self.adopt(win, &info, frame, wr, true)
+        // Only a newly seen app can switch workspaces. Restoring, switching
+        // desktops or refocusing a window must never overwrite a manual layout.
+        let exe = info.exe_name().to_ascii_lowercase();
+        let fresh = !self.opts.app_workspaces.is_empty()
+            && matches!(kind, WinEventKind::Show | WinEventKind::Foreground)
+            && !self.meta.contains_key(&win)
+            && !self.meta.values().any(|(app,_)| app.eq_ignore_ascii_case(&exe));
+        let si = self.adopt(win, &info, frame, wr, true)?;
+        if fresh && let Some(name) = self.opts.app_workspaces.get(&exe) {
+            self.pending_workspace = Some((win, exe, name.clone()));
+            self.host.set_timer(WORKSPACE_TIMER, 650);
+        }
+        Some(si)
+    }
+
+    fn auto_workspace(&mut self) {
+        self.host.kill_timer(WORKSPACE_TIMER);
+        let Some((win, exe, name)) = self.pending_workspace.take() else { return };
+        if self.paused || self.focus_mode.is_some() || overlay::left_button_down()
+            || self.opts.app_workspaces.get(&exe) != Some(&name)
+            || !self.meta.get(&win).is_some_and(|(e,_)| e.eq_ignore_ascii_case(&exe))
+            || !self.screen_of(win).is_some_and(|i| self.visible_screens().contains(&i)) {
+            return;
+        }
+        if let Some(layout) = crate::layouts::load(&name).filter(|l| l.name == name) {
+            let n = self.apply_layout(&layout.session, &layout.name);
+            if n > 0 { self.notify(format!("{name} · {n} arranged")); }
+        }
     }
 
     /// Does `r` cover a whole monitor (taskbar included)? That's a
@@ -3069,10 +3109,13 @@ impl Wm {
         self.scroll_and_apply_all();
         // Display profiles (beta): a new display setup with a remembered
         // arrangement gets it back.
-        let setup = display_profile_name(&self.monitors);
+        let setup = display_key(&self.monitors);
         if setup != self.display_setup {
+            self.pending_workspace = None;
             self.display_setup = setup.clone();
-            if let Some(l) = crate::layouts::load(&setup) {
+            let setup = self.opts.display_workspaces.get(&setup).cloned()
+                .unwrap_or_else(|| display_profile_name(&self.monitors));
+            if let Some(l) = crate::layouts::load(&setup).filter(|l| l.name == setup) {
                 self.log(format!("display setup changed: applying \"{setup}\""));
                 self.apply_layout(&l.session, &l.name);
             }
@@ -3252,6 +3295,7 @@ impl Wm {
                     let _ = reply.send(result);
                 }
                 Command::ApplyLayout(name, reply) => {
+                    self.pending_workspace = None;
                     let result = match crate::layouts::load(&name) {
                         Some(l) if !self.paused => Ok(self.apply_layout(&l.session, &l.name)),
                         Some(_) => Err("Tiling is paused. Resume it first.".to_string()),
@@ -3644,6 +3688,7 @@ impl Wm {
         self.targets.clear();
         self.last_virtual.clear();
         self.dragging = None;
+        self.pending_workspace = None;
         self.paused = true;
         self.clear_overlays();
         self.log(format!("paused: restored {n} windows"));
@@ -4709,6 +4754,63 @@ struct FocusModeSaved {
     dim: bool,
     alpha: u8,
     column: Option<(WinId, WidthSpec)>,
+}
+
+// Compute percentages in logical pixels. Avoid an unreadably narrow editor
+// on a small laptop and leave room for three windows on a wide monitor.
+fn adaptive_width(physical: i32, scale: u32) -> u32 {
+    match physical.max(0) as u64 * 100 / scale.max(1) as u64 {
+        0..=1199 => 67,
+        1200..=2199 => 50,
+        _ => 33,
+    }
+}
+
+// A pair of identical monitors swapped left-to-right is a different desk.
+// Ignore transient handles, taskbar changes and enumeration order.
+fn display_key(monitors: &[MonitorInfo]) -> String {
+    let mut parts: Vec<_> = monitors.iter().map(|m| format!(
+        "{}{} {}x{} @{},{} {}%", m.name.trim_start_matches(r"\\.\"),
+        if m.primary { "*" } else { "" }, m.rect.w, m.rect.h, m.rect.x, m.rect.y,
+        m.scale_percent()
+    )).collect();
+    parts.sort();
+    parts.join(" + ")
+}
+
+#[cfg(test)]
+mod workspace_tests {
+    use super::*;
+    #[test]
+    fn profiles_match_topology_not_enumeration_order() {
+        let make = |n: &str, x| MonitorInfo {name:n.to_string(), handle:0,
+            rect:Rect::new(x,0,1920,1080), work_area:Rect::new(x,0,1920,1040), primary:x==0, dpi:96};
+        let a=make("A",0);
+        let b=make("B",1920);
+        let key=display_key(&[a.clone(),b.clone()]);
+        assert_eq!(key,display_key(&[b.clone(),a.clone()]));
+        assert_ne!(key,display_key(&[a.clone(),make("B",-1920)]));
+        assert_ne!(key,display_key(&[a.clone(),MonitorInfo{dpi:144,..b}]));
+        assert_ne!(key,display_key(&[a]));
+    }
+    #[test]
+    fn widths_follow_available_logical_space() {
+        assert_eq!(adaptive_width(1920, 200),67);
+        assert_eq!(adaptive_width(1920, 100),50);
+        assert_eq!(adaptive_width(3300, 150),33);
+        assert_eq!(adaptive_width(0, 0),67);
+    }
+    #[test]
+    fn mappings_are_normalized_and_legacy_settings_default_to_off() {
+        let mut s = Settings::from_json("{}");
+        assert!(s.app_workspaces.is_empty() && s.display_workspaces.is_empty());
+        s.app_workspaces.insert(" CODE.EXE ".into(), " Coding ".into());
+        s.app_workspaces.insert("c:/other.exe".into(), "Other".into());
+        s.app_workspaces.insert("app.exe".into(), "".into());
+        let clean = s.clamped();
+        assert_eq!(clean.app_workspaces.len(),1);
+        assert_eq!(clean.app_workspaces["code.exe"], "Coding");
+    }
 }
 
 /// The saved-layout name for this display setup: its screen sizes, e.g.

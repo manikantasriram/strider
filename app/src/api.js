@@ -34,14 +34,9 @@ const real = {
   openTouchpadSettings: () => invoke('open_touchpad_settings'),
   pairWindows: (left, right, percent) => invoke('pair_windows', { left, right, percent }),
   windowOp: (id, op, value) => invoke('window_op', { id, op, value: value ?? null }),
-  licenseStatus: () => invoke('license_status'),
-  licenseActivate: (key) => invoke('license_activate', { key }),
-  licenseRefresh: () => invoke('license_refresh'),
-  licenseDeactivate: () => invoke('license_deactivate'),
-  openCheckout: () => invoke('open_checkout'),
+  storeHelp: page => invoke('open_store_help', { page }),
   openSupport: (topic) => invoke('open_support', { topic }),
   onPausedChanged: (cb) => on('paused-changed', cb),
-  onLicenseChanged: (cb) => on('license-changed', cb),
   onOpenPage: (cb) => on('open-page', cb),
 }
 
@@ -92,7 +87,7 @@ const KEYS = ['Left', 'Right', 'Up', 'Down', 'Home', 'End', 'PageUp', 'PageDown'
 let mockSettings = {
   innerGap: 8, outerGap: 8, align: 'edge', animMs: 180, animMode: 'async', widePresets: false, hotkeys: {},
   widthPresets: [25, 33, 50, 66, 75], focusBorder: true, borderColor: '#F59E0B', borderWidth: 3,
-  dimInactive: false, dimAmount: 30, indicator: true, rules: [], disabledDisplays: [], restoreSession: true,
+  dimInactive: false, dimAmount: 30, indicator: true, rules: [], appWorkspaces: {}, displayWorkspaces: {}, disabledDisplays: [], restoreSession: true,
   keepOriginalHeight: false, scrollPan: true, zoneLayout: 'priority', zoneSnapShift: true,
   indicatorStyle: { minWidth: 8, fullWidth: 26, height: 8, spacing: 6, blockRadius: 4, backgroundRadius: 14, backgroundColor: '#1C1C1E', blockColor: '#5C5C60' },
 }
@@ -105,6 +100,7 @@ function mockReport(requested = {}) {
   return {
     paused: mockPaused,
     windows: 5,
+    displayKey: 'DISPLAY1* 1920x1080 @0,0 125% + DISPLAY2 2560x1440 @1920,0 100%',
     monitor: '1920×1080 at 125%',
     focusBorder: mockSettings.focusBorder,
     dimInactive: mockSettings.dimInactive,
@@ -140,7 +136,7 @@ const mock = {
     defaults: Object.fromEntries(ACTIONS.map(([id, , d]) => [id, d])),
     autostart: mockAutostart,
     settingsPath: 'C:\\Users\\you\\AppData\\Roaming\\Strider\\settings.json',
-    version: '2.0.9 (browser preview)',
+    version: '1.0.0 (browser preview)',
     showTour: new URLSearchParams(location.search).has('tour'),
     capsKeys: [['Left', 'focus left'], ['Right', 'focus right'], ['A', 'move left'], ['D', 'move right'], ['R', 'cycle width'], ['F', 'full width'], ['B', 'bento grid / pop out all'], ['U', 'undo the last layout change'], ['O', 'overview: see every window'], ['Space', 'jump search: find any window'], ['1', 'jump']],
   }),
@@ -210,18 +206,8 @@ const mock = {
     mockStrips = [{ ...mockStrips[0], columns: [...cols] }]
     return delay(true)
   },
-  // Licence preview: keys starting STRIDER-TEST-VALID work, like the app's mock store.
-  licenseStatus: () => delay(mockLicense()),
-  licenseActivate: (key) => {
-    if (!key.toUpperCase().startsWith('STRIDER-TEST-VALID')) return Promise.reject("That licence key wasn't recognised. Check it and try again.")
-    mockLic = { state: 'licensed', keyHint: `•••• ${key.slice(-4)}`, offlineDaysLeft: 14 }
-    return delay(mockLicense())
-  },
-  licenseRefresh: () => delay(mockLicense()),
-  licenseDeactivate: () => { mockLic = { state: 'trial', daysLeft: 9 }; return delay(mockLicense()) },
-  openCheckout: () => delay(null),
+  storeHelp: () => delay(null),
   openSupport: () => { window.location.href = 'mailto:strider.support@gmail.com'; return delay(null) },
-  onLicenseChanged: () => () => {},
   onOpenPage: () => () => {},
 }
 
@@ -240,15 +226,6 @@ let mockStrips = [{
     { width: 25, pinned: null, tabbed: false, windows: [{ id: '106', title: 'Spotify', exe: 'Spotify.exe', active: true }] },
   ],
 }]
-let mockLic = { state: 'trial', daysLeft: 9 }
-function mockLicense() {
-  return {
-    status: mockLic, allowed: mockLic.state === 'trial' || mockLic.state === 'licensed',
-    price: '$12',
-    supportEmail: 'strider.support@gmail.com', trialDays: 14, provider: 'mock',
-  }
-}
-
 export const api = isTauri ? real : mock
 
 /** Reveal the settings window (it opens hidden to avoid a white flash). */

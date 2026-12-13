@@ -150,3 +150,7 @@
   .page-head { margin-bottom:13px; }
   .split-preview { height:66px; }
 }
+
+.auto-link > :is(input,select) { min-width:0; flex:1 1 148px; max-width:100%; }
+.auto-link small { width:100%; color:var(--sub); }
+.page[data-view="displays"] .row-text,.page[data-view="rules"] .row-text { overflow-wrap:anywhere; min-width:0; }

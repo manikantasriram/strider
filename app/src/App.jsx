@@ -25,9 +25,8 @@ const PAGES = [
   { id: 'look', label: 'Appearance', icon: Palette, color: '#ff375f', group: 'Strider', keys: 'border colour color dim indicator island dots theme' },
   { id: 'hotkeys', label: 'Shortcuts', icon: Keyboard, color: '#5e5ce6', group: 'Strider', keys: 'hotkeys shortcuts keys keyboard combo overview search' },
   { id: 'zones', label: 'Layouts', icon: LayoutDashboard, color: '#30b0c7', group: 'Layout', keys: 'zones fancyzones grid snap drag layout priority' },
-  { id: 'rules', label: 'Rules', icon: ListChecks, color: '#ff9f0a', group: 'Layout', keys: 'apps float tile width slot exception' },
-  { id: 'displays', label: 'Displays', icon: Monitor, color: '#34c759', group: 'Layout', keys: 'monitor screen multi display' },
-  { id: 'license', label: 'Licence', icon: KeyRound, color: '#ffcc00', group: 'Account', keys: 'trial buy key activate purchase license' },
+  { id: 'rules', label: 'Rules', icon: ListChecks, color: '#ff9f0a', group: 'Layout', keys: 'apps auto switch workspace adaptive float tile width slot exception' },
+  { id: 'displays', label: 'Displays', icon: Monitor, color: '#34c759', group: 'Layout', keys: 'monitor screen dock multi display profiles' },
   { id: 'about', label: 'About', icon: Info, color: '#636366', group: 'Account', keys: 'version support help email bug automation command link rescue' },
 ]
 
@@ -35,7 +34,7 @@ const PAGES = [
 const navigation = [
   ['windows','Home',House], ['workspaces','Workspaces',Layers], ['zones','Layouts',LayoutDashboard],
   ['hotkeys','Shortcuts',Keyboard], ['rules','Automation',Workflow,['rules','displays']],
-  ['look','Appearance',Palette], ['general','Settings',Settings2,['general','license','about']],
+  ['look','Appearance',Palette], ['general','Settings',Settings2,['general','about']],
 ]
 const APP_COLORS = ['#0a84ff', '#ff375f', '#30b0c7', '#ff9f0a', '#34c759', '#5e5ce6', '#bf5af2', '#ff453a', '#64d2ff', '#ac8e68']
 function appColor(exe) {
@@ -105,12 +104,10 @@ export default function App() {
   const [report, setReport] = useState(null)
   const [paused, setPaused] = useState(false)
   const [autostart, setAutostart] = useState(false)
-  // The app opens settings at index.html#license when the trial ends.
   const [page, setPage] = useState(() => {
     const h = window.location.hash.slice(1)
     return PAGES.some((p) => p.id === h) ? h : 'windows'
   })
-  const [license, setLicense] = useState(null)
   const [searchOpen, setSearchOpen] = useState(floating || location.hash === '#command')
   const [privacy, setPrivacy] = useState(() => readLocal('privacy') === 'true')
   const section = navigation.find(([id,,,tabs]) => (tabs ?? [id]).includes(page)) ?? navigation[0]
@@ -137,10 +134,8 @@ export default function App() {
         setAutostart(s.autostart)
       })
       .catch((e) => setError(String(e)))
-    api.licenseStatus().then(setLicense).catch(e => setError(String(e)))
     const offs = [
       api.onPausedChanged(setPaused),
-      api.onLicenseChanged(setLicense),
       api.onOpenPage(p => {
         if (floating) return
         if (p === 'command') { if (!document.querySelector('dialog[open]')) setSearchOpen(true) }
@@ -237,7 +232,7 @@ export default function App() {
     return <Skeleton />
   }
 
-  if (floating) return <div className="floating-bar"><QuickFind pages={PAGES} enabled={!paused && license?.allowed === true}
+  if (floating) return <div className="floating-bar"><QuickFind pages={PAGES} enabled={!paused}
     privacy={privacy} navigate={p => api.finishBar(p)} onClose={() => api.finishBar()} onChange={() => {}} standalone/></div>
   const shortcut = id => report.hotkeys.find(k => k.action === id)?.combo || 'Set shortcut'
   return (
@@ -246,7 +241,7 @@ export default function App() {
       onKeyDown={e => { if (e.key === 'Escape' && expanded) { e.preventDefault(); setExpanded(false) } }}>
       {expanded && narrow && <button className="dismiss-rail" aria-label="Dismiss sidebar" onClick={() => setExpanded(false)}/>}
       <nav className="side" aria-label="Strider settings" onClick={e => {
-        if (narrow && e.target.closest('.nav,.license-link,.find-trigger')) setExpanded(false)
+        if (narrow && e.target.closest('.nav,.find-trigger')) setExpanded(false)
       }}>
         <div className="desk-buttons">
           <button className="btn icon" aria-label={rail ? 'Expand sidebar' : 'Collapse sidebar'} title={rail ? 'Expand sidebar' : 'Collapse sidebar'}
@@ -260,8 +255,8 @@ export default function App() {
           <div>
             <div className="brand-name">Strider</div>
             <div className="brand-sub">
-              <span className={`dot ${license && !license.allowed ? 'warn' : paused ? 'off' : ''}`} aria-hidden />
-              {license && !license.allowed ? 'Licence needed' : paused ? 'Paused' : 'Tiling active'}
+              <span className={`dot ${paused ? 'off' : ''}`} aria-hidden />
+              {paused ? 'Paused' : 'Tiling active'}
             </div>
           </div>
         </div>
@@ -280,9 +275,6 @@ export default function App() {
         ))}
         <div className="side-foot">
           <Clock/>
-          {license && <button className="license-link" onClick={() => setPage('license')}>
-            <KeyRound size={14} aria-hidden/>{license.status.state === 'trial' ? license.status.daysLeft + ' trial days left' : 'Licence'}<ArrowUpRight size={14} aria-hidden/>
-          </button>}
           {!isTauri && <div className="preview-tag">Sample windows</div>}
           <div className="side-version">Strider {boot.version.split(' ')[0]}</div>
           <div className={`save-status ${error ? 'bad' : ''}`} role="status">{error ?? status}</div>
@@ -290,18 +282,6 @@ export default function App() {
       </nav>
 
       <main className="content" ref={content} inert={narrow && expanded}>
-        {license && !license.allowed && page !== 'license' && (
-          <div className="banner" role="alert">
-            <span>{license.status.state === 'expired' ? 'Your trial has ended. Activate a licence to resume tiling.' : 'Strider needs to check your licence, so tiling is paused.'}</span>
-            <button className="btn primary" onClick={() => setPage('license')}>{license.status.state === 'expired' ? 'Buy or enter key' : 'Check licence'}</button>
-          </div>
-        )}
-        {license?.status.state === 'trial' && license.status.daysLeft <= 3 && page !== 'license' &&
-          <div className="banner trial-reminder" role="status">
-            <span>{license.status.daysLeft} day{license.status.daysLeft === 1 ? '' : 's'} left in your Strider trial.</span>
-            <button className="btn" onClick={() => setPage('license')}>View licence</button>
-          </div>
-        }
         {/* Like macOS System Settings: the old page goes at once and the new
             one eases in. (An exit fade held the next page back for up to a
             second after the long Hotkeys page.) */}
@@ -316,7 +296,7 @@ export default function App() {
           {section[3].map(id => <button key={id} aria-pressed={page === id} onClick={() => setPage(id)}>{PAGES.find(p => p.id === id).label}</button>)}
           </div>
         </div>}
-        {page === 'workspaces' && <SavedLayouts paused={paused || !license?.allowed} privacy={privacy} setStatus={setStatus}
+        {page === 'workspaces' && <SavedLayouts paused={paused} privacy={privacy} setStatus={setStatus}
           shortcut={shortcut('start-workspace')} onApplied={() => setRevision(n => n+1)}/>}
         {page === 'general' && (
           <General
@@ -336,23 +316,19 @@ export default function App() {
         {page === 'windows' && <Windows privacy={privacy} togglePrivacy={() => {
           setPrivacy(!privacy)
           if (!saveLocal('privacy', !privacy)) setStatus('Could not save title visibility')
-        }} navigate={navigate} revision={revision} paused={paused || license?.allowed === false} settings={settings} update={update} setStatus={setStatus} />}
+        }} navigate={navigate} revision={revision} paused={paused} settings={settings} update={update} setStatus={setStatus} />}
         {page === 'look' && <Look settings={settings} update={update} systemAccent={boot.systemAccent} />}
         {page === 'hotkeys' && <Hotkeys report={report} keys={boot.keys} update={update} settings={settings} capsKeys={boot.capsKeys} defaults={boot.defaults} />}
         {page === 'zones' && <Zones settings={settings} update={update} />}
         {page === 'rules' && <Rules settings={settings} update={update} />}
         {page === 'displays' && <Displays settings={settings} report={report} update={update} />}
-        {page === 'license' && !license && <div role="status" className="banner">{error || 'Loading licence…'}
-          <button className="btn" onClick={() => api.licenseStatus().then(value => { setLicense(value); setError(null) }).catch(e => setError(String(e)))}>Retry</button>
-        </div>}
-        {page === 'license' && license && <License license={license} setLicense={setLicense} setStatus={setStatus} />}
         {page === 'about' && <About boot={boot} report={report} setStatus={setStatus} />}
         </motion.div>
-        {boot.showTour && !settings.tourDone && license?.allowed && (
+        {boot.showTour && !settings.tourDone && (
           <Tour paused={paused} onDone={() => { update({ tourDone: true }, { now: true }); setPage('windows') }} />
         )}
       </main>
-      {searchOpen && !(boot.showTour && !settings.tourDone && license?.allowed) && <QuickFind privacy={privacy} pages={PAGES} enabled={!paused && license?.allowed === true}
+      {searchOpen && !(boot.showTour && !settings.tourDone) && <QuickFind privacy={privacy} pages={PAGES} enabled={!paused}
         navigate={setPage} onClose={() => setSearchOpen(false)} onChange={result => {
           setRevision(n => n + 1)
           if (result) setStatus(result)
@@ -956,7 +932,7 @@ function General({ settings, update, previousLook, setPreviousLook, paused, onPa
         <p className="small preset-help">Changes spacing, dimming, borders, the indicator and motion. Restore your previous look before closing settings.</p>
       </section>
       <Section title="Settings backup">
-        <Row label={restore ? 'Replace current preferences?' : 'Local snapshot'} sub="Includes shortcuts, rules and appearance. Excludes your licence, saved layouts and startup switch.">
+        <Row label={restore ? 'Replace current preferences?' : 'Local snapshot'} sub="Includes shortcuts, rules and appearance. Excludes saved layouts and startup switch.">
           <div className="btn-row">
           {restore ? <>
             <button className="btn" onClick={() => setRestore(false)}>Cancel</button>
@@ -970,7 +946,7 @@ function General({ settings, update, previousLook, setPreviousLook, paused, onPa
         {backupMessage && <div role="status" className="layout-note">{backupMessage}</div>}
       </Section>
       <Section title="Startup">
-        <Row label="Start Strider with Windows" sub="On by default. Strider runs quietly in the tray from sign-in with your saved settings, so you never need to keep this window open.">
+        <Row label="Start Strider with Windows" sub="Opt in to start Strider in the tray when you sign in.">
           <Toggle checked={autostart} onChange={onAutostart} label="Start with Windows" />
         </Row>
       </Section>
@@ -1257,6 +1233,7 @@ const RULE_ACTIONS = [
   ['float', 'Always float'],
   ['tile', 'Always tile'],
   ['width', 'Open at width (%)'],
+  ['adaptive', 'Adaptive width'],
   ['slot', 'Fixed spot on the strip (#)'],
   ['pin-left', 'Pin to left edge'],
   ['pin-right', 'Pin to right edge'],
@@ -1360,6 +1337,73 @@ function Zones({ settings, update }) {
   )
 }
 
+function WorkspaceLinks({ settings, update, displayKey }) {
+  const dock = displayKey !== undefined
+  const field = dock ? 'displayWorkspaces' : 'appWorkspaces'
+  const mapped = settings[field] || {}
+  const [layouts, setLayouts] = useState([])
+  const [app, setApp] = useState('')
+  const [name, setName] = useState('')
+  const [notice, setNotice] = useState('')
+  const [loading, setLoading] = useState(true)
+  const key = dock ? displayKey : app.trim().toLowerCase()
+  useEffect(() => {
+    let live = true
+    api.layoutsList().then(rows => {
+      if (live) setLayouts(rows)
+    }).catch(() => live && setNotice('Could not load workspaces. Reopen this page to retry.'))
+      .finally(() => live && setLoading(false))
+    return () => { live = false }
+  }, [])
+  const validApp = key.length <= 255 && /^[^/:\\]+\.exe$/i.test(key)
+  function save(event) {
+    event.preventDefault()
+    if (!key || !name || (!dock && !validApp)) return
+    if (!mapped[key] && !dock && Object.keys(mapped).length >= 64) {
+      setNotice('Remove an app link before adding another.'); return
+    }
+    update({ [field]: { ...mapped, [key]: name } }, { now: true })
+    setName(''); setApp(''); setNotice('')
+  }
+  function remove(id) {
+    const next = { ...mapped }
+    delete next[id]
+    setNotice('')
+    update({ [field]:next }, { now:true })
+  }
+  return <Section title={dock ? 'When displays reconnect' : 'When an app opens'}
+      hint={dock ? 'Match screen position, resolution, scaling and the main display. This choice takes priority over a remembered arrangement.' :
+        'When the first window of an app opens, arrange your open windows. Switching apps leaves your layout alone.'}>
+    {dock && <Row label="Connected setup" sub={displayKey || 'Refresh to detect displays.'}/>}
+    {Object.entries(mapped).map(([id,layout]) => {
+      const exists = layouts.some(l => l.name === layout)
+      return <Row label={dock && id === key ? 'This setup' : id} key={id}
+          sub={layout + (exists || loading ? '' : ' · Workspace missing')}>
+        <div className="btn-row">
+          <button className="btn" disabled={!exists} aria-label={'Apply workspace for '+id} onClick={async () => {
+            try { const n = await api.layoutApply(layout); setNotice(n ? 'Arranged ' + n + (n===1?' window':' windows') : 'Open a matching app first.') }
+            catch(e) { setNotice(String(e)) }
+          }}>Apply now</button>
+          <button className="quiet" aria-label={'Remove link for '+id} onClick={() => remove(id)}>Remove</button>
+        </div>
+      </Row>
+    })}
+    {layouts.length ? <form className="row rule-form auto-link" onSubmit={save}>
+      {!dock && <input aria-label="Trigger app" list="open-apps" placeholder="App, e.g. Code.exe" maxLength={255} value={app} onChange={e => setApp(e.target.value)}/>}
+      <select aria-label={dock ? 'Display workspace' : 'App workspace'} value={name} onChange={e => setName(e.target.value)}>
+        <option value="">Choose workspace</option>
+        {layouts.map(l => <option key={l.name} value={l.name}>{l.name}</option>)}
+      </select>
+      <button className="btn primary" type="submit" disabled={!key || !name || (!dock && !validApp)}>
+        {mapped[key] ? 'Update link' : dock ? 'Link displays' : 'Link app'}
+      </button>
+      {!dock && key && !validApp && <small>Use an app name ending in .exe, without a folder path.</small>}
+    </form> : !loading && <Row label="Save a layout in Workspaces first."/>}
+    {notice && <p className="rail-note" role="status">{notice}</p>}
+  </Section>
+}
+
+
 function Rules({ settings, update }) {
   const [apps, setApps] = useState([])
   const [draft, setDraft] = useState({ app: '', action: 'float', value: 50 })
@@ -1381,6 +1425,7 @@ function Rules({ settings, update }) {
   return (
     <>
 
+      <WorkspaceLinks settings={settings} update={update} />
       <Section title="Your rules">
         {settings.rules.length === 0 && <div className="row empty">No rules yet.</div>}
         {settings.rules.map((r) => (
@@ -1396,7 +1441,7 @@ function Rules({ settings, update }) {
           </div>
         ))}
       </Section>
-      <Section title="Add a rule">
+      <Section title="Add a rule" hint="Adaptive width uses 67%, 50% or 33% of the available space on small, regular or wide screens.">
         {exes.length > 0 && (
           <div className="row app-chips" aria-label="Open apps">
             {exes.map((x) => (
@@ -1417,8 +1462,9 @@ function Rules({ settings, update }) {
           <button className="btn" type="submit">Add rule</button>
         </form>
       </Section>
-      <Section title="Already automatic" hint="These never go into the strip. They float on top, where they opened.">
+      <Section title="Compatibility" hint="Some windows keep their original position.">
         <ul className="plain">
+          <li>Photoshop, Premiere Pro and After Effects may not tile reliably. Custom panels can stay outside the strip.</li>
           <li><b>Dialogs</b>: file pickers, properties, message boxes.</li>
           <li><b>Popups</b> without a title bar or resizable frame, like splash screens and previews.</li>
           <li><b>Fixed-size windows</b> you can't resize.</li>
@@ -1430,7 +1476,18 @@ function Rules({ settings, update }) {
   )
 }
 
-function Displays({ settings, report, update }) {
+function Displays({ settings, report: initial, update }) {
+  const [live, setLive] = useState(null)
+  const report = live || initial
+  useEffect(() => {
+    let alive = true
+    const read = () => {
+      if (!document.hidden) api.getState().then(s => { if (alive) setLive(s.report) }).catch(() => {})
+    }
+    read()
+    const timer = setInterval(read, 3500)
+    return () => { alive = false; clearInterval(timer) }
+  }, [])
   const off = new Set(settings.disabledDisplays)
   return (
     <>
@@ -1447,6 +1504,7 @@ function Displays({ settings, report, update }) {
         ))}
       </Section>
       <p className="hint">Send the focused window to the next display with Ctrl+Alt+N, or drag it there.</p>
+      <WorkspaceLinks key={report.displayKey} displayKey={report.displayKey || ''} settings={settings} update={update} />
       <DisplayProfiles />
     </>
   )
@@ -1459,7 +1517,7 @@ function DisplayProfiles() {
   const load = () => api.layoutsList().then((l) => setProfiles(l.filter((x) => x.name.startsWith('display profile')))).catch(() => {})
   useEffect(() => { load() }, [])
   return (
-    <Section title="Display profiles (beta)" hint="Remember how your windows are arranged for the screens connected now. When you plug the same screens in again, Strider puts everything back. Beta: tested on one display only.">
+    <Section title="Display profiles (beta)" hint="Remember this resolution set as a fallback when no workspace is linked. Multi-monitor behavior may vary by dock.">
       <Row label="Remember this arrangement for this display setup" sub={msg || 'Saved like a layout; Ctrl+Alt+U undoes it when it is applied.'}>
         <button className="btn primary" onClick={async () => {
           try { const n = await api.saveDisplayProfile(); setMsg(`Saved as "${n}"`); load() } catch (e) { setMsg(String(e)) }
@@ -1484,6 +1542,14 @@ function About({ boot, report, setStatus }) {
           <div className="about-name">Strider <span className="about-version">{boot.version}</span></div>
         </div>
       </div>
+      <Section title="Microsoft Store">
+        <Row label={boot.packaged ? "Microsoft Store package" : "Development preview"} sub="Windows manages purchases and updates. Automatic updates follow your Microsoft Store preferences.">
+          <div className="btn-row">
+            <button className="btn" onClick={() => api.storeHelp('updates').catch(e => setStatus(String(e)))}>Open updates</button>
+            <button className="btn" onClick={() => api.storeHelp('privacy').catch(e => setStatus(String(e)))}>Privacy</button>
+          </div>
+        </Row>
+      </Section>
       <Section title="Status">
         <Row label="Version"><span className="mono">{boot.version}</span></Row>
         <Row label="Main display"><span className="mono">{report.monitor}</span></Row>
@@ -1496,7 +1562,7 @@ function About({ boot, report, setStatus }) {
         <Row label="Action names" sub="As listed in Shortcuts, e.g. focus-left, width-up, bento, pop-out-all, next-display." />
       </Section>
       <Section title="Help">
-        <Row label="Contact support" sub={<>Questions, licence help or a bug: <a className="mono small" href="mailto:strider.support@gmail.com" onClick={(e) => { e.preventDefault(); api.openSupport('feedback').catch((err) => setStatus(String(err))) }}>strider.support@gmail.com</a></>}>
+        <Row label="Contact support" sub={<>Questions or feedback at <a className="mono small" href="mailto:strider.support@gmail.com" onClick={(e) => { e.preventDefault(); api.openSupport('feedback').catch((err) => setStatus(String(err))) }}>strider.support@gmail.com</a></>}>
           <button className="btn" onClick={() => api.openSupport('feedback').catch((err) => setStatus(String(err)))}><Mail size={15} aria-hidden /> Email</button>
         </Row>
         <Row label="Report a bug" sub="Opens an email with Strider's version filled in.">
@@ -1511,102 +1577,6 @@ function About({ boot, report, setStatus }) {
           }}>Bring back</button>
         </Row>
       </Section>
-    </>
-  )
-}
-
-function License({ license, setLicense, setStatus }) {
-  const [key, setKey] = useState('')
-  const [busy, setBusy] = useState('')
-  const [err, setErr] = useState('')
-  const s = license.status
-
-  async function run(kind, fn) {
-    setBusy(kind)
-    setErr('')
-    try {
-      const next = await fn()
-      setLicense(next)
-      return next
-    } catch (e) {
-      setErr(String(e))
-    } finally {
-      setBusy('')
-    }
-  }
-
-  const headline = {
-    trial: `Free trial: ${s.daysLeft} day${s.daysLeft === 1 ? '' : 's'} left`,
-    expired: 'Your free trial has ended',
-    licensed: 'Licensed. Thank you!',
-    checkOverdue: 'Your licence needs a check',
-  }[s.state]
-  const detail = {
-    trial: `Every feature is unlocked for ${license.trialDays} days. After that, a one-time licence keeps Strider tiling.`,
-    expired: 'Tiling is paused and your windows are back where they were. Buy a licence or enter your key to carry on.',
-    licensed: `Key ${s.keyHint} is active on this PC.${s.offlineDaysLeft < 14 ? ` Works offline for ${s.offlineDaysLeft} more day${s.offlineDaysLeft === 1 ? '' : 's'}.` : ''}`,
-    checkOverdue: `Key ${s.keyHint} hasn't been checked online for 14 days. Connect to the internet and press Check now.`,
-  }[s.state]
-  const used = s.state === 'trial' ? Math.min(1, Math.max(0, 1 - s.daysLeft / license.trialDays)) : 1
-
-  return (
-    <>
-      <header className="page-head">
-        <h2>Licence</h2>
-        <p>Try everything free for {license.trialDays} days, then buy once. No subscription.</p>
-      </header>
-
-      <div className={`license-card ${s.state}`} data-testid="license-state" data-state={s.state}>
-        <div className="license-headline">{headline}</div>
-        <div className="license-detail">{detail}</div>
-        {s.state === 'trial' && (
-          <div className="trial-bar" aria-hidden><motion.div className="trial-fill" initial={{ width: 0 }} animate={{ width: `${used * 100}%` }} /></div>
-        )}
-        {s.state === 'checkOverdue' && (
-          <button className="btn primary" disabled={busy !== ''} onClick={() => run('check', api.licenseRefresh).then((n) => n && setStatus(n.allowed ? 'Licence checked' : 'Still couldn\'t check'))}>
-            {busy === 'check' ? 'Checking…' : 'Check now'}
-          </button>
-        )}
-      </div>
-
-      {s.state !== 'licensed' && (
-        <Section title="Buy Strider" hint="One licence for one PC, yours to keep, with free updates for every version 2 release.">
-          <Row label={<span className="price-now">{license.price} USD</span>} sub="One-time payment">
-            <button className="btn primary" onClick={() => api.openCheckout().catch((e) => setErr(String(e)))}>Buy Strider</button>
-          </Row>
-        </Section>
-      )}
-
-      {s.state !== 'licensed' && (
-        <Section title="Enter licence key" hint="Your key is in the receipt email from the checkout.">
-          <form className="row key-form" onSubmit={(e) => {
-            e.preventDefault()
-            if (key.trim()) run('activate', () => api.licenseActivate(key.trim())).then((n) => n && (setKey(''), setStatus('Licence activated')))
-          }}>
-            <input className="key-input" value={key} onChange={(e) => setKey(e.target.value)} placeholder="XXXX-XXXX-XXXX-XXXX" aria-label="Licence key" spellCheck={false} autoComplete="off" />
-            <button className="btn primary" type="submit" disabled={busy !== '' || !key.trim()}>{busy === 'activate' ? 'Activating…' : 'Activate'}</button>
-          </form>
-        </Section>
-      )}
-
-      {err && <p className="form-error" role="alert">{err}</p>}
-
-      {(s.state === 'licensed' || s.state === 'checkOverdue') && (
-        <Section title="This PC">
-          <Row label="Move licence to another PC" sub="Frees this PC's activation. Strider goes back to the trial clock here.">
-            <button className="btn" disabled={busy !== ''} onClick={() => run('deactivate', api.licenseDeactivate).then((n) => n && setStatus('Licence removed from this PC'))}>
-              {busy === 'deactivate' ? 'Removing…' : 'Deactivate'}
-            </button>
-          </Row>
-        </Section>
-      )}
-
-      <Section title="Help">
-        <Row label="Licence trouble?" sub={<>Email <a className="mono small" href={`mailto:${license.supportEmail}`} onClick={(e) => { e.preventDefault(); api.openSupport('licence').catch((err) => setErr(String(err))) }}>{license.supportEmail}</a>, usually answered within a day.</>}>
-          <button className="btn" onClick={() => api.openSupport('licence').catch((e) => setErr(String(e)))}><Mail size={15} aria-hidden /> Email</button>
-        </Row>
-      </Section>
-      {license.provider === 'mock' && <p className="hint">Test build: the store isn't connected yet. Keys starting STRIDER-TEST-VALID activate.</p>}
     </>
   )
 }
