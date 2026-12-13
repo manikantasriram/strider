@@ -21,7 +21,7 @@ use strider_platform::host::{Host, QuitHandle};
 use strider_platform::{console, dpi, events};
 
 pub use anim::AnimMode;
-pub const SUPPORT_EMAIL: &str = "strider.support@gmail.com";
+pub use strider_platform::package::{Destination, SUPPORT_EMAIL};
 pub use rescue::rescue_offscreen;
 pub use settings::{Combo, Rule, Settings, key_names};
 pub use strider_layout::layout::Align;

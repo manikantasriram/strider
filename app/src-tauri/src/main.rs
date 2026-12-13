@@ -17,7 +17,7 @@ use std::sync::Mutex;
 
 use serde::Serialize;
 use strider_core::{
-    Action, Command, CoreHandle, Options, Report, SUPPORT_EMAIL, Settings,
+    Action, Command, CoreHandle, Options, Report, Destination, Settings,
     key_names,
 };
 use tauri::menu::{MenuBuilder, MenuItem, MenuItemBuilder, Submenu, SubmenuBuilder};
@@ -41,21 +41,12 @@ fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
     m.lock().unwrap_or_else(|e| e.into_inner())
 }
 
-/// Open a fixed address in the default browser (or mail app).
-fn open_external(url: &str) -> Result<(), String> {
-    std::process::Command::new("rundll32")
-        .args(["url.dll,FileProtocolHandler", url])
-        .spawn()
-        .map(|_| ())
-        .map_err(|e| format!("couldn't open the browser: {e}"))
-}
-
 /// Only known links can leave the WebView.
 #[tauri::command]
 fn open_store_help(page: String) -> Result<(), String> {
     match page.as_str() {
-        "updates" => open_external("ms-windows-store://downloadsandupdates"),
-        "privacy" => open_external("https://striderwm.vercel.app/privacy/"),
+        "updates" => Destination::StoreUpdates.open(),
+        "privacy" => Destination::Privacy.open(),
         _ => Err("Unknown destination.".into()),
     }
 }
@@ -64,14 +55,10 @@ fn open_store_help(page: String) -> Result<(), String> {
 /// page goes into the link.
 #[tauri::command]
 fn open_support(topic: String) -> Result<(), String> {
-    let subject = match topic.as_str() {
-        "bug" => "Strider%20bug%20report",
-        _ => "Strider%20feedback",
-    };
-    open_external(&format!(
-        "mailto:{SUPPORT_EMAIL}?subject={subject}%20({})",
-        env!("CARGO_PKG_VERSION")
-    ))
+    match topic.as_str() {
+        "bug" => Destination::ReportBug.open(),
+        _ => Destination::Feedback.open(),
+    }
 }
 
 #[derive(Serialize)]
@@ -448,7 +435,7 @@ fn touchpad_status() -> TouchpadStatus {
 /// three- and four-finger swipes can be set to "Nothing".
 #[tauri::command]
 fn open_touchpad_settings() -> Result<(), String> {
-    open_external("ms-settings:devices-touchpad")
+    Destination::Touchpad.open()
 }
 
 /// Actions the Windows page may run on one window.
@@ -711,6 +698,13 @@ mod tests {
 
     fn args(v: &[&str]) -> Vec<String> {
         v.iter().map(|s| s.to_string()).collect()
+    }
+
+    #[test]
+    fn reject_unknown_windows_links() {
+        for page in ["", "https://example.org", "updates?x", "file:example", "privacy\0"] {
+            assert!(open_store_help(page.into()).is_err());
+        }
     }
 
     #[test]

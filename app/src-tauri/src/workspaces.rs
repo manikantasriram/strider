@@ -193,5 +193,9 @@ fn executable_names_are_exact_and_never_commands() {
     for (name,_,relative) in CATALOG {
         assert!(PathBuf::from(relative).file_name().unwrap().to_string_lossy().eq_ignore_ascii_case(name));
         assert!(!relative.contains(".."));
+        assert!(name.ends_with(".exe"));
+        assert!(!matches!(*name, "cmd.exe" | "powershell.exe" | "pwsh.exe" | "wscript.exe"
+            | "cscript.exe" | "bash.exe" | "wsl.exe" | "rundll32.exe" | "mshta.exe"));
+        assert!(!PathBuf::from(relative).is_absolute());
     }
 }

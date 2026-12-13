@@ -13,6 +13,67 @@ use windows::Win32::Foundation::{ERROR_INSUFFICIENT_BUFFER, ERROR_SUCCESS};
 use windows::core::{PCWSTR, PWSTR};
 use windows::core::HSTRING;
 
+/// All outbound links in the app. A webview cannot pass a path, command,
+/// executable or arbitrary URL to the Windows shell.
+#[derive(Clone, Copy)]
+pub enum Destination {
+    StoreUpdates,
+    Privacy,
+    Touchpad,
+    ReportBug,
+    Feedback,
+}
+pub const SUPPORT_EMAIL: &str = "strider.support@gmail.com";
+
+impl Destination {
+    fn url(self) -> String {
+        match self {
+            Self::StoreUpdates => "ms-windows-store://downloadsandupdates".into(),
+            Self::Privacy => "https://striderwm.vercel.app/privacy/".into(),
+            Self::Touchpad => "ms-settings:devices-touchpad".into(),
+            Self::ReportBug | Self::Feedback => {
+                let topic = if matches!(self, Self::ReportBug) {
+                    "Strider%20bug%20report"
+                } else {
+                    "Strider%20feedback"
+                };
+                format!("mailto:{SUPPORT_EMAIL}?subject={topic}%20({})", env!("CARGO_PKG_VERSION"))
+            }
+        }
+    }
+
+    pub fn open(self) -> Result<(), String> {
+        use windows::Win32::UI::{Shell::ShellExecuteW, WindowsAndMessaging::SW_SHOWNORMAL};
+        use windows::core::w;
+        let url = HSTRING::from(self.url().as_str());
+        // SAFETY: both UTF-16 strings live through this synchronous call.
+        // No parameters, verb from the webview, or command interpreter.
+        let status = unsafe {
+            ShellExecuteW(None, w!("open"), &url, PCWSTR::null(), PCWSTR::null(), SW_SHOWNORMAL)
+        };
+        if status.0 as isize > 32 {
+            Ok(())
+        } else {
+            Err("Windows could not open this link. Check your default apps.".into())
+        }
+    }
+}
+
+#[test]
+fn destinations_are_fixed_windows_links() {
+    use Destination::*;
+    assert_eq!(Privacy.url(), "https://striderwm.vercel.app/privacy/");
+    assert_eq!(StoreUpdates.url(), "ms-windows-store://downloadsandupdates");
+    assert_eq!(Touchpad.url(), "ms-settings:devices-touchpad");
+    for dest in [ReportBug, Feedback] {
+        let url = dest.url();
+        assert!(url.starts_with("mailto:strider.support@gmail.com?subject=Strider%20"));
+        assert!(url.ends_with(&format!("({})", env!("CARGO_PKG_VERSION"))));
+        assert!(!url.contains('&'));
+    }
+    assert_ne!(ReportBug.url(), Feedback.url());
+}
+
 /// The startup task id in the package manifest.
 pub const STARTUP_TASK_ID: &str = "StriderStartup";
 
