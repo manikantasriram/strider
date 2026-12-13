@@ -1,27 +1,9 @@
-import type { Metadata } from 'next';
-import { Footer, Header } from '../components/Chrome';
-import { LicenceKey } from './LicenceKey';
+import { LegalPage } from '../components/Chrome';
+export const metadata = { title: 'Earlier Strider orders', robots: {index:false, follow:false} };
 
-// Where the checkout sends buyers back to. The licence key arrives in the
-// address (?license_key=...&status=succeeded) and is shown by LicenceKey in
-// the browser only: it is never sent anywhere from this page.
-export const metadata: Metadata = {
-  title: 'Thank you',
-  description: 'Your Strider licence key and how to activate it.',
-  robots: { index: false, follow: false },
-  alternates: { canonical: '/thanks/' },
-};
-
-export default function Thanks() {
-  return (
-    <>
-      <Header />
-      <main id="main" className="doc">
-        <div className="wrap" style={{ maxWidth: 780 }}>
-          <LicenceKey />
-        </div>
-      </main>
-      <Footer />
-    </>
-  );
+export default function EarlierOrders() {
+  return <LegalPage title="Looking for your receipt?">
+    <p>For a purchase made before the Microsoft Store edition, check your original receipt email. <a href="/support/#previous">Get help with an earlier order</a>.</p>
+    <p>This page cannot verify a payment. Check your Microsoft account order history for Store purchases.</p>
+  </LegalPage>;
 }

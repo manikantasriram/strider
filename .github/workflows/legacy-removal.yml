@@ -1,0 +1,30 @@
+name: Check removal of the previous Windows release
+on:
+  workflow_dispatch:
+  push:
+    branches: [develop]
+    paths: ['scripts/test-legacy-removal.ps1', '.github/workflows/legacy-removal.yml']
+permissions:
+  contents: read
+jobs:
+  remove:
+    runs-on: windows-latest
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          ref: 982e3282b5da343c052cb170bad80ff569f5feb7
+          persist-credentials: false
+          path: archived
+          sparse-checkout-cone-mode: false
+          sparse-checkout: /site/public/downloads/Strider_2.0.9_x64-setup.exe
+      - name: Verify archived installer and test removal on a clean CI desktop
+        shell: powershell
+        run: |
+          $dir = Resolve-Path archived\site\public\downloads
+          $installer = Join-Path $dir 'Strider_2.0.9_x64-setup.exe'
+          if ((Get-FileHash $installer).Hash -ne '460a2fdac569260714f46ea7e5b725c20a42f4bc885aba2d10aa16a1b598f057') { throw 'Unexpected installer' }
+          ./scripts/test-legacy-removal.ps1 -Build $dir

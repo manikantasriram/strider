@@ -27,7 +27,7 @@ export default function FeatureLanding({ route }: { route: Route }) {
               <p>{text}</p>
             </section>
           ))}
-          <p><a href="/#play">Try the interactive preview</a> · <a href="/#pricing">See pricing and trial terms</a></p>
+          <p><a href="/#play">Try the interactive preview</a> · <a href="/#pricing">See Store pricing and compatibility</a></p>
           <div className="cta-row">
             <DownloadButtons />
             <a className="btn" href="/guide/">Read the user guide</a>

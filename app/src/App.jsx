@@ -1380,7 +1380,7 @@ function WorkspaceLinks({ settings, update, displayKey }) {
       return <Row label={dock && id === key ? 'This setup' : id} key={id}
           sub={layout + (exists || loading ? '' : ' · Workspace missing')}>
         <div className="btn-row">
-          <button className="btn" disabled={!exists} aria-label={'Apply workspace for '+id} onClick={async () => {
+          <button className="btn" disabled={!exists} aria-label={'Apply now for '+id} onClick={async () => {
             try { const n = await api.layoutApply(layout); setNotice(n ? 'Arranged ' + n + (n===1?' window':' windows') : 'Open a matching app first.') }
             catch(e) { setNotice(String(e)) }
           }}>Apply now</button>

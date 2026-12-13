@@ -5,8 +5,9 @@ import Studio from './components/Studio';
 import KeyStage from './components/KeyStage';
 import WorkspacePreview from './components/WorkspacePreview';
 import SendToPC from './components/SendToPC';
-import { ArrowDownToLine, ArrowUpRight, Check, Monitor, Play } from 'lucide-react';
+import { ArrowUpRight, Check, Monitor, Play } from 'lucide-react';
 import './studio.css';
+import './store.css';
 
 import { existsSync } from 'node:fs';
 import LaunchActions from './components/LaunchActions';
@@ -17,7 +18,7 @@ import Keys from './components/Keys';
 import StriderPricing from './components/StriderPricing';
 import { landingPages } from './landing-pages';
 
-import { APP_VERSION, CHECKOUT_URL, DOWNLOAD_URL, SUPPORT_EMAIL, VIDEO_SRC, VIDEO_POSTER, PRICE, TRIAL_DAYS } from './site';
+import { APP_VERSION, STORE_STATUS, STORE_URL, SUPPORT_EMAIL, VIDEO_SRC, VIDEO_POSTER, PRICE } from './site';
 
 const FAQ: { q: string; a: React.ReactNode }[] = [
   {
@@ -30,16 +31,8 @@ const FAQ: { q: string; a: React.ReactNode }[] = [
     ),
   },
   {
-    q: 'How do I download and activate Strider?',
-    a: (
-      <p>
-        Download the Windows installer to start your 14-day trial. To keep using Strider, buy a licence from Dodo Payments and enter the key from your receipt under Settings → Licence.
-      </p>
-    ),
-  },
-  {
-    q: 'How many PCs can I use one licence on?',
-    a: <p>One PC at a time. If you get a new PC, deactivate Strider on the old one in its settings and activate it on the new one, or email support and we will free it for you.</p>,
+    q: 'I have an earlier version. Do I need to pay again?',
+    a: <p>Keep your existing receipt and contact <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a> before buying. Previous purchases do not automatically appear in a Microsoft account.</p>,
   },
   {
     q: 'Do the shortcuts clash with my other apps?',
@@ -58,7 +51,7 @@ const FAQ: { q: string; a: React.ReactNode }[] = [
     q: 'Does Strider collect any data?',
     a: (
       <p>
-        The desktop app has no usage analytics or tracking. It contacts Dodo Payments for licence activation and checks. The <a href="/privacy/">privacy policy</a> has the details.
+        The desktop app has no usage analytics or tracking. The Store edition keeps your layouts on your PC. Microsoft handles purchase and delivery. The <a href="/privacy/">privacy policy</a> has the details.
       </p>
     ),
   },
@@ -66,8 +59,7 @@ const FAQ: { q: string; a: React.ReactNode }[] = [
     q: 'Can I get a refund?',
     a: (
       <p>
-        Yes. If Strider is not right for you, email <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a> within 14 days of buying for a full refund.
-        See <a href="/terms/">terms and refunds</a>.
+        Microsoft handles refund requests for Store purchases. Check your Microsoft order history for eligibility. See <a href="/terms/">purchase terms</a>.
       </p>
     ),
   },
@@ -91,19 +83,19 @@ export default function Home() {
         <section className="intro-stage" aria-labelledby="hero-title">
           <div className="hero-grid wrap">
           <div className="intro-copy">
-            <a className="release-link" href="/release-notes/"><span>v{APP_VERSION}</span> Full screen &amp; Quick restore <ArrowUpRight size={15} aria-hidden/></a>
+            <a className="release-link" href="/release-notes/"><span>v{APP_VERSION}</span> Automatic workspaces <ArrowUpRight size={15} aria-hidden/></a>
             <h1 id="hero-title">Your desk. <span>One shortcut.</span></h1>
-            <p>Strider is a scrolling window manager for Windows. Pair your editor with a preview, save the layout and press CapsLock+L to bring it back tomorrow.</p>
+            <p>Strider is a scrolling window manager for Windows. Link a layout to your editor or desk display. Strider puts the windows you already have open back in place.</p>
             <div className="intro-links">
-              <a href={DOWNLOAD_URL} download className="btn btn-primary"><ArrowDownToLine aria-hidden/> Download for Windows</a>
+              <a href="#pricing" className="btn btn-primary"><Monitor aria-hidden/> {STORE_STATUS}</a>
               <a className="btn" href="#play"><Play aria-hidden/> Try the demo</a>
             </div>
-            <div className="fineprint">{TRIAL_DAYS} days free · No card required · <a href="#pricing">${PRICE} once</a></div>
+            <div className="fineprint">{STORE_URL ? 'One-time purchase' : <>Planned price · ${PRICE} USD once</>} · <a href="/install/#compatibility">Check app compatibility</a></div>
             <SendToPC />
           </div>
           <KeyStage />
           </div>
-          <div className="safety-row wrap"><span><Monitor aria-hidden/>Windows 10 &amp; 11 x64</span><span><Check aria-hidden/>No admin rights</span><span><Check aria-hidden/>Restores on quit</span><a href="/guide/#install">Unsigned installer · Verify SHA-256</a></div>
+          <div className="safety-row wrap"><span><Monitor aria-hidden/>Windows 10 &amp; 11 x64</span><span><Check aria-hidden/>No admin rights</span><span><Check aria-hidden/>Restores on quit</span><a href="/install/#compatibility">Adobe app limitations</a></div>
         </section>
         <section id="how" className="band story" aria-labelledby="how-title">
           <div className="wrap">
@@ -134,7 +126,7 @@ export default function Home() {
             <div className="desk-frame">
               <StripDemo />
             </div>
-            <LaunchActions downloadUrl={DOWNLOAD_URL} checkoutUrl={CHECKOUT_URL} location="demo" />
+            <LaunchActions location="demo" />
           </div>
         </section>
 
@@ -154,8 +146,8 @@ export default function Home() {
         <section id="pricing" aria-labelledby="pricing-title">
           <div className="wrap pricing-wrap">
             <div className="section-head">
-              <h2 id="pricing-title">Try it free. Buy it once.</h2>
-              <p className="lede">Use every feature for 14 days. No card, no automatic charge, no subscription.</p>
+              <h2 id="pricing-title">One purchase. Your whole workspace.</h2>
+              <p className="lede">Explore the browser demo before buying. The desktop app has no subscription or trial.</p>
             </div>
             <StriderPricing />
           </div>
@@ -203,7 +195,7 @@ export default function Home() {
             <p className="lede">
               Start with two open apps. Pair them in Home.
             </p>
-            <LaunchActions downloadUrl={DOWNLOAD_URL} checkoutUrl={CHECKOUT_URL} location="closing" />
+            <LaunchActions location="closing" />
           </div>
         </section>
       </main>

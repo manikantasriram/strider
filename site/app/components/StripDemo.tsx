@@ -918,7 +918,7 @@ function AppBody({ kind }: { kind: AppKind }) {
     case 'terminal':
       return (
         <div className="body terminal">
-          {['cargo build --release', 'Compiling strider v2.0.0', 'Finished release', 'npm run dev', 'Ready on port 3000', '▍'].map((t, i) => (
+          {['cargo build --release', 'Compiling strider v1.0.0', 'Finished release', 'npm run dev', 'Ready on port 3000', '▍'].map((t, i) => (
             <span key={i} className={i % 3 === 0 ? 'cmd' : ''}>
               {i % 3 === 0 ? '> ' : ''}
               {t}

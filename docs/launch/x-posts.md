@@ -31,4 +31,4 @@ https://striderwm.vercel.app/
 
 11. I write most of Strider in Rust. The Windows integration uses documented Win32 APIs to move windows. Here’s a short clip of a terminal and editor gliding into place.
 
-12. Strider is ready to try on Windows 10 and 11. I’d particularly like feedback on ultrawide displays and apps that open a lot of dialogs. There’s a 14-day trial. https://striderwm.vercel.app/
+12. Try the Strider browser demo ahead of the Windows Store release. I’d particularly like feedback on ultrawide displays and apps that open a lot of dialogs. There’s a 14-day trial. https://striderwm.vercel.app/

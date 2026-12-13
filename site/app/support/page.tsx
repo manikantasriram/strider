@@ -3,77 +3,26 @@ import { LegalPage } from '../components/Chrome';
 import { SUPPORT_EMAIL } from '../site';
 
 export const metadata: Metadata = {
-  title: 'Support',
-  description: 'Get help with Strider installation, licence activation, shortcuts, and windows that need restoring.',
+  title: 'Strider support and uninstall help',
+  description: 'Fix common tiling and shortcut issues, uninstall Strider or get help with an earlier purchase.',
   alternates: { canonical: '/support/' },
 };
-
-const mail = <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>;
-
 export default function Support() {
-  return (
-    <LegalPage
-      title="Support"
-      intro={
-        <>
-          Email {mail} and the developer will reply, usually within a day. Most questions are answered below or in the{' '}
-          <a href="/guide/">user guide</a>.
-        </>
-      }
-    >
-      <h2>Quick fixes</h2>
-      <table>
-        <thead>
-          <tr>
-            <th scope="col">Problem</th>
-            <th scope="col">What to do</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr>
-            <td>A window disappeared</td>
-            <td>Right-click the tray icon and choose Bring back off-screen windows. Quitting Strider also puts every window back.</td>
-          </tr>
-          <tr>
-            <td>A shortcut does nothing</td>
-            <td>Shortcuts shows any shortcut another app has taken. Pick another, or use the CapsLock version.</td>
-          </tr>
-          <tr>
-            <td>I need Caps Lock as it was</td>
-            <td>Use Shift+CapsLock, or turn the CapsLock shortcuts off in Shortcuts.</td>
-          </tr>
-          <tr>
-            <td>An app won’t sit in the strip properly</td>
-            <td>Automation → Rules: make it always float, or give it a fixed width.</td>
-          </tr>
-          <tr>
-            <td>Strider stopped arranging windows</td>
-            <td>Check the tray menu isn’t on Paused, and that Settings → Licence shows an active trial or licence.</td>
-          </tr>
-          <tr>
-            <td>Strider closed by itself</td>
-            <td>
-              Start it again from the Start menu; your windows were put back first. Then email {mail} with the file{' '}
-              <code>%APPDATA%\Strider\crash.log</code>, which says where it happened.
-            </td>
-          </tr>
-        </tbody>
-      </table>
-
-      <h2>Licences</h2>
-      <ul>
-        <li>Your licence key is in the receipt email from the checkout. Paste it into Settings → Licence and press Activate.</li>
-        <li>A licence is for one PC at a time. To move it, press Deactivate on the old PC first, or email us and we will free it.</li>
-        <li>
-          Refunds: email {mail} within 14 days of buying. See <a href="/terms/">terms and refunds</a>.
-        </li>
-      </ul>
-
-      <h2>Reporting a bug</h2>
-      <p>
-        In Strider, open Settings → About and press Report. It opens an email with your Strider version filled in. Say what you did, what you
-        expected and what happened instead. A screenshot helps.
-      </p>
-    </LegalPage>
-  );
+  return <LegalPage title="Strider support" intro="Start with the symptom you see.">
+    <h2>One app won’t move</h2>
+    <p>Check that tiling is active and the display is enabled in Automation. Try another resizable window. Photoshop, Premiere Pro and After Effects have reported tiling problems. <a href="/install/#compatibility">Review known limitations</a>.</p>
+    <h2>A shortcut doesn’t work</h2>
+    <p>Open Shortcuts, search for the action and check for a conflict. Select a different combination if Windows or another app has reserved it. Shift+CapsLock still toggles capitalization.</p>
+    <h2>Recover a missing window</h2>
+    <p>Choose Bring back off-screen windows from the tray menu. Choose Pause tiling to restore the original positions. Save any open work before removing the app.</p>
+    <h2 id="uninstall">Uninstall Strider</h2>
+    <p>From the tray menu, choose Quit Strider. For the Store edition, open Windows Settings → Apps → Installed apps (Apps &amp; features on Windows 10), select Strider and choose Uninstall.</p>
+    <h3>Older installer says “Insufficient permissions to close Strider”</h3>
+    <p>The older installer uses Windows Restart Manager. If the error persists after quitting, check Task Manager → Details for strider-app.exe under your Windows account. Closing the Settings window leaves the tray app running.</p>
+    <p>If the app is already closed and removal still fails, contact support with the version and a screenshot of Show details. Avoid deleting your settings or ending unrelated Windows processes. The Store edition uses Windows package removal instead of the older uninstaller.</p>
+    <h2 id="previous">Earlier purchases</h2>
+    <p>Keep your receipt. A purchase made before the Store edition does not automatically transfer to your Microsoft account. Contact support before buying again. Include the order reference only. Never send a full key, password or card details.</p>
+    <h2>Talk to the developer</h2>
+    <p>Email <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a> with your Windows and Strider versions, display scaling and steps to reproduce. Blur window titles, account details and private files in screenshots.</p>
+  </LegalPage>;
 }

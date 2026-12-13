@@ -1,26 +1,28 @@
 import type { Metadata } from 'next';
 import { LegalPage } from '../components/Chrome';
-import { APP_VERSION, DOWNLOAD_URL, TRIAL_DAYS, PRICE } from '../site';
+import { Compatibility } from '../components/StriderPricing';
+import { STORE_STATUS, STORE_URL, PRICE } from '../site';
+import '../store.css';
 
 export const metadata: Metadata = {
-  title: 'Install Strider and set up Quick Pair',
-  description: 'Verify the Windows installer and arrange your first two windows.',
-  robots: { index: false, follow: true },
+  title: 'Strider for Windows · Microsoft Store and app compatibility',
+  description: 'Check Windows requirements, known limitations for Adobe creative apps and Microsoft Store availability before buying Strider.',
   alternates: { canonical: '/install/' },
 };
 
 export default function Install() {
-  return <LegalPage title="Set up your first pair" intro="Look for the Strider installer in your browser’s Downloads list. If it didn’t start, use the link below.">
-    <div className="cta-row"><a className="btn btn-primary" href={DOWNLOAD_URL} download>Download v{APP_VERSION} again</a>
-      <a className="btn" href="/guide/#install">Installation help</a></div>
-    <h2>1. Check the installer</h2>
-    <p>Use a Windows 10 (1809 or newer) or Windows 11 x64 PC. The installer is unsigned, so Windows may show a SmartScreen warning. Check the file against the <a href="/downloads/SHA256SUMS.txt">published SHA-256</a>. If the values differ, stop and <a href="/support/">contact support</a>.</p>
-    <p>From your Downloads folder, run this in PowerShell.</p>
-    <pre style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}><code>{'Get-FileHash .\\Strider_'+APP_VERSION+'_x64-setup.exe -Algorithm SHA256'}</code></pre>
-    <h2>2. Start with two apps</h2>
-    <p>Run the verified installer. Open a browser and a document on the same monitor. Find Strider in the system tray and open Home. Start in Strip mode with both windows unpinned.</p>
-    <h2>3. Make room for your work</h2>
-    <p>Choose the document on the left and the browser on the right. Choose Wide left and click Pair windows. Press Ctrl+Alt+U to undo with the default shortcuts, or <a href="/guides/save-window-layouts/">save this arrangement</a> under Workspaces.</p>
-    <p>All features are free for {TRIAL_DAYS} days from first launch. There’s no automatic charge. <a href="/#pricing">Keep using Strider for ${PRICE} once.</a></p>
+  return <LegalPage title={STORE_STATUS} intro="Strider 1.0 · Windows x64">
+    <p>{STORE_URL ? 'Microsoft Store shows the price for your region and handles installation.' :
+      <>The Store edition is in preparation. The planned price is ${PRICE} USD once. Purchases and installation will open after publication.</>}</p>
+    <Compatibility />
+    <h2>What you need</h2>
+    <p>Windows 10 version 2004 (build 19041) or later, or Windows 11, on an x64 PC. Strider uses Microsoft Edge WebView2 Runtime for Settings. Multi-monitor profiles are in beta.</p>
+    <div className="cta-row">
+      {STORE_URL && <a className="btn btn-primary" href={STORE_URL}>Get it from Microsoft Store</a>}
+      <a className={STORE_URL ? 'btn' : 'btn btn-primary'} href="/#demo">Try the browser demo</a>
+    </div>
+    <h2>After purchase</h2>
+    <p>Install from Microsoft Store, open Strider from Start, and choose two open apps in Home. Microsoft handles updates. Turn on startup only if you want Strider to run at sign-in.</p>
+    <p>Moving from an older version? <a href="/support/#previous">Read this before paying again.</a> For removal help, see <a href="/support/#uninstall">uninstalling Strider</a>.</p>
   </LegalPage>;
 }

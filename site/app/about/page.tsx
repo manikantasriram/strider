@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { LegalPage } from '../components/Chrome';
-import { AUTHOR, AUTHOR_URL, SUPPORT_EMAIL, TRIAL_DAYS } from '../site';
+import { AUTHOR, AUTHOR_URL, SUPPORT_EMAIL } from '../site';
 
 export const metadata: Metadata = {
   title: 'About',
@@ -37,7 +37,7 @@ export default function About() {
           other programs and never waits on a frozen app.
         </li>
         <li>
-          <strong>Your data stays on your PC.</strong> No analytics, no telemetry, no account. The app only goes online to check a licence key. See the{' '}
+          <strong>Your data stays on your PC.</strong> Strider uses no desktop analytics. Microsoft manages Store purchases and delivery. See the{' '}
           <a href="/privacy/">privacy policy</a>.
         </li>
         <li>
@@ -52,24 +52,8 @@ export default function About() {
         </li>
       </ul>
 
-      <h2>Fair pricing</h2>
-      <p>
-        Strider is free for {TRIAL_DAYS} days with every feature. After that, one payment buys a licence for one PC, with free updates for every
-        version 2 release. There is no subscription, and if it is not for you, you get a full refund within 14 days. Details are on the{' '}
-        <a href="/terms/">terms and refunds</a> page.
-      </p>
-
-      <h2>What is next</h2>
-      <ul>
-        <li>A short tour video of Strider on a real desktop.</li>
-        <li>Testing on more multi-display setups, so display profiles can leave beta.</li>
-        <li>Automatic updates from inside the app.</li>
-      </ul>
-      <p>
-        Ideas are welcome: tell us what would make Strider better at {' '}
-        <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>. Every release is listed in the <a href="/release-notes/">release notes</a>.
-      </p>
-
+      <h2>The Store edition</h2>
+      <p>Strider 1.0 is a one-time purchase through Microsoft Store. <a href="/install/">Check release status, requirements and compatibility</a> before buying.</p>
       <h2>Who makes it</h2>
       <p>
         Strider is designed and built by <a href={AUTHOR_URL}>{AUTHOR}</a>, an independent developer. There is no team of support agents: questions,
