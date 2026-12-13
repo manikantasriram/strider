@@ -1,6 +1,8 @@
 import type { Metadata } from 'next';
 import { LegalPage } from '../components/Chrome';
 import { SUPPORT_EMAIL } from '../site';
+import WindowsSettings from './WindowsSettings';
+import './support.css';
 
 export const metadata: Metadata = {
   title: 'Strider support and uninstall help',
@@ -16,18 +18,21 @@ export default function Support() {
     <h2>Recover a missing window</h2>
     <p>Choose Bring back off-screen windows from the tray menu. Choose Pause tiling to restore the original positions. Save any open work before removing the app.</p>
     <h2 id="uninstall">Uninstall Strider</h2>
-    <p>From the tray menu, choose Quit Strider. For the Store edition, open Windows Settings → Apps → Installed apps (Apps &amp; features on Windows 10), select Strider and choose Uninstall.</p>
-    <h3>Older installer says “Insufficient permissions to close Strider”</h3>
-    <p>The older installer uses Windows Restart Manager. If the error persists after quitting, check Task Manager → Details for strider-app.exe under your Windows account. Closing the Settings window leaves the tray app running.</p>
-    <p>For a standard 2.0.9 installation, this workaround passed a clean Windows test without a restart. Back up any layouts you want to keep. Skip these steps for Microsoft Store installs.</p>
-    <ol>
-      <li>Close the failed uninstall window. Quit Strider from the tray. Continue only if Task Manager shows no <code>strider-app.exe</code> running.</li>
-      <li>Open <code>%LOCALAPPDATA%\Strider</code> in File Explorer. Turn on File name extensions. Check that both <code>strider-app.exe</code> and <code>uninstall.exe</code> are present.</li>
-      <li>Rename only <code>strider-app.exe</code> to <code>strider-app.exe.previous</code>. If that name already exists or Windows blocks the rename, stop and contact support.</li>
-      <li>Retry Uninstall in Windows Settings → Apps. If it fails, close the uninstaller and rename the file back to <code>strider-app.exe</code>. Never overwrite another file.</li>
-      <li>After Windows confirms removal and Strider disappears from Installed apps, you can remove the single <code>strider-app.exe.previous</code> file you renamed if it remains.</li>
-    </ol>
-    <p>If the steps don’t match your installation or the error returns, send support your version and a screenshot of Show details. Leave your settings and unrelated Windows processes alone.</p>
+    <p>In Windows Start, right-click <strong>Strider</strong> and choose <strong>Uninstall</strong>. Confirm if Windows asks.</p>
+    <WindowsSettings />
+    <details className="older-installer">
+      <summary>Using the old 2.x installer and getting a permissions error?</summary>
+      <p>Quit Strider from the system tray and try again. Closing Settings leaves the tray app running.</p>
+      <p>If version 2.0.9 still shows “Insufficient permissions to close Strider”, back up your layouts before using this workaround. Skip these steps for Microsoft Store installs.</p>
+      <ol>
+        <li>Close the failed uninstall window. Quit Strider from the tray. Continue only if Task Manager shows no <code>strider-app.exe</code> running.</li>
+        <li>Open <code>%LOCALAPPDATA%\Strider</code> in File Explorer. Turn on File name extensions. Check that both <code>strider-app.exe</code> and <code>uninstall.exe</code> are present.</li>
+        <li>Rename only <code>strider-app.exe</code> to <code>strider-app.exe.previous</code>. If that name already exists or Windows blocks the rename, stop and contact support.</li>
+        <li>Retry Uninstall in Windows Settings → Apps. If it fails, close the uninstaller and rename the file back to <code>strider-app.exe</code>. Never overwrite another file.</li>
+        <li>After Windows confirms removal and Strider disappears from Installed apps, you can remove the single <code>strider-app.exe.previous</code> file you renamed if it remains.</li>
+      </ol>
+      <p>If the steps don’t match your installation or the error returns, send support your version and a screenshot of Show details. Leave your settings and unrelated Windows processes alone.</p>
+    </details>
     <h2 id="previous">Earlier purchases</h2>
     <p>Keep your receipt. A purchase made before the Store edition does not automatically transfer to your Microsoft account. Contact support before buying again. Include the order reference only. Never send a full key, password or card details.</p>
     <h2>Talk to the developer</h2>

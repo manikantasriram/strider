@@ -14,7 +14,7 @@ export function Compatibility() {
     <PanelsTopLeft size={22} aria-hidden/>
     <div><h3 id="compatibility">Check your apps before you buy</h3>
       <p><strong>Adobe Photoshop, Premiere Pro and After Effects</strong> have reported tiling issues. Windows or panels may stay in place. If you rely on Strider to arrange these apps, wait for verified support.</p>
-      <p>Dialogs, fixed-size windows, tool panels, always-on-top and administrator windows can stay outside the strip. Fullscreen games and videos are left alone.</p>
+      <p>Strider skips dialogs, fixed-size panels, always-on-top windows and apps running as administrator. For example, a browser’s picture-in-picture video or an elevated Windows Terminal window can stay outside the strip.</p>
     </div>
   </aside>;
 }

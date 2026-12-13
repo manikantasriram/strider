@@ -15,10 +15,11 @@ export default function Install() {
     <p>{STORE_URL ? 'Microsoft Store shows the price for your region and handles installation.' :
       <>The Store edition is in preparation. The planned price is ${PRICE} USD once. Purchases and installation will open after publication.</>}</p>
     <Compatibility />
+    <p>For a resizable window that stays outside the strip, try <strong>Automation → Rules → Always tile</strong> for that app. Remove the rule if tool panels move unexpectedly. It cannot control administrator windows.</p>
     <h2>What you need</h2>
     <p>Windows 10 version 2004 (build 19041) or later, or Windows 11, on an x64 PC. Strider uses Microsoft Edge WebView2 Runtime for Settings. Multi-monitor profiles are in beta.</p>
     <div className="cta-row">
-      {STORE_URL && <a className="btn btn-primary" href={STORE_URL}>Get it from Microsoft Store</a>}
+      {STORE_URL && <a className="btn btn-primary" href={STORE_URL}>Download for Windows</a>}
       <a className={STORE_URL ? 'btn' : 'btn btn-primary'} href="/#demo">Try the browser demo</a>
     </div>
     <h2>After purchase</h2>

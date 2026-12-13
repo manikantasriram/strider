@@ -87,7 +87,7 @@ export default function Home() {
             <h1 id="hero-title">Your desk. <span>One shortcut.</span></h1>
             <p>Strider is a scrolling window manager for Windows. Link a layout to your editor or desk display. Strider puts the windows you already have open back in place.</p>
             <div className="intro-links">
-              <a href="#pricing" className="btn btn-primary"><Monitor aria-hidden/> {STORE_STATUS}</a>
+              <a href={STORE_URL || '#pricing'} className="btn btn-primary"><Monitor aria-hidden/> {STORE_URL ? 'Download for Windows' : STORE_STATUS}</a>
               <a className="btn" href="#play"><Play aria-hidden/> Try the demo</a>
             </div>
             <div className="fineprint">{STORE_URL ? 'One-time purchase' : <>Planned price · ${PRICE} USD once</>} · <a href="/install/#compatibility">Check app compatibility</a></div>

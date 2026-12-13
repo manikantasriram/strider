@@ -129,7 +129,7 @@ export default function Guide() {
       </ul>
 
       <h2 id="store">10. Purchases and updates</h2>
-      <p>Microsoft Store handles payment, installation and updates. Use Settings → About → Open updates or visit the Store library. Quit from the tray first when removing Strider through Windows Settings → Apps. For help with an older installation, see <a href="/support/#uninstall">removal help</a> or email <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>.</p>
+      <p>Microsoft Store handles payment, installation and updates. Use Settings → About → Open updates or visit the Store library. To remove the Store edition, right-click Strider in Start and choose Uninstall. For help with an older installation, see <a href="/support/#uninstall">removal help</a> or email <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>.</p>
     </LegalPage>
   );
 }
