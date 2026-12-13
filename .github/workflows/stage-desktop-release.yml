@@ -1,9 +1,9 @@
-name: Check the Strider download and product site
+name: Check Store website and purchase paths
 on:
   workflow_dispatch:
   push:
     branches: [develop, main]
-    paths: ['.github/workflows/stage-desktop-release.yml', 'site/**']
+    paths: ['.github/workflows/stage-desktop-release.yml', 'site/**', 'scripts/check-store-site.py']
 permissions:
   contents: read
 jobs:
@@ -17,60 +17,16 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           node-version: 22
-      - name: Build the production export
+      - run: npm ci
         working-directory: site
-        run: |
-          npm ci
-          npm run build
-      - name: Verify the download, SHA-256 and search pages
-        working-directory: site/out
-        run: |
-          python - <<'PY'
-          import hashlib, re, xml.etree.ElementTree as XML
-          from pathlib import Path
-          from urllib.parse import urlsplit
-          page = Path("index.html").read_text()
-          hrefs = set(re.findall(r'href="(/downloads/[^"]+\.exe)"', page))
-          assert len(hrefs) == 1, hrefs
-          exe = Path(hrefs.pop()[1:])
-          binary = exe.read_bytes()
-          assert binary.startswith(b'MZ') and len(binary) > 500000
-          sha = hashlib.sha256(binary).hexdigest()
-          assert f"{sha}  {exe.name}" in Path("downloads/SHA256SUMS.txt").read_text().splitlines()
-          assert 'SoftwareApplication' in page and 'Quick Pair' in page
-          assert 'Quick restore' in page and 'Full screen' in page
-          assert exe.name == 'Strider_2.0.9_x64-setup.exe'
-          assert exe.name in Path('install/index.html').read_text()
-          assert '2.0.9' in Path('release-notes/index.html').read_text()
-          for shot in ('home', 'compact', 'finder', 'restore', 'workspaces', 'search', 'presets'):
-              assert (Path('media') / f'{shot}.webp').read_bytes()[8:12] == b'WEBP'
-          for node in XML.parse("sitemap.xml").iter():
-              if node.tag.endswith("loc"):
-                  html = (Path(urlsplit(node.text).path.lstrip('/')) / "index.html").read_text()
-                  assert f'rel="canonical" href="{node.text}"' in html, node.text
-          print(exe.name, sha)
-          PY
-  release:
-    needs: verify
-    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@v6
-        with:
-          persist-credentials: false
-          fetch-depth: 2
-      - name: Release Strider 2.0.9 only when its verified installer first lands on main
+      - run: npm run build
+        working-directory: site
+      - run: python scripts/check-store-site.py
+      - name: Verify the published state with a non-production fixture
+        working-directory: site
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          NEXT_PUBLIC_MICROSOFT_STORE_ID: 9STRIDERTEST
+          NEXT_PUBLIC_STORE_LIVE: 'true'
         run: |
-          set -euo pipefail
-          asset=site/public/downloads/Strider_2.0.9_x64-setup.exe
-          if git cat-file -e "HEAD^1:$asset" 2>/dev/null; then exit 0; fi
-          echo '460a2fdac569260714f46ea7e5b725c20a42f4bc885aba2d10aa16a1b598f057  '"$asset" | sha256sum -c -
-          gh release create v2.0.9 "$asset" site/public/downloads/SHA256SUMS.txt \
-            --target "$GITHUB_SHA" --title 'Strider 2.0.9 for Windows' \
-            --notes 'Use F11 for full screen or shrink the window for a compact sidebar and wrapping tiles. Search across displays in Open windows and apply a saved workspace directly from Home. The Windows x64 installer is unsigned. Check SHA256SUMS.txt before installing. See https://striderwm.vercel.app/release-notes/ for details.'
-          gh release view v2.0.9 --json url,tagName,assets --jq '{url,tagName,files: [.assets[].name]}'
+          npm run build
+          python ../scripts/check-store-site.py

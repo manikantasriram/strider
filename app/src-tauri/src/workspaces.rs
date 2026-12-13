@@ -76,7 +76,7 @@ pub fn workspace_apps(name: String) -> Result<Vec<String>,String> {
 }
 
 fn active(st: &StriderApp) -> Result<(),String> {
-    if *lock(&st.paused) || !lock(&st.license).state().allows_tiling() {
+    if *lock(&st.paused) {
         return Err("Resume tiling to start a workspace.".into());
     }
     Ok(())

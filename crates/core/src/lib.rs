@@ -7,7 +7,6 @@
 
 mod anim;
 pub mod layouts;
-mod license;
 mod rescue;
 mod session;
 mod settings;
@@ -22,10 +21,7 @@ use strider_platform::host::{Host, QuitHandle};
 use strider_platform::{console, dpi, events};
 
 pub use anim::AnimMode;
-pub use license::{
-    License, LicenseConfig, LicenseState, PRODUCT_NAME, SUPPORT_EMAIL, TRIAL_DAYS,
-    now as license_now,
-};
+pub const SUPPORT_EMAIL: &str = "strider.support@gmail.com";
 pub use rescue::rescue_offscreen;
 pub use settings::{Combo, Rule, Settings, key_names};
 pub use strider_layout::layout::Align;

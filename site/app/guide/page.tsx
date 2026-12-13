@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { LegalPage } from '../components/Chrome';
-import { APP_VERSION, SUPPORT_EMAIL, TRIAL_DAYS } from '../site';
+import { SUPPORT_EMAIL } from '../site';
 
 export const metadata: Metadata = {
   title: 'User guide',
@@ -23,20 +23,13 @@ export default function Guide() {
           <li><a href="#settings">Settings</a></li>
           <li><a href="#automation">Automation</a></li>
           <li><a href="#safety">Getting windows back</a></li>
-          <li><a href="#licence">Licence</a></li>
+          <li><a href="#store">Purchases and updates</a></li>
         </ol>
       </nav>
 
       <h2 id="install">1. Install</h2>
-      <p>
-        Run the installer. It installs for your account only, with no admin rights, and adds Strider to the Start menu. Strider starts in the tray
-        (bottom right of the taskbar) and your open windows line up on the strip. The first-run tour helps you switch windows, try Bento, and save a layout. Manage startup in Settings → General.
-      </p>
-      <p>You need Windows 10 (version 1809 or later) or Windows 11 on a 64-bit PC. Everything is free for {TRIAL_DAYS} days.</p>
-
-      <p>Strider’s installer is unsigned, so Windows may display a SmartScreen warning. You can verify the file against the published checksum.</p>
-      <p>Compare the installer’s SHA-256 with the <a href="/downloads/SHA256SUMS.txt">published checksum</a>. In PowerShell, run <code>Get-FileHash .\Strider_{APP_VERSION}_x64-setup.exe -Algorithm SHA256</code>.</p>
-
+      <p>Check the <a href="/install/">Store release status</a> first. You need Windows 10 version 2004 or newer, or Windows 11, on an x64 PC with Microsoft Edge WebView2 Runtime. Once available, purchase Strider through Microsoft Store, select Install and open it from Start.</p>
+      <p>Close the old tray app before switching editions. Photoshop, Premiere Pro and After Effects have reported issues. <a href="/install/#compatibility">Read compatibility notes</a>.</p>
       <h2 id="strip">2. The strip</h2>
       <p>
         Every normal window joins one horizontal strip. New windows open to the right of the one you are using, and closing a window closes the
@@ -115,33 +108,28 @@ export default function Guide() {
           <tr><th scope="row">Layouts</th><td>Zone layouts with live previews, or a custom grid.</td></tr>
           <tr><th scope="row">Automation → Rules</th><td>Per-app rules: always float, a set width, a fixed slot, pinned left or right.</td></tr>
           <tr><th scope="row">Automation → Displays</th><td>Turn Strider off for a display, and display profiles (beta).</td></tr>
-          <tr><th scope="row">Settings → Licence</th><td>Trial status, buy, activate or move your licence.</td></tr>
+          <tr><th scope="row">Settings → About</th><td>Version, Store updates, privacy and support.</td></tr>
         </tbody>
       </table>
 
       <h2 id="automation">8. Automation</h2>
-      <p>Layout actions can run from a script, launcher or link. Workspace startup requires a local shortcut or the app. A second launch hands the command to the running copy:</p>
-      <ul>
-        <li><code>strider-app.exe --cmd bento</code></li>
-        <li><code>strider://pop-out-all</code></li>
-        <li><code>strider-app.exe --layout-save &quot;Coding&quot;</code> and <code>strider-app.exe --layout &quot;Coding&quot;</code></li>
-      </ul>
-      <p>Action names are the ids shown in Shortcuts, such as <code>focus-left</code>, <code>width-up</code> and <code>next-display</code>.</p>
+      <h3>Link a workspace to an app</h3>
+      <p>First save a layout in Workspaces. In Automation → When an app opens, choose an executable and that workspace, then Link app. Opening its first managed window arranges matching apps already on this desktop. Alt+Tab leaves your arrangement alone. Choose Remove to stop.</p>
+      <p>For a single app, choose Add a rule → Adaptive width. New windows use 67% below 1200 logical pixels of usable width, 50% below 2200 and 33% on larger screens.</p>
+      <h3>Use a different setup at your desk</h3>
+      <p>Connect your monitors and choose Automation → Displays → Link displays. Strider matches the position, resolution, scaling and primary screen when the setup returns. Apply now tests the layout. Display profiles are in beta and monitor identifiers may change between docks.</p>
+      <p>Run layout actions from a launcher with links such as <code>strider://bento</code> or <code>strider://pop-out-all</code>. Start workspaces from inside Strider. The names in Shortcuts include <code>focus-left</code>, <code>width-up</code> and <code>next-display</code>.</p>
 
       <h2 id="safety">9. Getting windows back</h2>
       <ul>
-        <li>Quitting (<code>Ctrl+Alt+Shift+Q</code> or tray → Quit) puts every window back exactly where it was.</li>
-        <li>If Strider crashes, it restores your windows before it closes and writes <code>%APPDATA%\Strider\crash.log</code>.</li>
+        <li>Quitting (<code>Ctrl+Alt+Shift+Q</code> or tray → Quit) asks Windows to restore the original window positions.</li>
+        <li>If Strider detects a crash, it tries to restore your windows before closing and writes <code>%APPDATA%\Strider\crash.log</code>.</li>
         <li>If it is killed outright, the next start brings back windows left off screen. Tray → Bring back off-screen windows does it any time.</li>
-        <li>A frozen app never slows Strider down, and fullscreen games and videos are never moved.</li>
+        <li>Strider skips unresponsive windows and leaves fullscreen games and videos alone.</li>
       </ul>
 
-      <h2 id="licence">10. Licence</h2>
-      <p>
-        After {TRIAL_DAYS} days, Strider puts your windows back and asks for a licence before arranging them again. Buy from Settings → Licence or
-        this site, then paste the key from your receipt email. A licence is for one PC at a time; press Deactivate on the old PC to move it. It is
-        checked about once a day and keeps working offline for 14 days. Questions: <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>.
-      </p>
+      <h2 id="store">10. Purchases and updates</h2>
+      <p>Microsoft Store handles payment, installation and updates. Use Settings → About → Open updates or visit the Store library. Quit from the tray first when removing Strider through Windows Settings → Apps. For help with an older installation, see <a href="/support/#uninstall">removal help</a> or email <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>.</p>
     </LegalPage>
   );
 }

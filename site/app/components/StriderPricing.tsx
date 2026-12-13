@@ -1,36 +1,42 @@
-import { ArrowDownToLine, Check, KeyRound } from 'lucide-react';
-import { CHECKOUT_URL, DOWNLOAD_URL, PRICE, PROVIDER, TRIAL_DAYS } from '../site';
-import RegionalPricing from './RegionalPricing';
+import { Check, ShoppingBag, PanelsTopLeft } from 'lucide-react';
+import { PRICE, STORE_STATUS, STORE_URL } from '../site';
 
 const benefits = [
-  'Quick Pair, scrolling strip, Bento Grid and custom zones',
-  'Saved layouts, shortcuts and window search',
-  'All updates throughout version 2.x',
+  'Quick Pair, Bento Grid and a scrolling strip',
+  'Layouts that switch when you open an app',
+  'Adaptive widths and linked displays',
+  'Full screen, window search and Quick restore',
+  'Updates managed through Microsoft Store',
 ];
+
+export function Compatibility() {
+  return <aside className="compat-note" aria-labelledby="compatibility">
+    <PanelsTopLeft size={22} aria-hidden/>
+    <div><h3 id="compatibility">Check your apps before you buy</h3>
+      <p><strong>Adobe Photoshop, Premiere Pro and After Effects</strong> have reported tiling issues. Windows or panels may stay in place. If you rely on Strider to arrange these apps, wait for verified support.</p>
+      <p>Dialogs, fixed-size windows, tool panels, always-on-top and administrator windows can stay outside the strip. Fullscreen games and videos are left alone.</p>
+    </div>
+  </aside>;
+}
 
 export default function StriderPricing() {
   return (
     <>
-      <article className="personal-offer" aria-labelledby="personal-licence-title">
+      <Compatibility />
+      <article className="personal-offer" aria-labelledby="store-title">
         <div className="offer-summary">
-          <h3 id="personal-licence-title">Personal licence</h3>
-          <p className="offer-seat">For one Windows PC</p>
+          <h3 id="store-title">{STORE_STATUS}</h3>
+          <p className="offer-seat">Windows 10 (2004+) and Windows 11 · x64</p>
           <p className="published-price">
-            <strong>${PRICE}</strong>
-            <span>USD · one-time payment</span>
+            <strong>{STORE_URL ? 'Buy once' : '$' + PRICE}</strong>
+            <span>{STORE_URL ? 'See your local price in the Store' : 'Planned USD price · one payment'}</span>
           </p>
           <div className="offer-actions">
-            {CHECKOUT_URL && (
-              <a className="btn btn-primary" href={CHECKOUT_URL}>
-                <KeyRound aria-hidden /> Buy licence for ${PRICE}
-              </a>
-            )}
-            <a className={`btn ${CHECKOUT_URL ? '' : 'btn-primary'}`} href={DOWNLOAD_URL}>
-              <ArrowDownToLine aria-hidden /> Download · {TRIAL_DAYS} days free
+            <a className="btn btn-primary" href={STORE_URL || '/install/'}>
+              <ShoppingBag aria-hidden />{STORE_URL ? 'Get it from Microsoft Store' : 'View launch details'}
             </a>
           </div>
-          <p className="offer-download-note">Windows 10/11 x64 · No card needed for the trial</p>
-          <RegionalPricing />
+          <p className="offer-download-note">{STORE_URL ? 'Pay and install through Microsoft Store.' : 'Purchases and downloads open when the listing goes live.'}</p>
         </div>
         <div className="offer-benefits">
           <h4>What’s included</h4>
@@ -41,9 +47,8 @@ export default function StriderPricing() {
           </ul>
         </div>
       </article>
-      <div className="offer-checkout">
-        <p>{PROVIDER} handles checkout and emails your licence key.</p>
-        <a href="/terms/">14-day refund policy</a>
+      <div className="offer-checkout"><p>Already bought an earlier edition? <a href="/support/#previous">Contact support before repurchasing.</a></p>
+        <a href="/terms/">Purchase terms</a>
       </div>
     </>
   );

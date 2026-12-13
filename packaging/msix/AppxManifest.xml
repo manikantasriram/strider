@@ -1,14 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!--
-  Strider's MSIX manifest for the Microsoft Store. Built by
-  packaging/build-msix.ps1, which fills in {{VERSION}}.
-
-  Before submitting, replace the placeholders with the values Partner
-  Center shows under Product management > Product identity:
-    Identity Name          YourPublisher.Strider  ->  e.g. 12345YourName.Strider
-    Identity Publisher     CN=00000000-...        ->  e.g. CN=1A2B3C4D-1234-5678-9ABC-DEF012345678
-    PublisherDisplayName   Your Publisher Name    ->  your publisher name
--->
 <Package
   xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
   xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
@@ -16,11 +6,11 @@
   xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
   IgnorableNamespaces="uap desktop rescap">
 
-  <Identity Name="YourPublisher.Strider" Publisher="CN=00000000-0000-0000-0000-000000000000" Version="{{VERSION}}" ProcessorArchitecture="x64" />
+  <Identity Name="{{NAME}}" Publisher="{{PUBLISHER}}" Version="{{VERSION}}" ProcessorArchitecture="x64" />
 
   <Properties>
     <DisplayName>Strider</DisplayName>
-    <PublisherDisplayName>Your Publisher Name</PublisherDisplayName>
+    <PublisherDisplayName>{{DISPLAY}}</PublisherDisplayName>
     <Logo>Assets\StoreLogo.png</Logo>
     <Description>A scrolling window manager for Windows: windows sit side by side on an endless strip.</Description>
   </Properties>
@@ -44,10 +34,9 @@
         <uap:DefaultTile Wide310x150Logo="Assets\Wide310x150Logo.png" Square310x310Logo="Assets\Square310x310Logo.png" />
       </uap:VisualElements>
       <Extensions>
-        <!-- Start with Windows (on by default; the user can turn it off in
-             Strider's settings or Task Manager > Startup apps). -->
+        <!-- Startup requires explicit opt-in from Settings. -->
         <desktop:Extension Category="windows.startupTask" Executable="strider-app.exe" EntryPoint="Windows.FullTrustApplication">
-          <desktop:StartupTask TaskId="StriderStartup" Enabled="true" DisplayName="Strider" />
+          <desktop:StartupTask TaskId="StriderStartup" Enabled="false" DisplayName="Strider" />
         </desktop:Extension>
         <!-- strider://action links (layout actions only; never quit). -->
         <uap:Extension Category="windows.protocol">

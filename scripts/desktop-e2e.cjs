@@ -20,6 +20,19 @@ async function run() {
   assert(page, 'Missing desktop settings page')
   page.setDefaultTimeout(12000)
   const errors = []
+  const screens = require('node:path').join(__dirname, 'screens')
+  require('node:fs').mkdirSync(screens, {recursive:true})
+  async function capture(name) {
+    const viewport = await page.context().newCDPSession(page)
+    try {
+      await viewport.send('Emulation.setDeviceMetricsOverride', {width:1440,height:900,deviceScaleFactor:1,mobile:false})
+      await page.waitForTimeout(400)
+      await page.screenshot({path:require('node:path').join(screens,name+'.png')})
+    } finally {
+      await viewport.send('Emulation.clearDeviceMetricsOverride')
+      await viewport.detach()
+    }
+  }
   page.on('pageerror', e => errors.push(String(e)))
   const button = name => page.getByRole('button', { name, exact: true })
   const visible = value => page.getByText(value, { exact: true }).first().waitFor()
@@ -57,6 +70,7 @@ async function run() {
       await cdp.send('Emulation.clearDeviceMetricsOverride')
       await cdp.detach()
     }
+    await capture('home')
     await button('Collapse sidebar').click()
     await button('Expand sidebar').click()
     console.log('PASS compact and wide WebView layouts and navigation')
@@ -109,6 +123,7 @@ async function run() {
     await button('Pin QA workspace').click()
     await button('Pin workspace').click()
     await button('Unpin QA workspace').waitFor()
+    await capture('workspaces')
     await button('Start').click()
     await button('Start workspace').click()
     await page.getByText(/Arranged [1-9]/).first().waitFor()
@@ -118,6 +133,27 @@ async function run() {
     await page.locator('.rail-note').filter({ hasText:/Arranged [1-9]/ }).waitFor()
     await button('Workspaces').click()
     console.log('PASS Quick restore from Home')
+    await button('Automation').click()
+    await page.getByLabel('Trigger app').fill('Code.exe')
+    await page.getByLabel('App workspace').selectOption('QA workspace')
+    await button('Link app').click()
+    await button('Apply now for code.exe').click()
+    await page.locator('.rail-note').filter({ hasText:/Arranged [1-9]/ }).waitFor()
+    await capture('automation')
+    await button('Remove link for code.exe').click()
+    await page.getByLabel('App', {exact:true}).fill('Code.exe')
+    await page.getByLabel('Rule', {exact:true}).selectOption('adaptive')
+    await button('Add rule').click()
+    await page.locator('[data-rule="Code.exe"]').getByText('Adaptive width').waitFor()
+    await page.locator('[data-rule="Code.exe"]').getByRole('button',{name:'Remove'}).click()
+    await button('Displays').click()
+    await page.getByLabel('Display workspace').selectOption('QA workspace')
+    await button('Link displays').click()
+    await visible('This setup')
+    await capture('displays')
+    await page.getByRole('button',{name:/Remove link for/}).first().click()
+    await button('Workspaces').click()
+    console.log('PASS named workspace triggers, adaptive sizing and linked displays')
     await input.fill('QA-workspace')
     await button('Save current layout').click()
     await button('Replace layout').waitFor()
@@ -151,10 +187,15 @@ async function run() {
     await button('Appearance').click()
     await button('Settings').click()
     await button('About').click()
-    await visible('2.0.9')
+    await visible('1.0.0')
+    await visible('Microsoft Store package')
+    await button('Open updates').waitFor()
+    assert.equal(await button('Licence').count(), 0)
+    assert.equal(await page.locator('.trial-reminder,.license-link').count(),0)
     if (process.argv[3]) {
       const {execFileSync} = require('node:child_process')
-      execFileSync(process.argv[3], ['--cmd','command-bar'], { timeout:10000 })
+      execFileSync('powershell.exe',['-NoProfile','-Command',
+        "$p=Get-AppxPackage Strider.Desktop.Validation; Invoke-CommandInDesktopPackage -PackageFamilyName $p.PackageFamilyName -AppId Strider -Command (Join-Path $p.InstallLocation 'strider-app.exe') -Args '--cmd command-bar'"], { timeout:15000 })
       let bar
       for (let i=0; i<50 && !bar; i++) {
         bar=session.contexts().flatMap(ctx => ctx.pages()).find(p=>p.url().endsWith('#command'))

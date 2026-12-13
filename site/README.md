@@ -1,17 +1,7 @@
 # Strider website
 
-Marketing site for Strider (Next.js static export, plain CSS, light/dark, Vercel Web Analytics).
+Use Node 22, npm ci and npm run build. Next exports static pages into out. Vercel deploys main.
 
-- **Launch settings** are all in [`app/site.ts`](app/site.ts): checkout link (Buy buttons say "Coming soon" until it is set),
-  the download link, the product video, prices and the launch end date.
-  Each can also be set as a Vercel environment variable with the same `NEXT_PUBLIC_…` name.
-- **Interactive demo:** [`app/components/StripDemo.tsx`](app/components/StripDemo.tsx), a small model of the strip,
-  bento and zones with the real shortcuts.
-- **Media:** put real captures and the tour video in `public/media/` and set `VIDEO_SRC` / `VIDEO_POSTER`.
-- **Tests:** see [`TEST-LOG.md`](TEST-LOG.md).
+Before publication the install page explains compatibility, planned USD pricing and the browser demo. There is no installer endpoint or payment form. After the Microsoft Store listing is published, set NEXT_PUBLIC_MICROSOFT_STORE_ID to the 12-character product ID and NEXT_PUBLIC_STORE_LIVE to true in Vercel. Redeploy and confirm the Store URL, price and publisher manually. The customer pays Microsoft at the local price.
 
-```powershell
-npm install
-npm run dev     # http://localhost:3000
-npm run build   # static site in out/
-```
+Site checks run on changes to site. See docs/store-launch.md for package checks, product identity settings and submission notes.

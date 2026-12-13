@@ -1,7 +1,7 @@
 import ThemeToggle from './ThemeToggle';
 import MobileNavigation from './MobileNavigation';
 import ScrollShadow from './ScrollShadow';
-import { AUTHOR, AUTHOR_URL, SUPPORT_EMAIL } from '../site';
+import { STORE_URL, AUTHOR, AUTHOR_URL, SUPPORT_EMAIL } from '../site';
 
 export function Logo() {
   return (
@@ -20,6 +20,7 @@ const NAV = [
   ['Live demo', '/#demo'],
   ['Shortcuts', '/#shortcuts'],
   ['Guide', '/guide/'],
+  ['Compatibility', '/install/#compatibility'],
   ['FAQ', '/#faq'],
 ] as const;
 
@@ -42,8 +43,8 @@ export function Header() {
         <div className="top-actions">
           <ThemeToggle />
           <a className="btn btn-primary btn-small" href="/#pricing">
-            <span className="nav-buy-full">Buy Strider</span>
-            <span className="nav-buy-mobile">Pricing</span>
+            <span className="nav-buy-full">{STORE_URL ? 'Get Strider' : 'Store launch'}</span>
+            <span className="nav-buy-mobile">Store</span>
           </a>
           <MobileNavigation links={NAV} />
         </div>
@@ -56,7 +57,7 @@ const FOOT: { title: string; links: [string, string][] }[] = [
   {
     title: 'Product',
     links: [
-      ['Download', '/#get'],
+      ['Microsoft Store', '/install/'],
       ['Shortcuts', '/#shortcuts'],
       ['Features', '/#features'],
       ['Release notes', '/release-notes/'],

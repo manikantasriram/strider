@@ -1,3 +1,5 @@
+> Historical archive for the standalone 2.x edition. For the current Microsoft Store edition, see [Store launch](store-launch.md).
+
 # Strider 2.0 test log
 
 How Strider 2.0 was tested, case by case. Each round runs the whole suite. A

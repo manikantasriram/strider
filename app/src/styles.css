@@ -309,7 +309,6 @@ button { transition: background-color 140ms var(--ease), color 140ms var(--ease)
 }
 .zcard.on .zcell b { background: color-mix(in srgb, var(--accent) 34%, var(--card)); color: var(--text); }
 
-/* licence */
 .banner {
   position: sticky; top: 0; z-index: 5;
   display: flex; align-items: center; gap: 16px; justify-content: space-between;
@@ -317,14 +316,6 @@ button { transition: background-color 140ms var(--ease), color 140ms var(--ease)
   background: color-mix(in srgb, var(--warn-bg) 100%, var(--content)); backdrop-filter: blur(18px);
   border-bottom: .5px solid var(--sep);
 }
-.license-card { padding: 22px 24px; border-radius: var(--radius); background: var(--card); box-shadow: var(--shadow); margin-bottom: 26px; display: grid; gap: 10px; }
-.license-card.expired, .license-card.checkOverdue { box-shadow: 0 0 0 1.5px var(--warn), var(--shadow); }
-.license-card.licensed { box-shadow: 0 0 0 1.5px var(--good), var(--shadow); }
-.license-headline { font: 700 21px "DM Sans Variable", "Segoe UI", system-ui, sans-serif; letter-spacing: -.015em; }
-.license-detail { color: var(--sub); line-height: 1.5; }
-.trial-bar { height: 6px; border-radius: 3px; background: var(--fill); overflow: hidden; }
-.trial-fill { height: 100%; background: var(--accent); border-radius: 3px; }
-.license-card .btn { justify-self: start; }
 .price-now { font-size: 20px; font-weight: 700; }
 .price-was { text-decoration: line-through; color: var(--sub); margin-left: 6px; }
 .key-form { gap: 10px; }
@@ -426,7 +417,6 @@ button { transition: background-color 140ms var(--ease), color 140ms var(--ease)
 .tour-name { display: grid; gap: 6px; margin-top: 6px; }
 .tour-name .layout-name { width: 100%; }
 .tour-actions { margin-top: 8px; flex-wrap: wrap; }
-.trial-reminder { background: var(--accent-soft); color: var(--text); }
 .tour-card { width: min(460px, calc(100vw - 40px)); padding: 26px 26px 20px; border-radius: 16px; background: var(--card); box-shadow: var(--shadow-up); display: grid; gap: 10px; }
 .tour-step { font-size: 12px; font-weight: 600; color: var(--accent); }
 .tour-title { margin: 0; font: 700 22px/1.2 "DM Sans Variable", "Segoe UI", system-ui, sans-serif; letter-spacing: -.015em; }

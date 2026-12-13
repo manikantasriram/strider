@@ -2,7 +2,7 @@
 
 import { useRef, useState } from 'react';
 import { motion, useReducedMotion, useSpring } from 'motion/react';
-import { Columns2, Expand, Layers, Monitor, PanelLeft, RotateCcw, ScanSearch, Search, SlidersHorizontal, X } from 'lucide-react';
+import { Workflow, MonitorCog, Columns2, Expand, Layers, Monitor, PanelLeft, RotateCcw, ScanSearch, Search, SlidersHorizontal, X } from 'lucide-react';
 
 const shots = [
   {
@@ -12,6 +12,22 @@ const shots = [
     width: 1440, height: 900,
     alt: 'Wide Home view with Quick Pair on the left and Quick restore above six open windows on the right.',
     copy: 'Press F11 to see your whole setup. Pair two apps, switch windows and restore layouts side by side. Press Escape to return.',
+  },
+  {
+    icon: Workflow,
+    name: 'Automation',
+    path: '/media/automation.webp',
+    width: 1440, height: 900,
+    alt: 'Visual Studio Code linked to the Coding workspace and an adaptive width rule for Chrome.',
+    copy: 'Link an app to a saved workspace. When its first window joins the strip, Strider rearranges your open windows. Use adaptive width to give an app more room on smaller screens.',
+  },
+  {
+    icon: MonitorCog,
+    name: 'Displays',
+    path: '/media/displays.webp',
+    width: 1440, height: 900,
+    alt: 'Displays shows a saved link between the current monitor setup and the Coding workspace.',
+    copy: 'Save a layout for your desk, then link it to your monitor setup. Reconnect your displays to restore open windows. Multi-monitor profiles are in beta.',
   },
   {
     icon: PanelLeft,

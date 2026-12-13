@@ -1,13 +1,11 @@
-name: Windows installer
+name: Strider Microsoft Store
 on:
   workflow_dispatch:
   push:
     branches: [develop]
-    paths: ['app/**', 'crates/**', 'Cargo.*', '.github/workflows/windows-release.yml']
+    paths: ['app/**', 'scripts/test-installed.ps1', 'scripts/desktop-e2e.cjs', 'scripts/workspace.test.mjs', 'crates/**', 'Cargo.*', 'packaging/msix/**', 'packaging/build-msix.ps1', '.github/workflows/windows-release.yml']
 permissions:
   contents: read
-env:
-  INSTALLER: Strider_2.0.9_x64-setup.exe
 jobs:
   build:
     runs-on: windows-latest
@@ -38,33 +36,44 @@ jobs:
       - run: npm run build
         working-directory: app
       - run: cargo test --locked -p strider-app --release
-      - run: npm run tauri -- build
+      - run: npm run tauri -- build --no-bundle
         working-directory: app
       - run: cargo build --release --locked -p strider-testwin
-      - name: Collect the Windows build and desktop test harness
+      - name: Build MSIX with local test identity
         shell: pwsh
         run: |
-          New-Item -ItemType Directory -Path test-package | Out-Null
-          Copy-Item target/release/bundle/nsis/$env:INSTALLER test-package
-          Copy-Item target/release/strider-app.exe,target/release/strider-testwin.exe,scripts/desktop-e2e.cjs test-package
-          Get-FileHash test-package/$env:INSTALLER
+          ./packaging/build-msix.ps1 -Validation
+          Copy-Item target/release/strider-testwin.exe target/msix
       - uses: actions/upload-artifact@v4
         with:
-          name: strider-windows-installer
-          path: target/release/bundle/nsis/*_x64-setup.exe
+          name: strider-validation-only
+          path: |
+            target/msix/*VALIDATION-ONLY.msix
+            target/msix/strider-testwin.exe
           if-no-files-found: error
+          retention-days: 3
+      - name: Build unsigned Partner Center submission only with reserved identity
+        if: github.event_name == 'workflow_dispatch'
+        shell: pwsh
+        env:
+          STORE_IDENTITY_NAME: ${{ vars.STORE_IDENTITY_NAME }}
+          STORE_PUBLISHER: ${{ vars.STORE_PUBLISHER }}
+          STORE_PUBLISHER_DISPLAY_NAME: ${{ vars.STORE_PUBLISHER_DISPLAY_NAME }}
+          RESERVED_NAME: ${{ vars.STORE_RESERVED_NAME }}
+        run: |
+          if (!$env:RESERVED_NAME) { throw 'Missing STORE_RESERVED_NAME' }
+          ./packaging/build-msix.ps1 -ReservedName $env:RESERVED_NAME
       - uses: actions/upload-artifact@v4
+        if: github.event_name == 'workflow_dispatch'
         with:
-          name: desktop-test-package
-          path: test-package
-          retention-days: 2
+          name: strider-partner-center
+          path: target/msix/*_Store.msix
           if-no-files-found: error
   installed:
     needs: build
     runs-on: windows-latest
-    timeout-minutes: 10
+    timeout-minutes: 12
     steps:
-      - run: git config --global core.autocrlf false
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
@@ -73,14 +82,21 @@ jobs:
           node-version: 22
       - uses: actions/download-artifact@v4
         with:
-          name: desktop-test-package
+          name: strider-validation-only
           path: test-package
-      - name: Exercise a 2.0.8 upgrade and the installed WebView
-        shell: pwsh
+      - name: Validate install, live WebView and removal on a disposable Windows desktop
+        shell: powershell
         run: |
-          7z e -y -otest-package/payload "test-package/$env:INSTALLER" strider-app.exe -r
-          if ($LASTEXITCODE -ne 0 -or !(Test-Path test-package/payload/strider-app.exe)) { throw 'Could not extract the packaged app for verification' }
           npm install --prefix test-package --no-save --ignore-scripts --no-audit --no-fund playwright-core@1.56.1
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Copy-Item scripts/desktop-e2e.cjs test-package
           Copy-Item (Get-Command node.exe).Source test-package
           ./scripts/test-installed.ps1 -Build test-package
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: windows-test-results
+          path: |
+            test-package/screens/*.png
+            test-package/*report.xml
+          if-no-files-found: ignore
