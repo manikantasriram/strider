@@ -2,10 +2,9 @@
 
 import { useEffect, useState } from 'react';
 import { Settings } from 'lucide-react';
-import { STORE_URL } from '../site';
 
 const family = process.env.NEXT_PUBLIC_STORE_PACKAGE_FAMILY_NAME?.trim();
-const direct = STORE_URL && family && /^[a-z0-9.-]{3,50}_[a-z0-9]{13}$/i.test(family);
+const direct = family && /^[a-z0-9.-]{3,50}_[a-z0-9]{13}$/i.test(family);
 
 export default function WindowsSettings() {
   const [windows, setWindows] = useState(false);

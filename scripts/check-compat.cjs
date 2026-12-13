@@ -21,7 +21,7 @@ function rectangle(id) {
   assert(/^[0-9]+$/.test(id))
   const command = [
     '$ErrorActionPreference="Stop"',
-    'Add-Type -Name StriderRect -Namespace QA -MemberDefinition \''+
+    "Add-Type -Name StriderRect -Namespace QA -MemberDefinition '"+
     '[System.Runtime.InteropServices.DllImport("user32.dll")] public static extern bool GetWindowRect(System.IntPtr hwnd, [System.Runtime.InteropServices.Out] int[] rect);'+
     '[System.Runtime.InteropServices.DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(System.IntPtr hwnd,out uint processId);'+"'",
     '$rect = New-Object int[] 4; [uint32]$owner = 0',
@@ -40,14 +40,17 @@ async function run() {
     'user_pref("browser.startup.page",0);'
   ].join('\n'))
   const browser=await chromium.connectOverCDP('http://127.0.0.1:'+Number(process.argv[2]))
-  const page=browser.contexts().flatMap(c=>c.pages()).find(p=>/tauri\.localhost/.test(p.url()))
+  let page
+  for(let retry=0;retry<40 && !page;retry++){
+    page=browser.contexts().flatMap(c=>c.pages()).find(p=>new URL(p.url()).hostname==='tauri.localhost')
+    if(!page) await wait(250)
+  }
   assert(page,'No desktop page')
   page.setDefaultTimeout(6500)
   const btn=name=>page.getByRole('button',{name,exact:true})
   const left=page.getByRole('combobox',{name:'Left window',exact:true})
   const right=page.getByRole('combobox',{name:'Right window',exact:true})
   const ids=()=>left.locator('option').evaluateAll(list=>list.map(e=>e.value).filter(Boolean))
-  const children=[]
   const verified=new Set()
   let failures=0
   try {
@@ -64,16 +67,18 @@ async function run() {
       const exe=path.basename(file,'.exe').toLowerCase()
       const app=spawn(file,args,{stdio:'ignore',detached:true})
       app.on('error',e=>console.log('Launch issue',name,e.code))
-      children.push(app)
       app.unref()
       try {
         let candidate
-        for(let i=0;i<16 && !candidate;i++){
+        // ISE can take longer to initialize its first .NET desktop window.
+        const attempts=name==='Windows PowerShell ISE'?36:16
+        for(let i=0;i<attempts && !candidate;i++){
           await wait(550)
           const add=(await ids()).filter(x=>!before.includes(x))
           if(add.length){
             await wait(1000)
             for(const id of add){
+              if(!/^\d+$/.test(id)) continue
               try {if(rectangle(id).exe.toLowerCase()===exe){candidate=id;break}}catch{}
             }
           }
@@ -107,7 +112,13 @@ async function run() {
         assert(Math.abs(second.width/first.width-1.34)<0.12,'Unexpected preset ratio')
         verified.add(name)
         console.log('PASS native Quick Pair resize',name)
-      }catch(e){console.log('ERROR TESTING',name,String(e).slice(0,215));failures++}
+      }catch(e){
+        console.log('ERROR TESTING',name,String(e).slice(0,215))
+        failures++
+      }finally{
+        // Only the process we created with an isolated profile, never by name.
+        if(app.pid && app.exitCode===null && !app.killed) app.kill()
+      }
     }
     console.log('RESULT',verified.size,'apps resized,',failures,'require review')
     for(const name of ['Notepad','Paint','Chrome','Edge','Firefox','VS Code']) {
@@ -115,7 +126,6 @@ async function run() {
     }
     assert.equal(failures,0,'One or more applications need review')
   } finally {
-    for(const child of children) if(child.exitCode===null && child.pid) child.kill()
     await browser.close()
   }
 }

@@ -18,7 +18,7 @@ export default function Support() {
     <h2>Recover a missing window</h2>
     <p>Choose Bring back off-screen windows from the tray menu. Choose Pause tiling to restore the original positions. Save any open work before removing the app.</p>
     <h2 id="uninstall">Uninstall Strider</h2>
-    <p>In Windows Start, right-click <strong>Strider</strong> and choose <strong>Uninstall</strong>. Confirm if Windows asks.</p>
+    <p>For the Store edition, open Start, right-click <strong>Strider</strong> and choose <strong>Uninstall</strong>. Confirm if Windows asks.</p>
     <WindowsSettings />
     <details className="older-installer">
       <summary>Using the old 2.x installer and getting a permissions error?</summary>
@@ -26,7 +26,7 @@ export default function Support() {
       <p>If version 2.0.9 still shows “Insufficient permissions to close Strider”, back up your layouts before using this workaround. Skip these steps for Microsoft Store installs.</p>
       <ol>
         <li>Close the failed uninstall window. Quit Strider from the tray. Continue only if Task Manager shows no <code>strider-app.exe</code> running.</li>
-        <li>Open <code>%LOCALAPPDATA%\Strider</code> in File Explorer. Turn on File name extensions. Check that both <code>strider-app.exe</code> and <code>uninstall.exe</code> are present.</li>
+        <li>Open <code>%LOCALAPPDATA%\Strider</code> in File Explorer. Turn on File name extensions. Check that both <code>strider-app.exe</code> and <code>uninstall.exe</code> are present. If either file is missing, stop and contact support before renaming anything.</li>
         <li>Rename only <code>strider-app.exe</code> to <code>strider-app.exe.previous</code>. If that name already exists or Windows blocks the rename, stop and contact support.</li>
         <li>Retry Uninstall in Windows Settings → Apps. If it fails, close the uninstaller and rename the file back to <code>strider-app.exe</code>. Never overwrite another file.</li>
         <li>After Windows confirms removal and Strider disappears from Installed apps, you can remove the single <code>strider-app.exe.previous</code> file you renamed if it remains.</li>

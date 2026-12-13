@@ -17,6 +17,7 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           node-version: 22
+      - run: node --experimental-strip-types --test site/scripts/store-check.mjs
       - run: npm ci
         working-directory: site
       - run: npm run build

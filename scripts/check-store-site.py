@@ -25,8 +25,12 @@ for slug in ["", "install", "support", "terms", "privacy", "guide", "release-not
         assert all(x in html for x in ("Photoshop", "Premiere Pro", "After Effects")), slug
         assert (f'href="{target}"' in html) == bool(live), slug
         assert 'id="compatibility"' in html
+        assert all(x in html for x in ("Firefox", "S mode", "picture-in-picture", "Windows Terminal")), slug
+    if slug == "install":
+        assert all(x in html for x in ("Notepad", "Paint", "Chrome", "Microsoft Edge", "PowerShell ISE", "Visual Studio Code", "Windows Server 2025"))
     if slug == "support":
         assert '<details class="older-installer">' in html
+        assert "If either file is missing, stop" in html
         assert 'id="uninstall"' in html and "right-click" in html
     if slug == "":
         assert ("Download for Windows" in html) == bool(live)

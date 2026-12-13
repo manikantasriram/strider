@@ -124,14 +124,20 @@ fn registered(family: &[u16]) -> Option<bool> {
 #[derive(Default)]
 struct Registration {
     seen: bool,
-    absent: bool,
+    misses: u8,
 }
 impl Registration {
     fn removed(&mut self, value: Option<bool>) -> bool {
-        let confirmed = self.seen && self.absent && value == Some(false);
         self.seen |= value == Some(true);
-        self.absent = value == Some(false);
-        confirmed
+        self.misses = if value == Some(false) {
+            self.misses.saturating_add(1)
+        } else {
+            0
+        };
+        // The family is only available to a packaged process. Removal can
+        // race startup before our very first positive query. Give a new
+        // registration one extra sample to settle, never count API errors.
+        self.misses >= if self.seen { 2 } else { 3 }
     }
 }
 
@@ -152,7 +158,7 @@ pub fn watch_removal(quit: impl FnOnce() + Send + 'static) {
 }
 
 #[test]
-fn registration_requires_prior_install_and_two_confirmed_misses() {
+fn registration_ignores_errors_and_resets_on_reinstall() {
     let mut state = Registration::default();
     for value in [None, Some(false), Some(false), Some(true), Some(false), None,
                   Some(false), Some(true), Some(false)] {
@@ -160,6 +166,20 @@ fn registration_requires_prior_install_and_two_confirmed_misses() {
     }
     assert!(state.removed(Some(false)));
     assert_eq!(registered(&[]), None);
+}
+
+#[test]
+fn uninstall_before_the_first_poll_cannot_orphan_the_tray() {
+    let mut startup = Registration::default();
+    for value in [None, Some(false), Some(false), None, Some(false), Some(false)] {
+        assert!(!startup.removed(value));
+    }
+    assert!(startup.removed(Some(false)));
+
+    let mut delayed = Registration::default();
+    for value in [Some(false), Some(false), Some(true), Some(false), Some(true)] {
+        assert!(!delayed.removed(value));
+    }
 }
 
 fn task() -> Option<StartupTask> {

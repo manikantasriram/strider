@@ -165,7 +165,7 @@ echo exit %errorlevel% >> "$dir\launch.txt"
     if (!$node.Start()) { throw 'Could not start the test runner.' }
     $stdout = $node.StandardOutput.ReadToEndAsync()
     $stderr = $node.StandardError.ReadToEndAsync()
-    if (!$node.WaitForExit(190000)) { throw 'Desktop tests exceeded the time budget.' }
+    if (!$node.WaitForExit(225000)) { throw 'Desktop tests exceeded the time budget.' }
     $webViewExit = $node.ExitCode
     $stdout.Result | Set-Content "$dir\test-out.txt"
     Write-Host $stdout.Result
