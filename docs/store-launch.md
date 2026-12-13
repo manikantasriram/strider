@@ -76,7 +76,7 @@ No additional login, activation key or payment is required inside the app. Launc
 ## Microsoft references
 
 - [Store policies](https://learn.microsoft.com/windows/apps/publish/store-policies)
-- [MSIX submissions](https://learn.microsoft.com/windows/apps/publish/publish-your-app/msix/submit-app-to-store)
+- [Microsoft Store MSIX readiness checklist](https://learn.microsoft.com/windows/apps/publish/store-readiness-checklist)
 - [Certification process](https://learn.microsoft.com/windows/apps/publish/publish-your-app/msix/app-certification-process)
 - [Windows App Certification Kit](https://learn.microsoft.com/windows/uwp/debug-test-perf/windows-app-certification-kit)
 

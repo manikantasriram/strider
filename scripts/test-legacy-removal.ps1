@@ -54,6 +54,7 @@ try {
             if (!(Get-LocalGroupMember -SID 'S-1-5-32-545' | Where-Object Name -eq $cred.UserName)) {
                 Add-LocalGroupMember -SID 'S-1-5-32-545' -Member $user
             }
+            New-Item -ItemType Directory -Path "$qa\scripts" -Force | Out-Null
             Copy-Item $PSCommandPath "$qa\scripts\test-legacy-removal.ps1"
             Copy-Item $Build "$qa\test-package" -Recurse
             $argsQA = '-NoProfile -NonInteractive -File "' + $qa + '\scripts\test-legacy-removal.ps1" -Build "' + $qa + '\test-package" -Interactive -StandardUser'
