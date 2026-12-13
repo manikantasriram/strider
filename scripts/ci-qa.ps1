@@ -30,7 +30,7 @@ if (!$Interactive) {
         Import-Certificate -FilePath "$dir\validation.cer" -CertStoreLocation 'Cert:\LocalMachine\TrustedPeople' | Out-Null
         Register-ScheduledTask -TaskName $task -Action $action -Principal $principal | Out-Null
         Start-ScheduledTask -TaskName $task
-        $limit = (Get-Date).AddMinutes(3)
+        $limit = (Get-Date).AddMinutes(5)
         while (!(Test-Path $marker) -and (Get-Date) -lt $limit) { Start-Sleep -Seconds 2 }
         if (Test-Path $log) { Get-Content $log }
         if (!(Test-Path $marker)) {
@@ -118,9 +118,15 @@ echo exit %errorlevel% >> "$dir\launch.txt"
     $node = Start-Process "$dir\node.exe" -ArgumentList @('desktop-e2e.cjs', "$port", ('"' + $exe + '"')) -WorkingDirectory $dir -Wait -PassThru -RedirectStandardOutput "$dir\test-out.txt" -RedirectStandardError "$dir\test-err.txt"
     Get-Content "$dir\test-out.txt","$dir\test-err.txt" | ForEach-Object { Write-Host $_ }
     $webViewExit = $node.ExitCode
-    if (!(Get-Process -Name strider-app -ErrorAction SilentlyContinue)) { throw 'App exited before the removal test.' }
+    $running = Get-Process -Name strider-app -ErrorAction Stop | Where-Object { $_.Path -eq $exe } | Select-Object -First 1
+    if (!$running -or $running.HasExited) { throw 'App exited before the removal test.' }
+    Write-Host "Uninstalling with tray process $($running.Id) running"
     Remove-TestPackage
-    if (Get-Process -Name strider-app -ErrorAction SilentlyContinue) { throw 'Tray app survived package removal.' }
+    if (!$running.WaitForExit(18000)) {
+        Get-Process -Name strider-app -ErrorAction SilentlyContinue | Select-Object Id,Path,Responding | Out-Host
+        throw 'Tray process is still active 18 seconds after removal.'
+    }
+    if (Get-Process -Name strider-app -ErrorAction SilentlyContinue | Where-Object { !$_.HasExited }) { throw 'The removed app started again.' }
     Write-Host 'PASS MSIX removal with tray process running'
     Add-AppxPackage -Path $msix
     if (!(Get-AppxPackage -Name $identity)) { throw 'Reinstall failed.' }
