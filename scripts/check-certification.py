@@ -48,7 +48,8 @@ def regression_checks(root):
     # Exercise the failure paths using copies of the real report from this run.
     for case in ["partial", "overall", "identity", "mandatory", "unexpected", "missing", "unknown"]:
         bad = ET.fromstring(ET.tostring(root))
-        mandatory = bad.find(".//TEST[@OPTIONAL='FALSE']")
+        mandatory = next(t for t in bad.iter("TEST")
+                         if t.get("OPTIONAL") == "FALSE" and t.get("NAME") in REQUIRED)
         if case == "partial":
             bad.set("PARTIAL_RUN", "TRUE")
         elif case == "overall":
@@ -58,7 +59,9 @@ def regression_checks(root):
         elif case == "mandatory":
             mandatory.find("RESULT").text = "FAIL"
         elif case == "missing":
-            mandatory.set("NAME", "Different test")
+            for test in bad.iter("TEST"):
+                if test.get("NAME") in REQUIRED:
+                    test.set("NAME", "Different test")
         else:
             extra = ET.SubElement(bad, "TEST", OPTIONAL="TRUE",
                                   NAME="Blocked executables" if case == "unexpected" else "Other")

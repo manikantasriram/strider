@@ -31,6 +31,7 @@ for slug in ["", "install", "support", "terms", "privacy", "guide", "release-not
     if slug == "support":
         assert '<details class="older-installer">' in html
         assert "If either file is missing, stop" in html
+        assert "permissions error with the 2.0.9 installer?" in html
         assert 'id="uninstall"' in html and "right-click" in html
     if slug == "":
         assert ("Download for Windows" in html) == bool(live)

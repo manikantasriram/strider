@@ -128,12 +128,15 @@ struct Registration {
 }
 impl Registration {
     fn removed(&mut self, value: Option<bool>) -> bool {
-        self.seen |= value == Some(true);
-        self.misses = if value == Some(false) {
-            self.misses.saturating_add(1)
-        } else {
-            0
-        };
+        match value {
+            Some(true) => {
+                self.seen = true;
+                self.misses = 0;
+            }
+            Some(false) => self.misses = self.misses.saturating_add(1),
+            // An unavailable sample is neither absence nor a reinstall.
+            None => return false,
+        }
         // The family is only available to a packaged process. Removal can
         // race startup before our very first positive query. Give a new
         // registration one extra sample to settle, never count API errors.
@@ -143,9 +146,13 @@ impl Registration {
 
 /// Do not depend on a settings window being open to clean up the strip.
 /// The check only queries this package family. It never inspects other apps.
-pub fn watch_removal(quit: impl FnOnce() + Send + 'static) {
-    let Some(family) = current_family() else { return };
-    let _ = std::thread::Builder::new().name("strider-package".into()).spawn(move || {
+pub fn watch_removal(quit: impl FnOnce() + Send + 'static) -> std::io::Result<()> {
+    if !packaged() {
+        return Ok(());
+    }
+    let family = current_family()
+        .ok_or_else(|| std::io::Error::other("Could not read the Strider package identity"))?;
+    std::thread::Builder::new().name("strider-package".into()).spawn(move || {
         let mut state = Registration::default();
         loop {
             if state.removed(registered(&family)) {
@@ -154,14 +161,24 @@ pub fn watch_removal(quit: impl FnOnce() + Send + 'static) {
             }
             std::thread::sleep(std::time::Duration::from_secs(4));
         }
-    });
+    })?;
+    Ok(())
+}
+
+#[test]
+fn removal_survives_intermittent_registration_errors() {
+    let mut state = Registration::default();
+    for value in [Some(true), Some(false), None, None] {
+        assert!(!state.removed(value));
+    }
+    assert!(state.removed(Some(false)));
 }
 
 #[test]
 fn registration_ignores_errors_and_resets_on_reinstall() {
     let mut state = Registration::default();
     for value in [None, Some(false), Some(false), Some(true), Some(false), None,
-                  Some(false), Some(true), Some(false)] {
+                  Some(true), Some(false)] {
         assert!(!state.removed(value));
     }
     assert!(state.removed(Some(false)));
@@ -171,7 +188,7 @@ fn registration_ignores_errors_and_resets_on_reinstall() {
 #[test]
 fn uninstall_before_the_first_poll_cannot_orphan_the_tray() {
     let mut startup = Registration::default();
-    for value in [None, Some(false), Some(false), None, Some(false), Some(false)] {
+    for value in [None, Some(false), Some(false), None, None] {
         assert!(!startup.removed(value));
     }
     assert!(startup.removed(Some(false)));

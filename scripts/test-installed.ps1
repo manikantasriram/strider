@@ -74,12 +74,18 @@ try {
             Copy-Item $Build "$qa\test-package" -Recurse
             $argsQA = '-NoProfile -NonInteractive -File "' + $qa + '\scripts\test-installed.ps1" -Build "' + $qa + '\test-package" -Interactive -StandardUser'
             $child = Start-Process "$PSHOME\powershell.exe" -ArgumentList $argsQA -Credential $cred -LoadUserProfile -WorkingDirectory $qa -PassThru
-            if (!$child.WaitForExit(260000)) { throw 'The standard Windows test process did not finish.' }
+            if (!$child.WaitForExit(260000)) {
+                if (!$child.HasExited) { $child.Kill() }
+                if (!$child.WaitForExit(5000)) { throw 'Timed-out standard-user runner did not exit.' }
+                throw 'The standard Windows test process did not finish.'
+            }
             if (Test-Path "$qa\test-package\test-out.txt") { Copy-Item "$qa\test-package\test-out.txt" $dir }
             if (Test-Path "$qa\test-package\screens") { Copy-Item "$qa\test-package\screens" $dir -Recurse }
             if (Test-Path "$qa\test-package\test-output.txt") { Copy-Item "$qa\test-package\test-output.txt" $log }
             if (!(Test-Path "$qa\test-package\test-result.txt")) { throw "Standard user session did not finish ($($child.ExitCode))." }
-            $status = (Get-Content "$qa\test-package\test-result.txt" -Raw).Trim()
+            $childResult = (Get-Content "$qa\test-package\test-result.txt" -Raw).Trim()
+            if ($childResult -ne 'PASS') { throw "Standard-user test failed. $childResult" }
+            $status = 'PASS'
             return
         } finally { Remove-LocalUser -Name $user }
     }
@@ -165,13 +171,18 @@ echo exit %errorlevel% >> "$dir\launch.txt"
     if (!$node.Start()) { throw 'Could not start the test runner.' }
     $stdout = $node.StandardOutput.ReadToEndAsync()
     $stderr = $node.StandardError.ReadToEndAsync()
-    if (!$node.WaitForExit(225000)) { throw 'Desktop tests exceeded the time budget.' }
-    $webViewExit = $node.ExitCode
-    $stdout.Result | Set-Content "$dir\test-out.txt"
-    Write-Host $stdout.Result
-    Write-Host $stderr.Result
-    Write-Host "WebView suite exit code $webViewExit"
-    $node.Dispose()
+    try {
+        if (!$node.WaitForExit(225000)) {
+            if (!$node.HasExited) { $node.Kill() }
+            if (!$node.WaitForExit(5000)) { throw 'Timed-out WebView runner did not exit.' }
+            throw 'Desktop tests exceeded the time budget.'
+        }
+        $webViewExit = $node.ExitCode
+        $stdout.Result | Set-Content "$dir\test-out.txt"
+        Write-Host $stdout.Result
+        Write-Host $stderr.Result
+        Write-Host "WebView suite exit code $webViewExit"
+    } finally { $node.Dispose() }
     $running = Get-Process -Name strider-app -ErrorAction Stop | Where-Object { $_.Path -eq $exe } | Select-Object -First 1
     if (!$running -or $running.HasExited) { throw 'App exited before the removal test.' }
     Write-Host "Uninstalling with tray process $($running.Id) running"

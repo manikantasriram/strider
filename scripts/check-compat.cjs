@@ -28,7 +28,7 @@ function rectangle(id) {
     'if(![QA.StriderRect]::GetWindowRect([IntPtr]'+id+',$rect)) { throw "Window closed" }',
     '[void][QA.StriderRect]::GetWindowThreadProcessId([IntPtr]'+id+',[ref]$owner)',
     '$proc=Get-Process -Id $owner',
-    '[PSCustomObject]@{exe=$proc.ProcessName;left=$rect[0];top=$rect[1];width=($rect[2]-$rect[0]);height=($rect[3]-$rect[1])} | ConvertTo-Json -Compress'
+    '[PSCustomObject]@{exe=$proc.ProcessName;pid=$owner;file=$proc.Path;left=$rect[0];top=$rect[1];width=($rect[2]-$rect[0]);height=($rect[3]-$rect[1])} | ConvertTo-Json -Compress'
   ].join('; ')
   return JSON.parse(execFileSync('powershell.exe',['-NoProfile','-NonInteractive','-Command',command],{timeout:10000, encoding:'utf8'}))
 }
@@ -69,7 +69,12 @@ async function run() {
       app.on('error',e=>console.log('Launch issue',name,e.code))
       app.unref()
       try {
-        let candidate
+        let candidate, owner
+        const expectedPath=path.resolve(file).toLowerCase()
+        // Some launchers hand off to a second process from the same install.
+        // Require a newly observed HWND and either our PID or that exact path.
+        const matches=rect=>rect.exe.toLowerCase()===exe &&
+          (rect.pid===app.pid || (rect.file && path.resolve(rect.file).toLowerCase()===expectedPath))
         // ISE can take longer to initialize its first .NET desktop window.
         const attempts=name==='Windows PowerShell ISE'?36:16
         for(let i=0;i<attempts && !candidate;i++){
@@ -79,7 +84,10 @@ async function run() {
             await wait(1000)
             for(const id of add){
               if(!/^\d+$/.test(id)) continue
-              try {if(rectangle(id).exe.toLowerCase()===exe){candidate=id;break}}catch{}
+              try {
+                const window=rectangle(id)
+                if(matches(window)){candidate=id;owner=window.pid;break}
+              } catch { /* e.g. a splash window closed */ }
             }
           }
         }
@@ -99,7 +107,8 @@ async function run() {
           await page.locator('.quick-pair [role=status]').filter({hasText:/Paired[.]/}).first().waitFor({timeout:3500})
           await wait(1700)
           const rect=rectangle(candidate)
-          assert.equal(rect.exe.toLowerCase(),exe)
+          assert.equal(rect.pid,owner,'Window changed owners during the test')
+          assert(matches(rect),'Launch identity changed during the test')
           assert(rect.width>0&&rect.height>0)
           sizes.push(rect)
         }

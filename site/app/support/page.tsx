@@ -21,9 +21,9 @@ export default function Support() {
     <p>For the Store edition, open Start, right-click <strong>Strider</strong> and choose <strong>Uninstall</strong>. Confirm if Windows asks.</p>
     <WindowsSettings />
     <details className="older-installer">
-      <summary>Using the old 2.x installer and getting a permissions error?</summary>
+      <summary>Getting a permissions error with the 2.0.9 installer?</summary>
       <p>Quit Strider from the system tray and try again. Closing Settings leaves the tray app running.</p>
-      <p>If version 2.0.9 still shows “Insufficient permissions to close Strider”, back up your layouts before using this workaround. Skip these steps for Microsoft Store installs.</p>
+      <p>If version 2.0.9 still shows “Insufficient permissions to close Strider”, back up your layouts before using this workaround. We tested this on a clean Windows account with the original 2.0.9 installer. For any other version, skip these steps and contact support.</p>
       <ol>
         <li>Close the failed uninstall window. Quit Strider from the tray. Continue only if Task Manager shows no <code>strider-app.exe</code> running.</li>
         <li>Open <code>%LOCALAPPDATA%\Strider</code> in File Explorer. Turn on File name extensions. Check that both <code>strider-app.exe</code> and <code>uninstall.exe</code> are present. If either file is missing, stop and contact support before renaming anything.</li>

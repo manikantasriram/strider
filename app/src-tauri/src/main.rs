@@ -568,7 +568,11 @@ fn main() {
 
             // Reuse the normal tray Quit path so windows are restored before exit.
             let tray_core = core.clone();
-            strider_core::package::watch_removal(move || tray_core.send(Command::Quit));
+            if let Err(error) = strider_core::package::watch_removal(move || tray_core.send(Command::Quit)) {
+                // Never leave a tiling core running if tray monitoring cannot start.
+                core.send(Command::Quit);
+                return Err(error.into());
+            }
 
             let settings_item = MenuItemBuilder::with_id("settings", "Settings…").build(app)?;
             let commands = MenuItemBuilder::with_id("commands", "Command bar…").build(app)?;
