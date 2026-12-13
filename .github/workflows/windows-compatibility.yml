@@ -7,7 +7,7 @@ on:
     branches: [develop, main]
   push:
     branches: [develop]
-    paths: ['scripts/test-installed.ps1', 'scripts/desktop-e2e.cjs', 'scripts/check-compat.cjs', '.github/workflows/windows-compatibility.yml']
+    paths: ['scripts/check-certification.py', 'scripts/test-installed.ps1', 'scripts/desktop-e2e.cjs', 'scripts/check-compat.cjs', '.github/workflows/windows-compatibility.yml']
 permissions:
   contents: read
   actions: read
@@ -19,7 +19,7 @@ jobs:
       matrix:
         suite: [apps, desktop, certification]
     runs-on: windows-latest
-    timeout-minutes: 15
+    timeout-minutes: 24
     steps:
       - uses: actions/checkout@v6
         with:
@@ -36,10 +36,20 @@ jobs:
         run: |
           $run = $env:BUILD_ID
           if (!$run) {
-            $run = gh run list --repo $env:GITHUB_REPOSITORY --workflow windows-release.yml --branch develop --event push --status completed --limit 1 --json databaseId --jq '.[0].databaseId'
+            $run = gh run list --repo $env:GITHUB_REPOSITORY --workflow windows-release.yml --branch develop --event push --limit 1 --json databaseId --jq '.[0].databaseId'
           }
           if ($run -notmatch '^[0-9]+$') { throw 'No Store workflow found on develop' }
-          for ($i=0; $i -lt 40; $i++) {
+          # Wait for a new build instead of silently testing an older binary.
+          $sha = gh run view $run --repo $env:GITHUB_REPOSITORY --json headSha --jq '.headSha'
+          if ($sha -notmatch '^[a-f0-9]{40}$') { throw 'Missing build revision' }
+          if ($sha -ne $env:GITHUB_SHA) {
+            $changed = gh api "repos/$env:GITHUB_REPOSITORY/compare/$sha...$env:GITHUB_SHA" --jq '.files[].filename'
+            if ($LASTEXITCODE -ne 0 -or $changed.Count -ge 300 -or ($changed -match '^(app/|crates/|Cargo\.|packaging/)')) {
+              throw 'App sources changed since this package was built.'
+            }
+          }
+          Write-Host "Verifying app revision $sha"
+          for ($i=0; $i -lt 90; $i++) {
             $id = gh api "repos/$env:GITHUB_REPOSITORY/actions/runs/$run/artifacts" --jq '.artifacts[] | select(.name == "strider-validation-only" and .expired == false) | .id'
             if ($id) { break }
             Start-Sleep 10
@@ -53,6 +63,20 @@ jobs:
           path: test-package
           run-id: ${{ steps.source.outputs.run }}
           github-token: ${{ github.token }}
+      - name: Prepare signed VS Code for the disposable test desktop
+        if: matrix.suite == 'apps'
+        shell: pwsh
+        run: |
+          $folder = Join-Path $env:ProgramFiles 'Strider-QA-VSCode'
+          $zip = Join-Path $env:RUNNER_TEMP 'vscode-win32-x64.zip'
+          curl.exe --fail --location --proto '=https' --retry 2 --max-time 100 --output $zip 'https://update.code.visualstudio.com/latest/win32-x64-archive/stable'
+          if ($LASTEXITCODE -ne 0) { throw 'VS Code download unavailable' }
+          [System.IO.Compression.ZipFile]::ExtractToDirectory($zip, $folder)
+          $signature = Get-AuthenticodeSignature (Join-Path $folder 'Code.exe')
+          if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Subject -notmatch '^CN=Microsoft Corporation,') {
+            throw 'Expected a signed Microsoft VS Code executable'
+          }
+          Write-Host "Testing VS Code version $((Get-Item (Join-Path $folder 'Code.exe')).VersionInfo.ProductVersion)"
       - name: Run the Windows validation suite on a disposable desktop
         shell: powershell
         env:
@@ -60,6 +84,8 @@ jobs:
         run: |
           if ($env:SUITE -eq 'certification') {
             ./scripts/test-installed.ps1 -Build test-package -Certification
+            python scripts/check-certification.py test-package/certification-report.xml
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           } else {
             npm install --prefix test-package --no-save --ignore-scripts --no-audit --no-fund playwright-core@1.56.1
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
@@ -77,7 +103,6 @@ jobs:
           name: windows-${{ matrix.suite }}-evidence
           path: |
             test-package/screens/*.png
-            test-package/firefox-before.png
             test-package/*report.xml
             test-package/test-out.txt
           if-no-files-found: ignore

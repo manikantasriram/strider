@@ -14,7 +14,7 @@ const programs = [
   ['Chrome', 'Google/Chrome/Application/chrome.exe', ['--no-first-run','--no-default-browser-check','--user-data-dir='+path.join(base,'ChromeQA'),'about:blank']],
   ['Edge', 'Microsoft/Edge/Application/msedge.exe', ['--no-first-run','--no-default-browser-check','--user-data-dir='+path.join(base,'EdgeQA'),'about:blank']],
   ['Firefox','Mozilla Firefox/firefox.exe', ['-no-remote','-profile',path.join(base,'FoxQA'),'about:blank']],
-  ['VS Code','Microsoft VS Code/Code.exe',['--disable-extensions','--user-data-dir='+path.join(base,'VSCodeQA'),'--new-window']],
+  ['VS Code','Strider-QA-VSCode/Code.exe',['--disable-extensions','--disable-telemetry','--skip-welcome','--skip-release-notes','--user-data-dir='+path.join(base,'VSCodeQA'),'--new-window']],
   ['Windows PowerShell ISE','C:/Windows/System32/WindowsPowerShell/v1.0/PowerShell_ISE.exe', ['-NoProfile']]
 ]
 function rectangle(id) {
@@ -48,7 +48,8 @@ async function run() {
   const right=page.getByRole('combobox',{name:'Right window',exact:true})
   const ids=()=>left.locator('option').evaluateAll(list=>list.map(e=>e.value).filter(Boolean))
   const children=[]
-  let passed=0, failures=0
+  const verified=new Set()
+  let failures=0
   try {
     await btn('Home').click()
     await left.waitFor()
@@ -59,6 +60,7 @@ async function run() {
       const file=[loc,...['C:/Program Files/','C:/Program Files (x86)/'].map(root=>root+loc)].find(f=>fs.existsSync(f))
       if(!file){console.log('NOT INSTALLED',name);continue}
       const before=await ids()
+      // Real window measurements below must belong to this application.
       const exe=path.basename(file,'.exe').toLowerCase()
       const app=spawn(file,args,{stdio:'ignore',detached:true})
       app.on('error',e=>console.log('Launch issue',name,e.code))
@@ -85,7 +87,7 @@ async function run() {
         await right.selectOption(partner)
         await left.selectOption(candidate)
         const sizes=[]
-        if (name==='Firefox') await page.screenshot({path:path.join(base,'firefox-before.png')})
+        console.log('TESTING', name)
         for(const preset of ['Equal','Wide left']){
           await btn(preset).click()
           await btn('Pair windows').click()
@@ -99,12 +101,18 @@ async function run() {
         const delta=sizes[1].width-sizes[0].width
         console.log('GEOMETRY',name,JSON.stringify(sizes))
         if(delta<40) {console.log('LIMITED',name,'did not accept both widths on the test display');failures++;continue}
-        passed++
+        const [first,second]=sizes
+        assert(Math.abs(first.left-second.left)<=20 && Math.abs(first.top-second.top)<=20,'Pair changed the window origin')
+        assert(Math.abs(first.height-second.height)<=20,'Pair changed window height')
+        assert(Math.abs(second.width/first.width-1.34)<0.12,'Unexpected preset ratio')
+        verified.add(name)
         console.log('PASS native Quick Pair resize',name)
       }catch(e){console.log('ERROR TESTING',name,String(e).slice(0,215));failures++}
     }
-    console.log('RESULT',passed,'apps resized,',failures,'require review')
-    assert(passed>=1,'No independent app was verified')
+    console.log('RESULT',verified.size,'apps resized,',failures,'require review')
+    for(const name of ['Notepad','Paint','Chrome','Edge','Firefox','VS Code']) {
+      assert(verified.has(name),name+' was not verified')
+    }
     assert.equal(failures,0,'One or more applications need review')
   } finally {
     for(const child of children) if(child.exitCode===null && child.pid) child.kill()

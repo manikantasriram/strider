@@ -117,8 +117,10 @@ try {
             $overall = $result.DocumentElement.GetAttribute('OVERALL_RESULT')
             Write-Host "Certification result $overall"
             foreach ($item in $failed) { Write-Host "Failed check $($item.LocalName) $($item.GetAttribute('NAME'))" }
-            if ($code -ne 0 -or $failed.Count -or $overall -ne 'PASS') { throw 'Review the certification report.' }
-            Write-Host 'PASS Windows App Certification Kit executed, inspect the archived report before submission'
+            # Gate the overall result here. check-certification.py also checks
+            # every required result and each individual optional finding.
+            if ($code -ne 0 -or $failed.Where({$_.GetAttribute('OPTIONAL') -ne 'TRUE'}).Count -or $overall -ne 'PASS') { throw 'Review the certification report.' }
+            Write-Host 'Completed Windows App Certification Kit. Next, check the full XML report.'
             $status = 'PASS'
             return
         } finally { Pop-Location }
