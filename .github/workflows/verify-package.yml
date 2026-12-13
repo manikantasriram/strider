@@ -1,0 +1,41 @@
+name: Recheck installed Windows package
+on:
+  push:
+    branches: [develop]
+    paths: ['.github/workflows/verify-package.yml','scripts/ci-qa.ps1','scripts/qa-ui.cjs']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  installed:
+    runs-on: windows-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v4
+        with:
+          name: strider-validation-only
+          path: test-package
+          run-id: 49068665987
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Validate install, live WebView and removal on a disposable Windows desktop
+        shell: powershell
+        run: |
+          npm install --prefix test-package --no-save --ignore-scripts --no-audit --no-fund playwright-core@1.56.1
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Copy-Item scripts/qa-ui.cjs test-package/desktop-e2e.cjs
+          Copy-Item (Get-Command node.exe).Source test-package
+          ./scripts/ci-qa.ps1 -Build test-package
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: windows-test-results
+          path: |
+            test-package/screens/*.png
+            test-package/*report.xml
+          if-no-files-found: ignore
