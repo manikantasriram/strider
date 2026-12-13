@@ -42,6 +42,7 @@ async function run() {
   const left=page.getByRole('combobox',{name:'Left window',exact:true})
   const right=page.getByRole('combobox',{name:'Right window',exact:true})
   const ids=()=>left.locator('option').evaluateAll(list=>list.map(e=>e.value).filter(Boolean))
+  const children=[]
   let passed=0, failures=0
   try {
     await btn('Home').click()
@@ -56,6 +57,7 @@ async function run() {
       const exe=path.basename(file,'.exe').toLowerCase()
       const app=spawn(file,args,{stdio:'ignore',detached:true})
       app.on('error',e=>console.log('Launch issue',name,e.code))
+      children.push(app)
       app.unref()
       try {
         let candidate
@@ -96,7 +98,9 @@ async function run() {
     console.log('RESULT',passed,'apps resized,',failures,'require review')
     assert(passed>=1,'No independent app was verified')
     assert.equal(failures,0,'One or more applications need review')
-  } finally { await browser.close() }
+  } finally {
+    for(const child of children) if(child.exitCode===null && child.pid) child.kill()
+    await browser.close()
+  }
 }
 run().catch(e=>{console.error(e);process.exit(1)})
-

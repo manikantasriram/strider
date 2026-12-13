@@ -7,13 +7,17 @@ on:
     branches: [develop, main]
   push:
     branches: [develop]
-    paths: ['scripts/check-compat.cjs', '.github/workflows/windows-compatibility.yml']
+    paths: ['scripts/test-installed.ps1', 'scripts/desktop-e2e.cjs', 'scripts/check-compat.cjs', '.github/workflows/windows-compatibility.yml']
 permissions:
   contents: read
   actions: read
 jobs:
   compatibility:
     if: github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_repository.full_name == github.repository)
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [apps, desktop, certification]
     runs-on: windows-latest
     timeout-minutes: 15
     steps:
@@ -32,7 +36,7 @@ jobs:
         run: |
           $run = $env:BUILD_ID
           if (!$run) {
-            $run = gh run list --repo $env:GITHUB_REPOSITORY --workflow windows-release.yml --branch develop --event push --limit 1 --json databaseId --jq '.[0].databaseId'
+            $run = gh run list --repo $env:GITHUB_REPOSITORY --workflow windows-release.yml --branch develop --event push --status completed --limit 1 --json databaseId --jq '.[0].databaseId'
           }
           if ($run -notmatch '^[0-9]+$') { throw 'No Store workflow found on develop' }
           for ($i=0; $i -lt 40; $i++) {
@@ -49,15 +53,30 @@ jobs:
           path: test-package
           run-id: ${{ steps.source.outputs.run }}
           github-token: ${{ github.token }}
-      - name: Test Quick Pair against real applications on the Windows image
+      - name: Run the Windows validation suite on a disposable desktop
         shell: powershell
+        env:
+          SUITE: ${{ matrix.suite }}
         run: |
-          npm install --prefix test-package --no-save --ignore-scripts --no-audit --no-fund playwright-core@1.56.1
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          Copy-Item scripts/check-compat.cjs test-package/desktop-e2e.cjs
-          Copy-Item (Get-Command node.exe).Source test-package
-          $script = Get-Content scripts/test-installed.ps1 -Raw
-          $argsList = '--only strider-testwin.exe --only notepad.exe --only mspaint.exe --only chrome.exe --only firefox.exe --only msedge.exe --only Code.exe --only powershell_ise.exe'
-          if (!$script.Contains('--only strider-testwin.exe')) { throw 'Unexpected launcher configuration' }
-          $script.Replace('--only strider-testwin.exe',$argsList) | Set-Content -Path scripts/test-installed.ps1 -Encoding UTF8
-          ./scripts/test-installed.ps1 -Build test-package
+          if ($env:SUITE -eq 'certification') {
+            ./scripts/test-installed.ps1 -Build test-package -Certification
+          } else {
+            npm install --prefix test-package --no-save --ignore-scripts --no-audit --no-fund playwright-core@1.56.1
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            if ($env:SUITE -eq 'apps') {
+              Copy-Item scripts/check-compat.cjs test-package
+            } else {
+              Copy-Item scripts/desktop-e2e.cjs test-package
+            }
+            Copy-Item (Get-Command node.exe).Source test-package
+            ./scripts/test-installed.ps1 -Build test-package
+          }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: windows-${{ matrix.suite }}-evidence
+          path: |
+            test-package/screens/*.png
+            test-package/*report.xml
+            test-package/test-out.txt
+          if-no-files-found: ignore

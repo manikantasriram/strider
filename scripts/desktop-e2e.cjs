@@ -204,8 +204,16 @@ async function run() {
       assert(bar,'command window did not open')
       const entry = bar.getByRole('combobox',{name:'Find windows, layouts and settings'})
       await entry.fill('workspaces')
-      await entry.press('Enter')
-      await page.getByRole('heading',{name:'Workspaces',exact:true}).waitFor()
+      // Enter opens Workspaces and immediately destroys the command WebView.
+      // On Windows that can close the CDP connection before keyup returns.
+      const closed = bar.waitForEvent('close', {timeout:12000})
+      await Promise.all([
+        closed,
+        entry.press('Enter').catch(error => {
+          if (!/Target page, context or browser has been closed/.test(error.message)) throw error
+        }),
+        page.getByRole('heading',{name:'Workspaces',exact:true}).waitFor()
+      ])
       console.log('PASS separate command bar window and return to settings')
     }
     assert.deepEqual(errors, [])
