@@ -9,7 +9,7 @@ async function run() {
   let session
   for (let attempt = 0; attempt < 40 && !session; attempt++) {
     try { session = await chromium.connectOverCDP('http://127.0.0.1:' + port, { timeout: 3000 }) }
-    catch { await wait(500) }
+    catch(e) { if (attempt === 39) console.error(String(e).slice(0,330)); await wait(500) }
   }
   assert(session, 'The installed settings view did not start')
   let page

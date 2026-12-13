@@ -164,7 +164,7 @@ pub fn touchpad_present() -> bool {
 /// MSIX (Store) build: start with Windows through the package's startup
 /// task instead of the registry Run key. See `strider_platform::package`.
 pub mod package {
-    pub use strider_platform::package::{packaged, set_startup, startup_enabled};
+    pub use strider_platform::package::{packaged, set_startup, startup_enabled, watch_removal};
 }
 
 /// The Windows accent colour as "#RRGGBB", if set.

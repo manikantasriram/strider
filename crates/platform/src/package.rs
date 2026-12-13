@@ -6,7 +6,11 @@
 //! which the user can switch on and off here or in Task Manager.
 
 use windows::ApplicationModel::{StartupTask, StartupTaskState};
-use windows::Win32::Storage::Packaging::Appx::GetCurrentPackageFullName;
+use windows::Win32::Storage::Packaging::Appx::{
+    GetCurrentPackageFamilyName, GetCurrentPackageFullName, GetPackagesByPackageFamily,
+};
+use windows::Win32::Foundation::{ERROR_INSUFFICIENT_BUFFER, ERROR_SUCCESS};
+use windows::core::{PCWSTR, PWSTR};
 use windows::core::HSTRING;
 
 /// The startup task id in the package manifest.
@@ -18,7 +22,83 @@ pub fn packaged() -> bool {
     // SAFETY: a length query only; APPMODEL_ERROR_NO_PACKAGE (15700) means
     // "not packaged".
     let r = unsafe { GetCurrentPackageFullName(&mut len, None) };
-    r.0 != 15700
+    r == ERROR_INSUFFICIENT_BUFFER && len > 1
+}
+
+/// A full-trust tray process can outlive MSIX deregistration. Its process
+/// identity stays valid, so check the *user's* registration independently.
+fn current_family() -> Option<Vec<u16>> {
+    let mut len = 0;
+    // SAFETY: the first call only asks for the UTF-16 length incl. NUL.
+    if unsafe { GetCurrentPackageFamilyName(&mut len, None) } != ERROR_INSUFFICIENT_BUFFER
+        || !(2..=256).contains(&len)
+    {
+        return None;
+    }
+    let mut family = vec![0u16; len as usize];
+    // SAFETY: this buffer contains exactly len writable UTF-16 units.
+    let result = unsafe { GetCurrentPackageFamilyName(&mut len, Some(PWSTR(family.as_mut_ptr()))) };
+    (result == ERROR_SUCCESS && family.last() == Some(&0)).then_some(family)
+}
+
+fn registered(family: &[u16]) -> Option<bool> {
+    if family.last() != Some(&0) {
+        return None;
+    }
+    let (mut count, mut length) = (0, 0);
+    // SAFETY: family is NUL terminated and lives through this size-only query.
+    // Both optional output arrays are null with their capacities set to zero.
+    let result = unsafe {
+        GetPackagesByPackageFamily(PCWSTR(family.as_ptr()), &mut count, None, &mut length, None)
+    };
+    if result == ERROR_SUCCESS {
+        Some(count > 0)
+    } else if result == ERROR_INSUFFICIENT_BUFFER && count > 0 {
+        Some(true)
+    } else {
+        None // An API failure must not close a working session.
+    }
+}
+
+#[derive(Default)]
+struct Registration {
+    seen: bool,
+    absent: bool,
+}
+impl Registration {
+    fn removed(&mut self, value: Option<bool>) -> bool {
+        let confirmed = self.seen && self.absent && value == Some(false);
+        self.seen |= value == Some(true);
+        self.absent = value == Some(false);
+        confirmed
+    }
+}
+
+/// Do not depend on a settings window being open to clean up the strip.
+/// The check only queries this package family. It never inspects other apps.
+pub fn watch_removal(quit: impl FnOnce() + Send + 'static) {
+    let Some(family) = current_family() else { return };
+    let _ = std::thread::Builder::new().name("strider-package".into()).spawn(move || {
+        let mut state = Registration::default();
+        loop {
+            if state.removed(registered(&family)) {
+                quit();
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_secs(4));
+        }
+    });
+}
+
+#[test]
+fn registration_requires_prior_install_and_two_confirmed_misses() {
+    let mut state = Registration::default();
+    for value in [None, Some(false), Some(false), Some(true), Some(false), None,
+                  Some(false), Some(true), Some(false)] {
+        assert!(!state.removed(value));
+    }
+    assert!(state.removed(Some(false)));
+    assert_eq!(registered(&[]), None);
 }
 
 fn task() -> Option<StartupTask> {

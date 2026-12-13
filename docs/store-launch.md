@@ -94,4 +94,3 @@ if ($LASTEXITCODE -ne 0) { throw 'Inspect the kit output and report' }
 - [Microsoft Store MSIX readiness checklist](https://learn.microsoft.com/windows/apps/publish/store-readiness-checklist)
 - [Certification process](https://learn.microsoft.com/windows/apps/publish/publish-your-app/msix/app-certification-process)
 - [Windows App Certification Kit](https://learn.microsoft.com/windows/uwp/debug-test-perf/windows-app-certification-kit)
-

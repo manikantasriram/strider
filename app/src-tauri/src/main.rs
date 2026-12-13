@@ -579,6 +579,10 @@ fn main() {
             let core = strider_core::spawn(opts, move || handle.exit(0))
                 .map_err(|e| -> Box<dyn std::error::Error> { e.into() })?;
 
+            // Reuse the normal tray Quit path so windows are restored before exit.
+            let tray_core = core.clone();
+            strider_core::package::watch_removal(move || tray_core.send(Command::Quit));
+
             let settings_item = MenuItemBuilder::with_id("settings", "Settings…").build(app)?;
             let commands = MenuItemBuilder::with_id("commands", "Command bar…").build(app)?;
             let pause_item = MenuItemBuilder::with_id("pause", "Pause tiling").build(app)?;
