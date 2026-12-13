@@ -1,0 +1,63 @@
+name: Windows app compatibility
+on:
+  workflow_dispatch:
+  workflow_run:
+    workflows: ["Strider Microsoft Store"]
+    types: [completed]
+    branches: [develop, main]
+  push:
+    branches: [develop]
+    paths: ['scripts/check-compat.cjs', '.github/workflows/windows-compatibility.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  compatibility:
+    if: github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_repository.full_name == github.repository)
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+      - name: Find a validation package from this repository
+        id: source
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUILD_ID: ${{ github.event.workflow_run.id }}
+        run: |
+          $run = $env:BUILD_ID
+          if (!$run) {
+            $run = gh run list --repo $env:GITHUB_REPOSITORY --workflow windows-release.yml --branch develop --event push --limit 1 --json databaseId --jq '.[0].databaseId'
+          }
+          if ($run -notmatch '^[0-9]+$') { throw 'No Store workflow found on develop' }
+          for ($i=0; $i -lt 40; $i++) {
+            $id = gh api "repos/$env:GITHUB_REPOSITORY/actions/runs/$run/artifacts" --jq '.artifacts[] | select(.name == "strider-validation-only" and .expired == false) | .id'
+            if ($id) { break }
+            Start-Sleep 10
+          }
+          if (!$id) { throw 'Run the Windows build first. No recent test package is available.' }
+          Write-Host "Testing MSIX artifact $id of workflow $run"
+          "run=$run" >> $env:GITHUB_OUTPUT
+      - uses: actions/download-artifact@v4
+        with:
+          name: strider-validation-only
+          path: test-package
+          run-id: ${{ steps.source.outputs.run }}
+          github-token: ${{ github.token }}
+      - name: Test Quick Pair against real applications on the Windows image
+        shell: powershell
+        run: |
+          npm install --prefix test-package --no-save --ignore-scripts --no-audit --no-fund playwright-core@1.56.1
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Copy-Item scripts/check-compat.cjs test-package/desktop-e2e.cjs
+          Copy-Item (Get-Command node.exe).Source test-package
+          $script = Get-Content scripts/test-installed.ps1 -Raw
+          $argsList = '--only strider-testwin.exe --only notepad.exe --only mspaint.exe --only chrome.exe --only firefox.exe --only msedge.exe --only Code.exe --only powershell_ise.exe'
+          if (!$script.Contains('--only strider-testwin.exe')) { throw 'Unexpected launcher configuration' }
+          $script.Replace('--only strider-testwin.exe',$argsList) | Set-Content -Path scripts/test-installed.ps1 -Encoding UTF8
+          ./scripts/test-installed.ps1 -Build test-package
