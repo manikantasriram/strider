@@ -6,8 +6,73 @@
 //! which the user can switch on and off here or in Task Manager.
 
 use windows::ApplicationModel::{StartupTask, StartupTaskState};
-use windows::Win32::Storage::Packaging::Appx::GetCurrentPackageFullName;
+use windows::Win32::Storage::Packaging::Appx::{
+    GetCurrentPackageFamilyName, GetCurrentPackageFullName, GetPackagesByPackageFamily,
+};
+use windows::Win32::Foundation::{ERROR_INSUFFICIENT_BUFFER, ERROR_SUCCESS};
+use windows::core::{PCWSTR, PWSTR};
 use windows::core::HSTRING;
+
+/// All outbound links in the app. A webview cannot pass a path, command,
+/// executable or arbitrary URL to the Windows shell.
+#[derive(Clone, Copy)]
+pub enum Destination {
+    StoreUpdates,
+    Privacy,
+    Touchpad,
+    ReportBug,
+    Feedback,
+}
+pub const SUPPORT_EMAIL: &str = "strider.support@gmail.com";
+
+impl Destination {
+    fn url(self) -> String {
+        match self {
+            Self::StoreUpdates => "ms-windows-store://downloadsandupdates".into(),
+            Self::Privacy => "https://striderwm.vercel.app/privacy/".into(),
+            Self::Touchpad => "ms-settings:devices-touchpad".into(),
+            Self::ReportBug | Self::Feedback => {
+                let topic = if matches!(self, Self::ReportBug) {
+                    "Strider%20bug%20report"
+                } else {
+                    "Strider%20feedback"
+                };
+                format!("mailto:{SUPPORT_EMAIL}?subject={topic}%20({})", env!("CARGO_PKG_VERSION"))
+            }
+        }
+    }
+
+    pub fn open(self) -> Result<(), String> {
+        use windows::Win32::UI::{Shell::ShellExecuteW, WindowsAndMessaging::SW_SHOWNORMAL};
+        use windows::core::w;
+        let url = HSTRING::from(self.url().as_str());
+        // SAFETY: both UTF-16 strings live through this synchronous call.
+        // No parameters, verb from the webview, or command interpreter.
+        let status = unsafe {
+            ShellExecuteW(None, w!("open"), &url, PCWSTR::null(), PCWSTR::null(), SW_SHOWNORMAL)
+        };
+        if status.0 as isize > 32 {
+            Ok(())
+        } else {
+            Err("Windows could not open this link. Check your default apps.".into())
+        }
+    }
+}
+
+#[test]
+fn destinations_are_fixed_windows_links() {
+    use Destination::*;
+    assert_eq!(Privacy.url(), "https://striderwm.vercel.app/privacy/");
+    assert_eq!(StoreUpdates.url(), "ms-windows-store://downloadsandupdates");
+    assert_eq!(Touchpad.url(), "ms-settings:devices-touchpad");
+    for dest in [ReportBug, Feedback] {
+        let url = dest.url();
+        assert!(url.starts_with("mailto:strider.support@gmail.com?subject=Strider%20"));
+        assert!(url.ends_with(&format!("({})", env!("CARGO_PKG_VERSION"))));
+        assert!(!url.contains('&'));
+    }
+    assert_ne!(ReportBug.url(), Feedback.url());
+}
 
 /// The startup task id in the package manifest.
 pub const STARTUP_TASK_ID: &str = "StriderStartup";
@@ -18,7 +83,120 @@ pub fn packaged() -> bool {
     // SAFETY: a length query only; APPMODEL_ERROR_NO_PACKAGE (15700) means
     // "not packaged".
     let r = unsafe { GetCurrentPackageFullName(&mut len, None) };
-    r.0 != 15700
+    r == ERROR_INSUFFICIENT_BUFFER && len > 1
+}
+
+/// A full-trust tray process can outlive MSIX deregistration. Its process
+/// identity stays valid, so check the *user's* registration independently.
+fn current_family() -> Option<Vec<u16>> {
+    let mut len = 0;
+    // SAFETY: the first call only asks for the UTF-16 length incl. NUL.
+    if unsafe { GetCurrentPackageFamilyName(&mut len, None) } != ERROR_INSUFFICIENT_BUFFER
+        || !(2..=256).contains(&len)
+    {
+        return None;
+    }
+    let mut family = vec![0u16; len as usize];
+    // SAFETY: this buffer contains exactly len writable UTF-16 units.
+    let result = unsafe { GetCurrentPackageFamilyName(&mut len, Some(PWSTR(family.as_mut_ptr()))) };
+    (result == ERROR_SUCCESS && family.last() == Some(&0)).then_some(family)
+}
+
+fn registered(family: &[u16]) -> Option<bool> {
+    if family.last() != Some(&0) {
+        return None;
+    }
+    let (mut count, mut length) = (0, 0);
+    // SAFETY: family is NUL terminated and lives through this size-only query.
+    // Both optional output arrays are null with their capacities set to zero.
+    let result = unsafe {
+        GetPackagesByPackageFamily(PCWSTR(family.as_ptr()), &mut count, None, &mut length, None)
+    };
+    if result == ERROR_SUCCESS {
+        Some(count > 0)
+    } else if result == ERROR_INSUFFICIENT_BUFFER && count > 0 {
+        Some(true)
+    } else {
+        None // An API failure must not close a working session.
+    }
+}
+
+#[derive(Default)]
+struct Registration {
+    seen: bool,
+    misses: u8,
+}
+impl Registration {
+    fn removed(&mut self, value: Option<bool>) -> bool {
+        match value {
+            Some(true) => {
+                self.seen = true;
+                self.misses = 0;
+            }
+            Some(false) => self.misses = self.misses.saturating_add(1),
+            // An unavailable sample is neither absence nor a reinstall.
+            None => return false,
+        }
+        // The family is only available to a packaged process. Removal can
+        // race startup before our very first positive query. Give a new
+        // registration one extra sample to settle, never count API errors.
+        self.misses >= if self.seen { 2 } else { 3 }
+    }
+}
+
+/// Do not depend on a settings window being open to clean up the strip.
+/// The check only queries this package family. It never inspects other apps.
+pub fn watch_removal(quit: impl FnOnce() + Send + 'static) -> std::io::Result<()> {
+    if !packaged() {
+        return Ok(());
+    }
+    let family = current_family()
+        .ok_or_else(|| std::io::Error::other("Could not read the Strider package identity"))?;
+    std::thread::Builder::new().name("strider-package".into()).spawn(move || {
+        let mut state = Registration::default();
+        loop {
+            if state.removed(registered(&family)) {
+                quit();
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_secs(4));
+        }
+    })?;
+    Ok(())
+}
+
+#[test]
+fn removal_survives_intermittent_registration_errors() {
+    let mut state = Registration::default();
+    for value in [Some(true), Some(false), None, None] {
+        assert!(!state.removed(value));
+    }
+    assert!(state.removed(Some(false)));
+}
+
+#[test]
+fn registration_ignores_errors_and_resets_on_reinstall() {
+    let mut state = Registration::default();
+    for value in [None, Some(false), Some(false), Some(true), Some(false), None,
+                  Some(true), Some(false)] {
+        assert!(!state.removed(value));
+    }
+    assert!(state.removed(Some(false)));
+    assert_eq!(registered(&[]), None);
+}
+
+#[test]
+fn uninstall_before_the_first_poll_cannot_orphan_the_tray() {
+    let mut startup = Registration::default();
+    for value in [None, Some(false), Some(false), None, None] {
+        assert!(!startup.removed(value));
+    }
+    assert!(startup.removed(Some(false)));
+
+    let mut delayed = Registration::default();
+    for value in [Some(false), Some(false), Some(true), Some(false), Some(true)] {
+        assert!(!delayed.removed(value));
+    }
 }
 
 fn task() -> Option<StartupTask> {

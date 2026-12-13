@@ -3,13 +3,15 @@ on:
   workflow_dispatch:
   push:
     branches: [develop]
-    paths: ['app/**', 'scripts/test-installed.ps1', 'scripts/desktop-e2e.cjs', 'scripts/workspace.test.mjs', 'crates/**', 'Cargo.*', 'packaging/msix/**', 'packaging/build-msix.ps1', '.github/workflows/windows-release.yml']
+    paths: ['app/**', 'scripts/workspace.test.mjs', 'scripts/check-certification.py', 'scripts/test-installed.ps1', 'scripts/desktop-e2e.cjs', 'scripts/check-compat.cjs', 'crates/**', 'Cargo.*', 'packaging/msix/**', 'packaging/build-msix.ps1', '.github/workflows/windows-release.yml']
 permissions:
   contents: read
 jobs:
   build:
     runs-on: windows-latest
     timeout-minutes: 40
+    outputs:
+      executable_hash: ${{ steps.pack.outputs.digest }}
     steps:
       - run: git config --global core.autocrlf false
       - uses: actions/checkout@v6
@@ -40,10 +42,12 @@ jobs:
         working-directory: app
       - run: cargo build --release --locked -p strider-testwin
       - name: Build MSIX with local test identity
+        id: pack
         shell: pwsh
         run: |
           ./packaging/build-msix.ps1 -Validation
           Copy-Item target/release/strider-testwin.exe target/msix
+          "digest=$((Get-FileHash target/release/strider-app.exe -Algorithm SHA256).Hash)" >> $env:GITHUB_OUTPUT
       - uses: actions/upload-artifact@v4
         with:
           name: strider-validation-only
@@ -52,6 +56,97 @@ jobs:
             target/msix/strider-testwin.exe
           if-no-files-found: error
           retention-days: 3
+  compatibility:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [apps, desktop, certification]
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v4
+        with:
+          name: strider-validation-only
+          path: test-package
+      - name: Prepare signed VS Code for the disposable test desktop
+        if: matrix.suite == 'apps'
+        shell: pwsh
+        run: |
+          $folder = Join-Path $env:ProgramFiles 'Strider-QA-VSCode'
+          $zip = Join-Path $env:RUNNER_TEMP 'vscode-win32-x64.zip'
+          curl.exe --fail --location --proto '=https' --retry 2 --max-time 100 --output $zip 'https://update.code.visualstudio.com/1.150.0/win32-x64-archive/stable'
+          if ($LASTEXITCODE -ne 0) { throw 'VS Code download unavailable' }
+          [System.IO.Compression.ZipFile]::ExtractToDirectory($zip, $folder)
+          $signature = Get-AuthenticodeSignature (Join-Path $folder 'Code.exe')
+          if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Subject -notmatch '^CN=Microsoft Corporation,') {
+            throw 'Expected a signed Microsoft VS Code executable'
+          }
+          Write-Host "Testing VS Code version $((Get-Item (Join-Path $folder 'Code.exe')).VersionInfo.ProductVersion)"
+      - name: Run the Windows validation suite on a disposable desktop
+        shell: powershell
+        env:
+          SUITE: ${{ matrix.suite }}
+        run: |
+          if ($env:SUITE -eq 'certification') {
+            ./scripts/test-installed.ps1 -Build test-package -Certification
+            python scripts/check-certification.py test-package/certification-report.xml
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          } else {
+            npm install --prefix test-package --no-save --ignore-scripts --no-audit --no-fund playwright-core@1.56.1
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            if ($env:SUITE -eq 'apps') {
+              Copy-Item scripts/check-compat.cjs test-package
+            } else {
+              Copy-Item scripts/desktop-e2e.cjs test-package
+            }
+            Copy-Item (Get-Command node.exe).Source test-package
+            ./scripts/test-installed.ps1 -Build test-package
+          }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: windows-${{ matrix.suite }}-evidence
+          path: |
+            test-package/screens/*.png
+            test-package/*report.xml
+            test-package/test-out.txt
+          if-no-files-found: ignore
+
+  # Only after every matrix check succeeds, recover the exact tested EXE
+  # from this run's MSIX. Never fetch "latest" from another branch or run.
+  package:
+    needs: [build, compatibility]
+    runs-on: windows-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: strider-validation-only
+          path: test-package
+      - name: Verify the tested app before applying a reserved identity
+        shell: pwsh
+        env:
+          EXPECTED_HASH: ${{ needs.build.outputs.executable_hash }}
+        run: |
+          $file = (Get-ChildItem test-package/*VALIDATION-ONLY.msix -File).FullName
+          [System.IO.Compression.ZipFile]::ExtractToDirectory($file, "$PWD/test-package/unpacked")
+          $tested = 'test-package/unpacked/strider-app.exe'
+          if (!$env:EXPECTED_HASH -or (Get-FileHash $tested -Algorithm SHA256).Hash -ne $env:EXPECTED_HASH) {
+            throw 'The tested executable differs from the Windows build.'
+          }
+          New-Item target/release -ItemType Directory -Force | Out-Null
+          Copy-Item $tested target/release/
+          Write-Host "Verified the tested executable $env:EXPECTED_HASH"
       - name: Build unsigned Partner Center submission only with reserved identity
         if: github.event_name == 'workflow_dispatch'
         shell: pwsh
@@ -69,34 +164,3 @@ jobs:
           name: strider-partner-center
           path: target/msix/*_Store.msix
           if-no-files-found: error
-  installed:
-    needs: build
-    runs-on: windows-latest
-    timeout-minutes: 12
-    steps:
-      - uses: actions/checkout@v6
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@v6
-        with:
-          node-version: 22
-      - uses: actions/download-artifact@v4
-        with:
-          name: strider-validation-only
-          path: test-package
-      - name: Validate install, live WebView and removal on a disposable Windows desktop
-        shell: powershell
-        run: |
-          npm install --prefix test-package --no-save --ignore-scripts --no-audit --no-fund playwright-core@1.56.1
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          Copy-Item scripts/desktop-e2e.cjs test-package
-          Copy-Item (Get-Command node.exe).Source test-package
-          ./scripts/test-installed.ps1 -Build test-package
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: windows-test-results
-          path: |
-            test-package/screens/*.png
-            test-package/*report.xml
-          if-no-files-found: ignore

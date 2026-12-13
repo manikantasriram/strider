@@ -12,6 +12,12 @@ Microsoft Store release in preparation. Planned one-time US price around $12, no
 
 Requires Windows 10 build 19041 or newer or Windows 11 on x64, with Edge WebView2 Runtime. **Photoshop, Premiere Pro and After Effects have reported tiling issues.** Fixed-size windows, tool palettes, elevated apps, games and custom windows may stay outside the strip. Multi-monitor profiles are in beta. Review [known limits](https://striderwm.vercel.app/install/#compatibility) before buying.
 
+### Compatibility checks
+
+Our [hosted Windows run](https://github.com/manikantasriram/strider/actions/runs/49079191079/job/150970084230) measured Quick Pair on Notepad, Paint, Chrome, Edge, Firefox and PowerShell ISE. Each main window resized from approximately half to two thirds of the work area. A [follow-up run](https://github.com/manikantasriram/strider/actions/runs/49079938828/job/150972429119) verified Visual Studio Code. PowerShell ISE was intermittent across runs. Firefox stayed full width in an earlier first-run session. Finish startup, restore the window and try again. Windows in S mode can restrict starting other programs. Open the apps and use Apply to arrange them.
+
+These checks use a Windows Server 2025 desktop. Test the final Store package on Windows 10 and 11, including multi-display and high-DPI setups, before publishing. See [test evidence and limitations](docs/store-launch.md#test-evidence).
+
 ## New in the Store edition
 
 - **Automation** links a workspace to the first managed window of an app. Switching focus between already-open apps leaves the layout alone.

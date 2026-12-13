@@ -42,7 +42,7 @@ export function Header() {
         </nav>
         <div className="top-actions">
           <ThemeToggle />
-          <a className="btn btn-primary btn-small" href="/#pricing">
+          <a className="btn btn-primary btn-small" href={STORE_URL || "/#pricing"}>
             <span className="nav-buy-full">{STORE_URL ? 'Get Strider' : 'Store launch'}</span>
             <span className="nav-buy-mobile">Store</span>
           </a>
@@ -70,6 +70,7 @@ const FOOT: { title: string; links: [string, string][] }[] = [
       ['Keyboard shortcuts', '/shortcuts/'],
       ['FAQ', '/#faq'],
       ['Support', '/support/'],
+      ['Uninstall', '/support/#uninstall'],
     ],
   },
   {

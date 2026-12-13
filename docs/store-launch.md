@@ -15,7 +15,7 @@
 | STORE_RESERVED_NAME | Exact reserved customer-facing app name |
 
 3. Review markets and availability. Choose **paid**, nearest available US tier to **$12**, **no free trial**, no subscription or add-ons. Check local currency conversions and taxes. Select a controlled release after certification. Review whether existing purchasers should receive eligible promo codes before directing them to purchase again.
-4. Run **Strider Microsoft Store** manually from the tested commit on main. Wait for both jobs. Inspect the manifest, SHA-256, package version **1.0.0.0**, display name and publisher. Submit only the unsigned **strider-partner-center** artifact's `*_Store.msix`. Microsoft signs Store MSIX packages. The separate `VALIDATION-ONLY` package, helper executable and ephemeral certificate never go to customers.
+4. Run **Strider Microsoft Store** manually from the tested commit on main. Wait for the build, all three validation jobs and package verification. Inspect the manifest, SHA-256, package version **1.0.0.0**, display name and publisher. Submit only the unsigned **strider-partner-center** artifact's `*_Store.msix`. Microsoft signs Store MSIX packages. The separate `VALIDATION-ONLY` package, helper executable and ephemeral certificate never go to customers.
 5. Select desktop, Productivity or the closest utility category, English (US), x64. Complete IARC truthfully, rights declarations, privacy and capability questions, market-specific declarations, support and contact details. Review the current policies before submission. Do not claim accessibility certification or a Windows version you have not tested.
 
 ## Suggested listing
@@ -34,7 +34,7 @@ Save a workspace for your laptop and another for your desk. Link a layout to a m
 
 Purchase once through Microsoft Store. No subscription, separate activation key or trial. The app runs in the system tray. Choose Quit Strider to exit. Startup at sign-in is optional.
 
-Requires Windows 10 build 19041 or later or Windows 11, x64 and Microsoft Edge WebView2 Runtime. Multi-monitor profiles are in beta. Photoshop, Premiere Pro and After Effects have reported tiling issues. Custom panels, elevated apps, fixed-size windows and dialogs can stay outside the strip. Workspaces arrange windows. Strider does not reopen documents or browser tabs.
+Requires Windows 10 build 19041 or later or Windows 11, x64 and Microsoft Edge WebView2 Runtime. Multi-monitor profiles are in beta. Photoshop, Premiere Pro and After Effects have reported tiling issues. Custom panels, elevated apps, fixed-size windows and dialogs can stay outside the strip. On first launch, Firefox may stay full width. Try its main window after startup. Windows in S mode may restrict starting other apps. Open them manually and choose Apply. Strider does not reopen documents or browser tabs.
 
 **Search terms** window manager, window tiling, split screen, desktop layouts, workspace, keyboard shortcuts, multiple monitors
 
@@ -66,7 +66,19 @@ No additional login, activation key or payment is required inside the app. Launc
 
 ## Test evidence
 
-The Windows workflow produces a separate windows-test-results archive with native WebView screenshots from the disposable validation desktop. They use synthetic test windows and should be treated as test evidence. The removal workflow checks the last standalone installer on a fresh standard account, verifies its published checksum and tests the fallback described on the support page. A passing fallback does not diagnose an existing machine.
+The Windows workflow produces a separate windows-desktop-evidence archive with native WebView screenshots from the disposable validation desktop. They use synthetic test windows and should be treated as test evidence. The removal workflow checks the last standalone installer on a fresh standard account, verifies its published checksum and tests the fallback described on the support page. A passing fallback does not diagnose an existing machine.
+
+### Interpreting the report
+
+The Kit must identify the complete validation package, report an overall pass and pass all mandatory checks. The CI report reader also tests seven invalid reports. Every unexpected advisory fails the check. Each suite downloads the validation package from the same run and commit. The packaging job compares the tested executable SHA-256 with the original build before applying a reserved identity. The first complete [Kit report](https://github.com/manikantasriram/strider/actions/runs/49079191079/job/150970083944) passed 13 mandatory tests and 10 optional tests. It failed the optional **Blocked executables** test. Retain the XML and disclose the finding to reviewers even when CI is green.
+
+Microsoft documents this [Desktop Bridge test](https://learn.microsoft.com/en-us/windows/uwp/debug-test-perf/windows-desktop-bridge-app-tests#42-blocked-executables) for Windows in S mode. Strider uses Windows process creation to start selected workspace apps. It only accepts built-in program names from a catalog, uses a fixed path per installation and passes no command arguments. External links are a closed set of Windows Settings, Store, support and privacy destinations. The binary also contains command processor strings detected by the Kit. Neither imported layouts nor protocol links are permitted to run commands. Review new findings individually. Test with the user's actual S-mode configuration before making support claims. If an app cannot start, open it manually and choose Apply.
+
+### What the Windows tests cover
+
+- A separate standard user installs the validation MSIX. The UI suite checks navigation, resizing, pairing, undo, snapshots, workspace links, timers, commands, search and backup. Removal must stop the running tray app. A second install and closed-app removal must complete without rebooting. Windows may need a short delay while it releases the previous app data.
+- A [separate run](https://github.com/manikantasriram/strider/actions/runs/49079191079/job/150970084230) measured actual window bounds for two Quick Pair splits. Notepad, Paint, Chrome, Edge, Firefox and PowerShell ISE resized. A [follow-up run](https://github.com/manikantasriram/strider/actions/runs/49079938828/job/150972429119) verified Visual Studio Code. PowerShell ISE was intermittent across runs. Firefox stayed full width on first launch in an earlier run. One successful configuration does not establish support across versions.
+- Hosted checks use a Windows Server 2025 desktop and a temporary signing certificate. They do not test Adobe apps, physical touchpads, real display disconnects, Microsoft Store payment or a customer's PC. The reported Adobe cases remain open compatibility limitations.
 
 ## Release gates
 
@@ -86,7 +98,7 @@ if ($LASTEXITCODE -ne 0) { throw 'Inspect the kit output and report' }
 - Confirm first launch, quitting, reconnecting a physical dock, different scaling, shortcuts already in use, accessibility with Narrator, keyboard navigation, reduced motion, high contrast and recovery after sleep. Test admin and fixed windows, fullscreen, empty workspaces and missing apps. Recheck the reported Adobe limitations against real installations.
 - Verify clean transition from an earlier installation. Back up layouts, quit and remove the legacy app first. The two editions have different distribution identities. Do not make a previous purchaser buy again without resolving their receipt.
 - Recheck all public links, support inbox, publisher details, local data disclosures and third-party rights. Have the verified account owner approve final legal declarations, pricing and release timing.
-- Once the Store listing is published and a clean account can acquire it, set Vercel production NEXT_PUBLIC_MICROSOFT_STORE_ID to the Store product ID and NEXT_PUBLIC_STORE_LIVE to true. Redeploy and verify the actual destination, publisher and pricing from a logged-out browser. Revert the flag and redeploy if availability changes. Keep all payment handling in Microsoft Store.
+- Once the Store listing is published and a clean account can acquire it, set Vercel production NEXT_PUBLIC_MICROSOFT_STORE_ID to the Store product ID and NEXT_PUBLIC_STORE_LIVE to true. Optionally set NEXT_PUBLIC_STORE_PACKAGE_FAMILY_NAME to the verified package family name to open Strider’s Windows Settings page directly. Without it, the button opens Installed apps. Redeploy and verify the actual destination, publisher and pricing from a logged-out browser. Revert the flag and redeploy if availability changes. Keep all payment handling in Microsoft Store.
 
 ## Microsoft references
 
@@ -94,4 +106,3 @@ if ($LASTEXITCODE -ne 0) { throw 'Inspect the kit output and report' }
 - [Microsoft Store MSIX readiness checklist](https://learn.microsoft.com/windows/apps/publish/store-readiness-checklist)
 - [Certification process](https://learn.microsoft.com/windows/apps/publish/publish-your-app/msix/app-certification-process)
 - [Windows App Certification Kit](https://learn.microsoft.com/windows/uwp/debug-test-perf/windows-app-certification-kit)
-

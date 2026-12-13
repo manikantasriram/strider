@@ -25,6 +25,18 @@ for slug in ["", "install", "support", "terms", "privacy", "guide", "release-not
         assert all(x in html for x in ("Photoshop", "Premiere Pro", "After Effects")), slug
         assert (f'href="{target}"' in html) == bool(live), slug
         assert 'id="compatibility"' in html
+        assert all(x in html for x in ("Firefox", "S mode", "picture-in-picture", "Windows Terminal")), slug
+    if slug == "install":
+        assert all(x in html for x in ("Notepad", "Paint", "Chrome", "Microsoft Edge", "PowerShell ISE", "Visual Studio Code", "Windows Server 2025"))
+    if slug == "support":
+        assert '<details class="older-installer">' in html
+        assert "If either file is missing, stop" in html
+        assert "permissions error with the 2.0.9 installer?" in html
+        assert 'id="uninstall"' in html and "right-click" in html
+    if slug == "":
+        assert ("Download for Windows" in html) == bool(live)
+        if live:
+            assert html.count(f'href="{target}"') >= 4
 urls = [urlsplit(e.text).path for e in ET.parse(out / "sitemap.xml").iterfind(".//{*}loc")]
 assert "/install/" in urls and "/privacy/" in urls
 assert all((out / url.strip("/") / "index.html").exists() for url in urls)

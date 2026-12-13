@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [develop]
-    paths: ['scripts/test-legacy-removal.ps1', '.github/workflows/legacy-removal.yml']
+    paths: ['site/app/support/page.tsx', 'scripts/test-legacy-removal.ps1', '.github/workflows/legacy-removal.yml']
 permissions:
   contents: read
 jobs:

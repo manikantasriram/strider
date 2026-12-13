@@ -21,7 +21,7 @@ use strider_platform::host::{Host, QuitHandle};
 use strider_platform::{console, dpi, events};
 
 pub use anim::AnimMode;
-pub const SUPPORT_EMAIL: &str = "strider.support@gmail.com";
+pub use strider_platform::package::{Destination, SUPPORT_EMAIL};
 pub use rescue::rescue_offscreen;
 pub use settings::{Combo, Rule, Settings, key_names};
 pub use strider_layout::layout::Align;
@@ -164,7 +164,7 @@ pub fn touchpad_present() -> bool {
 /// MSIX (Store) build: start with Windows through the package's startup
 /// task instead of the registry Run key. See `strider_platform::package`.
 pub mod package {
-    pub use strider_platform::package::{packaged, set_startup, startup_enabled};
+    pub use strider_platform::package::{packaged, set_startup, startup_enabled, watch_removal};
 }
 
 /// The Windows accent colour as "#RRGGBB", if set.
