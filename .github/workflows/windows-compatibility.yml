@@ -77,6 +77,7 @@ jobs:
           name: windows-${{ matrix.suite }}-evidence
           path: |
             test-package/screens/*.png
+            test-package/firefox-before.png
             test-package/*report.xml
             test-package/test-out.txt
           if-no-files-found: ignore

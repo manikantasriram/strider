@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [develop]
-    paths: ['app/**', 'scripts/test-installed.ps1', 'scripts/desktop-e2e.cjs', 'scripts/workspace.test.mjs', 'crates/**', 'Cargo.*', 'packaging/msix/**', 'packaging/build-msix.ps1', '.github/workflows/windows-release.yml']
+    paths: ['app/**', 'scripts/workspace.test.mjs', 'crates/**', 'Cargo.*', 'packaging/msix/**', 'packaging/build-msix.ps1', '.github/workflows/windows-release.yml']
 permissions:
   contents: read
 jobs:

@@ -34,6 +34,11 @@ function rectangle(id) {
 }
 async function run() {
   fs.mkdirSync(path.join(base,'FoxQA'),{recursive:true})
+  fs.writeFileSync(path.join(base,'FoxQA','user.js'), [
+    'user_pref("browser.shell.checkDefaultBrowser",false);',
+    'user_pref("browser.aboutwelcome.enabled",false);',
+    'user_pref("browser.startup.page",0);'
+  ].join('\n'))
   const browser=await chromium.connectOverCDP('http://127.0.0.1:'+Number(process.argv[2]))
   const page=browser.contexts().flatMap(c=>c.pages()).find(p=>/tauri\.localhost/.test(p.url()))
   assert(page,'No desktop page')
@@ -72,17 +77,20 @@ async function run() {
           }
         }
         if(!candidate){console.log('INCONCLUSIVE',name,'no stable resizable main window seen');continue}
+        // Allow each real application to finish its own first-run layout.
+        await wait(2800)
         await page.bringToFront()
         if (await left.inputValue()===partner) await left.selectOption(initial[2])
         if (await right.inputValue()===candidate) await right.selectOption(initial[1])
         await right.selectOption(partner)
         await left.selectOption(candidate)
         const sizes=[]
+        if (name==='Firefox') await page.screenshot({path:path.join(base,'firefox-before.png')})
         for(const preset of ['Equal','Wide left']){
           await btn(preset).click()
           await btn('Pair windows').click()
           await page.locator('.quick-pair [role=status]').filter({hasText:/Paired[.]/}).first().waitFor({timeout:3500})
-          await wait(1000)
+          await wait(1700)
           const rect=rectangle(candidate)
           assert.equal(rect.exe.toLowerCase(),exe)
           assert(rect.width>0&&rect.height>0)

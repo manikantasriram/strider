@@ -98,10 +98,6 @@ function Remove-TestPackage {
     if (Get-AppxPackage -Name $identity) { throw 'Package registration remained after removal.' }
 }
 try {
-    Add-AppxPackage -Path $msix
-    $pkg = Get-AppxPackage -Name $identity
-    if (!$pkg -or "$($pkg.Version)" -ne '1.0.0.0') { throw 'Unexpected package identity or version.' }
-    Write-Host "PASS clean MSIX install $($pkg.PackageFullName)"
     if ($Certification) {
         if (!(Test-Path $kit)) { throw 'Windows App Certification Kit is missing.' }
         if ((Get-Process -Id $PID).SessionId -eq 0) { throw 'Kit needs an interactive desktop.' }
@@ -110,19 +106,27 @@ try {
             $report = Join-Path $dir 'certification-report.xml'
             & $kit reset
             if ($LASTEXITCODE -ne 0) { throw "Kit reset failed ($LASTEXITCODE)" }
-            & $kit test -packagefullname $pkg.PackageFullName -reportoutputpath $report
+            # Let WACK unpack the archive itself. The installed-package API on
+            # Windows Server can yield an empty install path for desktop apps.
+            & $kit test -appxpackagepath $msix -reportoutputpath $report
             $code = $LASTEXITCODE
             Write-Host "Kit exit code $code"
             if (!(Test-Path $report)) { throw 'No certification report was produced.' }
             [xml]$result = Get-Content $report -Raw
-            $failed = $result.SelectNodes("//*[@RESULT='FAIL' or @Result='Fail' or @result='fail']")
+            $failed = $result.SelectNodes("//TEST[RESULT='FAIL']")
+            $overall = $result.DocumentElement.GetAttribute('OVERALL_RESULT')
+            Write-Host "Certification result $overall"
             foreach ($item in $failed) { Write-Host "Failed check $($item.LocalName) $($item.GetAttribute('NAME'))" }
-            if ($code -ne 0 -or $failed.Count) { throw 'Review the certification report.' }
+            if ($code -ne 0 -or $failed.Count -or $overall -ne 'PASS') { throw 'Review the certification report.' }
             Write-Host 'PASS Windows App Certification Kit executed, inspect the archived report before submission'
             $status = 'PASS'
             return
         } finally { Pop-Location }
     }
+    Add-AppxPackage -Path $msix
+    $pkg = Get-AppxPackage -Name $identity
+    if (!$pkg -or "$($pkg.Version)" -ne '1.0.0.0') { throw 'Unexpected package identity or version.' }
+    Write-Host "PASS clean MSIX install $($pkg.PackageFullName)"
     $exe = Join-Path $pkg.InstallLocation 'strider-app.exe'
     $sample = Start-Process "$dir\strider-testwin.exe" -ArgumentList '3' -PassThru
     Start-Sleep 2
@@ -147,10 +151,25 @@ echo exit %errorlevel% >> "$dir\launch.txt"
     if ($webviews) { Write-Host 'WebView with requested test port' ([bool]($webviews.CommandLine -match "--remote-debugging-port=$port")) }
     try { $response = Invoke-RestMethod "http://127.0.0.1:$port/json/version" -TimeoutSec 3; Write-Host $response.Browser } catch { Write-Host $_.Exception.Message }
     $test = if (Test-Path "$dir\check-compat.cjs") { 'check-compat.cjs' } else { 'desktop-e2e.cjs' }
-    $node = Start-Process "$dir\node.exe" -ArgumentList @($test, "$port", ('"' + $exe + '"')) -WorkingDirectory $dir -PassThru -RedirectStandardOutput "$dir\test-out.txt" -RedirectStandardError "$dir\test-err.txt"
-    if (!$node.WaitForExit(170000)) { throw 'Desktop tests exceeded the time budget.' }
-    Get-Content "$dir\test-out.txt","$dir\test-err.txt" | ForEach-Object { Write-Host $_ }
+    # Own the node process handle and collect both streams asynchronously.
+    # Do not wait on unrelated helpers started by first-run browser windows.
+    $node = New-Object System.Diagnostics.Process
+    $node.StartInfo.FileName = "$dir\node.exe"
+    $node.StartInfo.WorkingDirectory = $dir
+    $node.StartInfo.Arguments = "$test $port ""$exe"""
+    $node.StartInfo.UseShellExecute = $false
+    $node.StartInfo.RedirectStandardOutput = $true
+    $node.StartInfo.RedirectStandardError = $true
+    if (!$node.Start()) { throw 'Could not start the test runner.' }
+    $stdout = $node.StandardOutput.ReadToEndAsync()
+    $stderr = $node.StandardError.ReadToEndAsync()
+    if (!$node.WaitForExit(190000)) { throw 'Desktop tests exceeded the time budget.' }
     $webViewExit = $node.ExitCode
+    $stdout.Result | Set-Content "$dir\test-out.txt"
+    Write-Host $stdout.Result
+    Write-Host $stderr.Result
+    Write-Host "WebView suite exit code $webViewExit"
+    $node.Dispose()
     $running = Get-Process -Name strider-app -ErrorAction Stop | Where-Object { $_.Path -eq $exe } | Select-Object -First 1
     if (!$running -or $running.HasExited) { throw 'App exited before the removal test.' }
     Write-Host "Uninstalling with tray process $($running.Id) running"
