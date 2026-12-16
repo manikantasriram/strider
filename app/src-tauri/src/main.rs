@@ -43,9 +43,9 @@ fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
 
 /// Only known links can leave the WebView.
 #[tauri::command]
-fn open_store_help(page: String) -> Result<(), String> {
+fn open_release_help(page: String) -> Result<(), String> {
     match page.as_str() {
-        "updates" => Destination::StoreUpdates.open(),
+        "updates" => Destination::ReleaseNotes.open(),
         "privacy" => Destination::Privacy.open(),
         _ => Err("Unknown destination.".into()),
     }
@@ -505,10 +505,6 @@ fn list_windows(state: State<StriderApp>) -> Result<Vec<strider_core::AppWindow>
 }
 
 fn main() {
-    // Store handles purchase and delivery. A copied loose binary is not a release.
-    if !cfg!(debug_assertions) && !strider_core::package::packaged() {
-        return;
-    }
     // `--rescue`: only bring back stranded windows, then exit (never start
     // a window manager).
     if std::env::args().any(|a| a == "--rescue") {
@@ -551,7 +547,7 @@ fn main() {
             open_touchpad_settings,
             window_op,
             pair_windows,
-            open_store_help,
+            open_release_help,
             open_support
         ])
         .setup(|app| {
@@ -707,7 +703,7 @@ mod tests {
     #[test]
     fn reject_unknown_windows_links() {
         for page in ["", "https://example.org", "updates?x", "file:example", "privacy\0"] {
-            assert!(open_store_help(page.into()).is_err());
+            assert!(open_release_help(page.into()).is_err());
         }
     }
 

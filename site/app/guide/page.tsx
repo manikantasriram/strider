@@ -28,7 +28,7 @@ export default function Guide() {
       </nav>
 
       <h2 id="install">1. Install</h2>
-      <p>Check the <a href="/install/">Store release status</a> first. You need Windows 10 version 2004 or newer, or Windows 11, on an x64 PC with Microsoft Edge WebView2 Runtime. Once available, purchase Strider through Microsoft Store, select Install and open it from Start.</p>
+      <p>Check the <a href="/install/">download availability</a> first. You need Windows 10 version 2004 or newer, or Windows 11, on an x64 PC with Microsoft Edge WebView2 Runtime. After purchasing through Dodo Payments, open the installer from your receipt and launch Strider from Start.</p>
       <p>Close the old tray app before switching editions. Photoshop, Premiere Pro and After Effects have reported issues. <a href="/install/#compatibility">Read compatibility notes</a>.</p>
       <h2 id="strip">2. The strip</h2>
       <p>
@@ -129,7 +129,7 @@ export default function Guide() {
       </ul>
 
       <h2 id="store">10. Purchases and updates</h2>
-      <p>Microsoft Store handles payment, installation and updates. Use Settings → About → Open updates or visit the Store library. To remove the Store edition, right-click Strider in Start and choose Uninstall. For help with an older installation, see <a href="/support/#uninstall">removal help</a> or email <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>.</p>
+      <p>Dodo Payments handles checkout and sends the download link. Use Settings → About → Release notes to check for updates. To remove Strider, open Windows Settings → Apps → Installed apps and choose Uninstall. For help with an older installation, see <a href="/support/#uninstall">removal help</a> or email <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>.</p>
     </LegalPage>
   );
 }

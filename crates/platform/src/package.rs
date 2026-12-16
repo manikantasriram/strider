@@ -17,7 +17,7 @@ use windows::core::HSTRING;
 /// executable or arbitrary URL to the Windows shell.
 #[derive(Clone, Copy)]
 pub enum Destination {
-    StoreUpdates,
+    ReleaseNotes,
     Privacy,
     Touchpad,
     ReportBug,
@@ -28,7 +28,7 @@ pub const SUPPORT_EMAIL: &str = "strider.support@gmail.com";
 impl Destination {
     fn url(self) -> String {
         match self {
-            Self::StoreUpdates => "ms-windows-store://downloadsandupdates".into(),
+            Self::ReleaseNotes => "https://striderwm.vercel.app/release-notes/".into(),
             Self::Privacy => "https://striderwm.vercel.app/privacy/".into(),
             Self::Touchpad => "ms-settings:devices-touchpad".into(),
             Self::ReportBug | Self::Feedback => {
@@ -63,7 +63,7 @@ impl Destination {
 fn destinations_are_fixed_windows_links() {
     use Destination::*;
     assert_eq!(Privacy.url(), "https://striderwm.vercel.app/privacy/");
-    assert_eq!(StoreUpdates.url(), "ms-windows-store://downloadsandupdates");
+    assert_eq!(ReleaseNotes.url(), "https://striderwm.vercel.app/release-notes/");
     assert_eq!(Touchpad.url(), "ms-settings:devices-touchpad");
     for dest in [ReportBug, Feedback] {
         let url = dest.url();

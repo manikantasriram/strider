@@ -188,8 +188,9 @@ async function run() {
     await button('Settings').click()
     await button('About').click()
     await visible('1.0.0')
-    await visible('Microsoft Store package')
-    await button('Open updates').waitFor()
+    await visible('Strider for Windows')
+    await button('Release notes').waitFor()
+    await button('Privacy').waitFor()
     assert.equal(await button('Licence').count(), 0)
     assert.equal(await page.locator('.trial-reminder,.license-link').count(),0)
     if (process.argv[3]) {

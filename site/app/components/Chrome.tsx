@@ -1,7 +1,7 @@
 import ThemeToggle from './ThemeToggle';
 import MobileNavigation from './MobileNavigation';
 import ScrollShadow from './ScrollShadow';
-import { STORE_URL, AUTHOR, AUTHOR_URL, SUPPORT_EMAIL } from '../site';
+import { CHECKOUT_URL, PURCHASE_URL, AUTHOR, AUTHOR_URL, SUPPORT_EMAIL } from '../site';
 
 export function Logo() {
   return (
@@ -15,13 +15,10 @@ export function Logo() {
 }
 
 const NAV = [
-  ['How it works', '/#how'],
   ['Features', '/#features'],
   ['Live demo', '/#demo'],
-  ['Shortcuts', '/#shortcuts'],
   ['Guide', '/guide/'],
   ['Compatibility', '/install/#compatibility'],
-  ['FAQ', '/#faq'],
 ] as const;
 
 function NavLinks() {
@@ -42,9 +39,9 @@ export function Header() {
         </nav>
         <div className="top-actions">
           <ThemeToggle />
-          <a className="btn btn-primary btn-small" href={STORE_URL || "/#pricing"}>
-            <span className="nav-buy-full">{STORE_URL ? 'Get Strider' : 'Store launch'}</span>
-            <span className="nav-buy-mobile">Store</span>
+          <a className="btn btn-primary btn-small" href={CHECKOUT_URL ? PURCHASE_URL : "/#pricing"}>
+            <span className="nav-buy-full">Get Strider</span>
+            <span className="nav-buy-mobile">Get Strider</span>
           </a>
           <MobileNavigation links={NAV} />
         </div>
@@ -57,9 +54,8 @@ const FOOT: { title: string; links: [string, string][] }[] = [
   {
     title: 'Product',
     links: [
-      ['Microsoft Store', '/install/'],
-      ['Shortcuts', '/#shortcuts'],
-      ['Features', '/#features'],
+      ['Install Strider', '/install/'],
+          ['Features', '/#features'],
       ['Release notes', '/release-notes/'],
     ],
   },
@@ -68,8 +64,7 @@ const FOOT: { title: string; links: [string, string][] }[] = [
     links: [
       ['User guide', '/guide/'],
       ['Keyboard shortcuts', '/shortcuts/'],
-      ['FAQ', '/#faq'],
-      ['Support', '/support/'],
+          ['Support', '/support/'],
       ['Uninstall', '/support/#uninstall'],
     ],
   },

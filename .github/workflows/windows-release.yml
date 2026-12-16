@@ -1,9 +1,9 @@
-name: Strider Microsoft Store
+name: Strider Windows build and installer
 on:
   workflow_dispatch:
   push:
     branches: [develop]
-    paths: ['app/**', 'scripts/workspace.test.mjs', 'scripts/check-certification.py', 'scripts/test-installed.ps1', 'scripts/desktop-e2e.cjs', 'scripts/check-compat.cjs', 'crates/**', 'Cargo.*', 'packaging/msix/**', 'packaging/build-msix.ps1', '.github/workflows/windows-release.yml']
+    paths: ['app/**', 'scripts/workspace.test.mjs', 'scripts/check-certification.py', 'scripts/test-installed.ps1', 'scripts/desktop-e2e.cjs', 'scripts/check-compat.cjs', 'crates/**', 'Cargo.*', 'packaging/msix/**', 'packaging/windows/**', 'scripts/test-direct-installer.ps1', 'packaging/build-msix.ps1', '.github/workflows/windows-release.yml']
 permissions:
   contents: read
 jobs:
@@ -93,10 +93,12 @@ jobs:
         shell: powershell
         env:
           SUITE: ${{ matrix.suite }}
+          EXPECTED_HASH: ${{ needs.build.outputs.executable_hash }}
         run: |
           if ($env:SUITE -eq 'certification') {
             ./scripts/test-installed.ps1 -Build test-package -Certification
-            python scripts/check-certification.py test-package/certification-report.xml
+            $package = (Get-ChildItem test-package/*VALIDATION-ONLY.msix -File).FullName
+            python scripts/check-certification.py test-package/certification-report.xml $package $env:EXPECTED_HASH
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           } else {
             npm install --prefix test-package --no-save --ignore-scripts --no-audit --no-fund playwright-core@1.56.1
@@ -119,12 +121,10 @@ jobs:
             test-package/test-out.txt
           if-no-files-found: ignore
 
-  # Only after every matrix check succeeds, recover the exact tested EXE
-  # from this run's MSIX. Never fetch "latest" from another branch or run.
-  package:
-    needs: [build, compatibility]
+  direct-installer:
+    needs: build
     runs-on: windows-latest
-    timeout-minutes: 8
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v6
         with:
@@ -133,34 +133,44 @@ jobs:
         with:
           name: strider-validation-only
           path: test-package
-      - name: Verify the tested app before applying a reserved identity
+      - name: Build the direct installer from this run's executable
         shell: pwsh
         env:
           EXPECTED_HASH: ${{ needs.build.outputs.executable_hash }}
         run: |
-          $file = (Get-ChildItem test-package/*VALIDATION-ONLY.msix -File).FullName
-          [System.IO.Compression.ZipFile]::ExtractToDirectory($file, "$PWD/test-package/unpacked")
+          $package = (Get-ChildItem test-package/*VALIDATION-ONLY.msix -File).FullName
+          [System.IO.Compression.ZipFile]::ExtractToDirectory($package, "$PWD/test-package/unpacked")
           $tested = 'test-package/unpacked/strider-app.exe'
           if (!$env:EXPECTED_HASH -or (Get-FileHash $tested -Algorithm SHA256).Hash -ne $env:EXPECTED_HASH) {
-            throw 'The tested executable differs from the Windows build.'
+            throw 'The installer executable differs from the Windows build for this run.'
           }
           New-Item target/release -ItemType Directory -Force | Out-Null
           Copy-Item $tested target/release/
-          Write-Host "Verified the tested executable $env:EXPECTED_HASH"
-      - name: Build unsigned Partner Center submission only with reserved identity
-        if: github.event_name == 'workflow_dispatch'
+          $iscc = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6/ISCC.exe'
+          & $iscc 'packaging/windows/Strider.iss'
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Test install, reinstall and uninstall
         shell: pwsh
-        env:
-          STORE_IDENTITY_NAME: ${{ vars.STORE_IDENTITY_NAME }}
-          STORE_PUBLISHER: ${{ vars.STORE_PUBLISHER }}
-          STORE_PUBLISHER_DISPLAY_NAME: ${{ vars.STORE_PUBLISHER_DISPLAY_NAME }}
-          RESERVED_NAME: ${{ vars.STORE_RESERVED_NAME }}
+        run: ./scripts/test-direct-installer.ps1 -Installer target/installer/Strider_1.0.0_x64-setup.exe
+      - name: Package the installer and checksum for Dodo file delivery
+        shell: pwsh
         run: |
-          if (!$env:RESERVED_NAME) { throw 'Missing STORE_RESERVED_NAME' }
-          ./packaging/build-msix.ps1 -ReservedName $env:RESERVED_NAME
+          $setup = Get-Item target/installer/Strider_1.0.0_x64-setup.exe
+          $hash = Get-FileHash $setup -Algorithm SHA256
+          "$($hash.Hash)  $($setup.Name)" | Set-Content target/installer/SHA256SUMS.txt
+          Compress-Archive -Path $setup.FullName,target/installer/SHA256SUMS.txt -DestinationPath target/installer/Strider_1.0.0_Windows_x64.zip
       - uses: actions/upload-artifact@v4
-        if: github.event_name == 'workflow_dispatch'
         with:
-          name: strider-partner-center
-          path: target/msix/*_Store.msix
+          name: strider-windows-x64
+          path: |
+            target/installer/Strider_1.0.0_x64-setup.exe
+            target/installer/Strider_1.0.0_Windows_x64.zip
+            target/installer/SHA256SUMS.txt
           if-no-files-found: error
+          retention-days: 7
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: direct-installer-logs
+          path: target/installer/strider-installer-logs/
+          if-no-files-found: ignore

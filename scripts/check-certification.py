@@ -1,6 +1,10 @@
 """Keep the complete Microsoft report. Gate all required and unreviewed findings."""
+import hashlib
 from pathlib import Path
+import re
+import struct
 import sys
+from zipfile import ZipFile
 from xml.etree import ElementTree as ET
 
 # See docs/store-launch.md. The Desktop Bridge S-mode advisory is specific to
@@ -11,6 +15,7 @@ REVIEWED = {
     *(f'File strider-app.exe contains a blocked executable reference to "{name}".'
       for name in ("basH", "Cmd", "cmd.exe", r"\cmd.exe")),
 }
+UNWIND_ADVISORY = 'File strider-app.exe contains a blocked executable reference to "DNx".'
 REQUIRED = {
     "App manifest", "Enterprise Features", "Resource Packages", "Banned file analyzer",
     "Private code signing", "Branding", "Special use capabilities", "ExclusiveTo attribute",
@@ -19,7 +24,41 @@ REQUIRED = {
 }
 
 
-def check(root):
+def dnx_is_unwind_data(image):
+    """Verify the reported token occurs only in an x64 function-table record."""
+    try:
+        pe_offset, = struct.unpack_from("<I", image, 0x3C)
+        if image[:2] != b"MZ" or image[pe_offset:pe_offset + 4] != b"PE\0\0":
+            return False
+        machine, sections = struct.unpack_from("<HH", image, pe_offset + 4)
+        optional_size, = struct.unpack_from("<H", image, pe_offset + 20)
+        optional = pe_offset + 24
+        magic, = struct.unpack_from("<H", image, optional)
+        if machine != 0x8664 or magic != 0x20B or optional_size < 144:
+            return False
+        # The PE32+ exception directory (index 3) identifies the actual table.
+        table_rva, table_size = struct.unpack_from("<II", image, optional + 136)
+        for index in range(sections):
+            offset = optional + optional_size + 40 * index
+            name, _, section_rva, raw_size, raw = struct.unpack_from("<8sIIII", image, offset)
+            if name != b".pdata\0\0":
+                continue
+            table_start = raw + table_rva - section_rva
+            table_end = table_start + table_size
+            if not (raw <= table_start < table_end <= min(raw + raw_size, len(image))) or table_size % 12:
+                return False
+            matches = tuple(re.finditer(b"dnx", image, re.IGNORECASE))
+            return bool(matches) and not re.search(b"d\0n\0x\0", image, re.IGNORECASE) and all(
+                table_start <= match.start() and match.end() < table_end
+                and (match.start() - table_start) % 4 == 0 and image[match.end()] == 0
+                for match in matches
+            )
+    except struct.error:
+        return False
+    return False
+
+
+def check(root, reviewed=REVIEWED):
     for key, expected in {
         "OVERALL_RESULT": "PASS", "PARTIAL_RUN": "FALSE", "APP_TYPE": "Centennial",
         "APP_NAME": "Strider.Desktop.Validation", "APP_VERSION": "1.0.0.0",
@@ -36,7 +75,7 @@ def check(root):
             continue
         messages = [m.get("TEXT", "") for m in test.findall("MESSAGES/MESSAGE")]
         if (outcome != "FAIL" or test.get("OPTIONAL") != "TRUE" or name != "Blocked executables"
-                or not messages or set(messages) - REVIEWED):
+                or not messages or set(messages) - reviewed):
             raise ValueError(f"Review {name} ({outcome}) {messages}")
         warnings.extend(messages)
     if REQUIRED - passed:
@@ -44,7 +83,7 @@ def check(root):
     return len(passed), warnings
 
 
-def regression_checks(root):
+def regression_checks(root, reviewed):
     # Exercise the failure paths using copies of the real report from this run.
     for case in ["partial", "overall", "identity", "mandatory", "unexpected", "missing", "unknown"]:
         bad = ET.fromstring(ET.tostring(root))
@@ -69,7 +108,7 @@ def regression_checks(root):
             ET.SubElement(ET.SubElement(extra, "MESSAGES"), "MESSAGE",
                           TEXT="Unexpected executable" if case == "unexpected" else sorted(REVIEWED)[0])
         try:
-            check(bad)
+            check(bad, reviewed)
         except ValueError:
             continue
         raise RuntimeError(f"Accepted a bad certification report ({case})")
@@ -77,8 +116,13 @@ def regression_checks(root):
 
 if __name__ == "__main__":
     report = ET.parse(Path(sys.argv[1])).getroot()
-    count, advisory = check(report)
-    regression_checks(report)
+    with ZipFile(sys.argv[2]) as package:
+        executable = package.read("strider-app.exe")
+    if hashlib.sha256(executable).hexdigest() != sys.argv[3].lower():
+        raise ValueError("Certification executable differs from the original CI build.")
+    reviewed = REVIEWED | {UNWIND_ADVISORY} if dnx_is_unwind_data(executable) else REVIEWED
+    count, advisory = check(report, reviewed)
+    regression_checks(report, reviewed)
     print(f"PASS {count} required WACK tests and 7 negative report checks")
     if advisory:
         print("::warning title=Optional Blocked executables check::Failed on known process references. "

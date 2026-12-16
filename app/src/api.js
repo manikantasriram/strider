@@ -34,7 +34,7 @@ const real = {
   openTouchpadSettings: () => invoke('open_touchpad_settings'),
   pairWindows: (left, right, percent) => invoke('pair_windows', { left, right, percent }),
   windowOp: (id, op, value) => invoke('window_op', { id, op, value: value ?? null }),
-  storeHelp: page => invoke('open_store_help', { page }),
+  releaseHelp: page => invoke('open_release_help', { page }),
   openSupport: (topic) => invoke('open_support', { topic }),
   onPausedChanged: (cb) => on('paused-changed', cb),
   onOpenPage: (cb) => on('open-page', cb),
@@ -206,7 +206,7 @@ const mock = {
     mockStrips = [{ ...mockStrips[0], columns: [...cols] }]
     return delay(true)
   },
-  storeHelp: () => delay(null),
+  releaseHelp: () => delay(null),
   openSupport: () => { window.location.href = 'mailto:strider.support@gmail.com'; return delay(null) },
   onOpenPage: () => () => {},
 }

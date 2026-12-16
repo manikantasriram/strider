@@ -1542,11 +1542,11 @@ function About({ boot, report, setStatus }) {
           <div className="about-name">Strider <span className="about-version">{boot.version}</span></div>
         </div>
       </div>
-      <Section title="Microsoft Store">
-        <Row label={boot.packaged ? "Microsoft Store package" : "Development preview"} sub="Windows manages purchases and updates. Automatic updates follow your Microsoft Store preferences.">
+      <Section title="Release">
+        <Row label={isTauri ? "Strider for Windows" : "Browser preview"} sub="See release changes and find installation help.">
           <div className="btn-row">
-            <button className="btn" onClick={() => api.storeHelp('updates').catch(e => setStatus(String(e)))}>Open updates</button>
-            <button className="btn" onClick={() => api.storeHelp('privacy').catch(e => setStatus(String(e)))}>Privacy</button>
+            <button className="btn" onClick={() => api.releaseHelp('updates').catch(e => setStatus(String(e)))}>Release notes</button>
+            <button className="btn" onClick={() => api.releaseHelp('privacy').catch(e => setStatus(String(e)))}>Privacy</button>
           </div>
         </Row>
       </Section>

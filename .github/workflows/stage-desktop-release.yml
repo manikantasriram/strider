@@ -1,9 +1,9 @@
-name: Check Store website and purchase paths
+name: Check website and Dodo purchase paths
 on:
   workflow_dispatch:
   push:
     branches: [develop, main]
-    paths: ['.github/workflows/stage-desktop-release.yml', 'site/**', 'scripts/check-store-site.py']
+    paths: ['.github/workflows/stage-desktop-release.yml', 'site/**', 'scripts/check-checkout-site.py']
 permissions:
   contents: read
 jobs:
@@ -17,17 +17,16 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           node-version: 22
-      - run: node --experimental-strip-types --test site/scripts/store-check.mjs
+      - run: node --experimental-strip-types --test site/scripts/checkout-check.mjs
       - run: npm ci
         working-directory: site
       - run: npm run build
         working-directory: site
-      - run: python scripts/check-store-site.py
-      - name: Verify the published state with a non-production fixture
+      - run: python scripts/check-checkout-site.py
+      - name: Verify the checkout-enabled build
         working-directory: site
         env:
-          NEXT_PUBLIC_MICROSOFT_STORE_ID: 9STRIDERTEST
-          NEXT_PUBLIC_STORE_LIVE: 'true'
+          NEXT_PUBLIC_DODO_SALES_LIVE: 'true'
         run: |
           npm run build
-          python ../scripts/check-store-site.py
+          python ../scripts/check-checkout-site.py
