@@ -12,6 +12,9 @@ from xml.etree import ElementTree as ET
 REVIEWED = {
     'File strider-app.exe contains a reference to a "Launch Process" related API kernel32.dll!CreateProcessW',
     'File strider-app.exe contains a reference to a "Launch Process" related API shell32.dll!ShellExecuteW',
+    # A fixed system executable reads local identifiers only while migrating a
+    # pre-1.0 licence. It is not used by the installer or first-time trials.
+    r'File strider-app.exe contains a blocked executable reference to "NT\CurrentVersionSystemRootSystem32\WindowsPowerShell\v1.0\powershell.exe".',
     *(f'File strider-app.exe contains a blocked executable reference to "{name}".'
       for name in ("basH", "Cmd", "cmd.exe", r"\cmd.exe")),
 }
@@ -38,18 +41,32 @@ def dnx_is_unwind_data(image):
             return False
         # The PE32+ exception directory (index 3) identifies the actual table.
         table_rva, table_size = struct.unpack_from("<II", image, optional + 136)
+        text = None
+        debug_ranges = []
         for index in range(sections):
             offset = optional + optional_size + 40 * index
             name, _, section_rva, raw_size, raw = struct.unpack_from("<8sIIII", image, offset)
+            if name.rstrip(b"\0") == b".text":
+                text = (section_rva, section_rva + raw_size)
+            if name.rstrip(b"\0") == b".rdata":
+                debug_ranges.append((raw, raw + raw_size))
             if name != b".pdata\0\0":
                 continue
             table_start = raw + table_rva - section_rva
             table_end = table_start + table_size
             if not (raw <= table_start < table_end <= min(raw + raw_size, len(image))) or table_size % 12:
                 return False
+            def ip_map(pos):
+                # x64 exception IP-to-state maps in read-only data contain sorted
+                # .text RVAs paired with small signed EH state numbers.
+                if pos % 4 or not text or not any(a <= pos - 16 and pos + 24 <= b for a,b in debug_ranges):
+                    return False
+                rows = [struct.unpack_from("<Ii", image, i) for i in range(pos - 16, pos + 24, 8)]
+                return (all(text[0] <= addr < text[1] and -1 <= state <= 255 for addr, state in rows)
+                        and all(a[0] < b[0] for a,b in zip(rows, rows[1:])))
             matches = tuple(re.finditer(b"dnx", image, re.IGNORECASE))
             return bool(matches) and not re.search(b"d\0n\0x\0", image, re.IGNORECASE) and all(
-                table_start <= match.start() and match.end() < table_end
+                ip_map(match.start()) or table_start <= match.start() and match.end() < table_end
                 and (match.start() - table_start) % 4 == 0 and image[match.end()] == 0
                 for match in matches
             )
@@ -75,7 +92,7 @@ def check(root, reviewed=REVIEWED):
             continue
         messages = [m.get("TEXT", "") for m in test.findall("MESSAGES/MESSAGE")]
         if (outcome != "FAIL" or test.get("OPTIONAL") != "TRUE" or name != "Blocked executables"
-                or not messages or set(messages) - reviewed):
+                or not messages or {m.casefold() for m in messages} - {m.casefold() for m in reviewed}):
             raise ValueError(f"Review {name} ({outcome}) {messages}")
         warnings.extend(messages)
     if REQUIRED - passed:

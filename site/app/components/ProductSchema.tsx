@@ -1,7 +1,8 @@
-import { APP_VERSION, CHECKOUT_URL, DESCRIPTION, PRICE, SITE_URL } from '../site';
+import { APP_VERSION, DOWNLOAD_URL, CHECKOUT_URL, DESCRIPTION, PRICE, SITE_URL } from '../site';
 
 export const productFaq = [
-  ['How do I install Strider?', 'Strider runs on Windows 11 or Windows 10 version 2004 or later on x64. After a completed purchase, Dodo Payments emails a link to the installer.'],
+  ['How do I install Strider?', 'Strider runs on Windows 11 or Windows 10 version 2004 or later on x64. Download the Windows installer, run Setup and open Strider to start your seven-day trial.'],
+  ['What happens after seven days?', 'Tiling pauses. Your windows and saved layouts stay on your PC. Buy a $12 licence and enter the key in Settings → Licence to continue. There is no automatic charge.'],
   ['Does Strider support Adobe creative apps?', 'Photoshop, Premiere Pro and After Effects have reported tiling issues. If you depend on those apps, wait for verified support before buying.'],
   ['How do Strider’s CapsLock shortcuts work?', 'Hold CapsLock and press an arrow key to move focus, B for Bento Grid, O for Overview or Space to search for a window. Shift+CapsLock toggles normal Caps Lock.'],
 ] as const;
@@ -16,6 +17,7 @@ export default function ProductSchema() {
       operatingSystem: 'Windows 10 version 2004 or later, Windows 11 (x64)',
       applicationCategory: 'UtilitiesApplication',
       softwareVersion: APP_VERSION,
+      downloadUrl: new URL(DOWNLOAD_URL, SITE_URL).href,
       author: { '@type': 'Person', name: 'Manikanta Sriram' },
       image: new URL('/opengraph-image', SITE_URL).toString(),
       screenshot: new URL('/strider-settings-preview.webp', SITE_URL).toString(),

@@ -14,6 +14,7 @@ pub mod icon;
 pub mod input;
 pub mod island;
 pub mod monitor;
+pub mod net;
 pub mod overlay;
 pub mod overview;
 pub mod package;

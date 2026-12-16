@@ -12,6 +12,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod workspaces;
+mod licensing;
 use std::collections::BTreeMap;
 use std::sync::Mutex;
 
@@ -29,6 +30,7 @@ struct StriderApp {
     core: CoreHandle,
     settings: Mutex<Settings>,
     paused: Mutex<bool>,
+    access: licensing::Access,
     pause_item: MenuItem<Wry>,
     layouts_menu: Submenu<Wry>,
 }
@@ -45,6 +47,7 @@ fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
 #[tauri::command]
 fn open_release_help(page: String) -> Result<(), String> {
     match page.as_str() {
+        "purchase" => Destination::Purchase.open(),
         "updates" => Destination::ReleaseNotes.open(),
         "privacy" => Destination::Privacy.open(),
         _ => Err("Unknown destination.".into()),
@@ -64,6 +67,7 @@ fn open_support(topic: String) -> Result<(), String> {
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct StatePayload {
+    license: strider_core::LicenseState,
     settings: Settings,
     report: Report,
     /// Key names the hotkey editor offers ("Left", "A", "F1", ...).
@@ -106,6 +110,7 @@ fn get_state(app: AppHandle, state: State<StriderApp>) -> Result<StatePayload, S
         s.clone()
     };
     Ok(StatePayload {
+        license: lock(&state.access.status).clone(),
         settings,
         report,
         keys: key_names().into_iter().map(|(n, _)| n).collect(),
@@ -189,19 +194,13 @@ fn set_autostart(app: AppHandle, enabled: bool) -> Result<bool, String> {
 
 fn set_pause_state(app: &AppHandle, paused: bool) -> bool {
     let state = app.state::<StriderApp>();
-    *state.paused.lock().unwrap_or_else(|e| e.into_inner()) = paused;
-    state.core.send(if paused {
-        Command::Pause
-    } else {
-        Command::Resume
-    });
-    let _ = state.pause_item.set_text(if paused {
-        "Resume tiling"
-    } else {
-        "Pause tiling"
-    });
-    let _ = app.emit("paused-changed", paused);
-    paused
+    *lock(&state.access.pause) = licensing::Pause { manual: paused, until: None };
+    licensing::sync(app)
+}
+
+#[tauri::command]
+fn quit_strider(state: State<StriderApp>) {
+    state.core.send(Command::Quit);
 }
 
 /// Show the settings window, creating it if it was closed.
@@ -525,6 +524,9 @@ fn main() {
         ))
         .invoke_handler(tauri::generate_handler![
             get_state,
+            licensing::license_action,
+            licensing::pause_for,
+            quit_strider,
             apply_settings,
             set_paused,
             rescue,
@@ -551,12 +553,21 @@ fn main() {
             open_support
         ])
         .setup(|app| {
+            // The single-instance plugin already forwarded a quit request if a tray exists.
+            // A standalone quit must never start a fresh window manager or a new trial.
+            if std::env::args().skip(1).eq(["--cmd", "quit"]) {
+                app.handle().exit(0);
+                return Ok(());
+            }
+            let access = licensing::Access::load();
+            let locked = !access.allowed();
             let settings = Settings::load();
             // First run: open settings so the tour shows (not in test runs).
             let first_run = !settings.tour_done && only_from_args().is_empty();
             let mut opts = Options::default();
             settings.apply_to(&mut opts);
             opts.only_exe = only_from_args();
+            opts.start_paused = locked;
             // When the core stops (quit hotkey or tray "Quit"), exit the app too.
             let handle = app.handle().clone();
             let core = strider_core::spawn(opts, move || handle.exit(0))
@@ -572,7 +583,7 @@ fn main() {
 
             let settings_item = MenuItemBuilder::with_id("settings", "Settings…").build(app)?;
             let commands = MenuItemBuilder::with_id("commands", "Command bar…").build(app)?;
-            let pause_item = MenuItemBuilder::with_id("pause", "Pause tiling").build(app)?;
+            let pause_item = MenuItemBuilder::with_id("pause", if locked { "Activate Strider…" } else { "Pause tiling" }).build(app)?;
             let rescue_item =
                 MenuItemBuilder::with_id("rescue", "Bring back off-screen windows").build(app)?;
             let quit_item = MenuItemBuilder::with_id("quit", "Quit Strider").build(app)?;
@@ -609,6 +620,7 @@ fn main() {
                             core.send(Command::Notify(message));
                         });
                     }
+                    "pause" if !app.state::<StriderApp>().access.allowed() => open_settings_at(app, Some("license")),
                     "pause" => {
                         let paused = *app
                             .state::<StriderApp>()
@@ -640,10 +652,12 @@ fn main() {
             app.manage(StriderApp {
                 core,
                 settings: Mutex::new(settings),
-                paused: Mutex::new(false),
+                paused: Mutex::new(locked),
+                access,
                 pause_item,
                 layouts_menu,
             });
+            licensing::watch(app.handle().clone());
             workspaces::bind(app.handle().clone());
             refresh_layout_menu(app.handle())?;
             // One-time tip: where to find every shortcut.
@@ -659,11 +673,13 @@ fn main() {
                     let _ = s.save();
                 }
             }
-            if first_run {
+            if locked {
+                open_settings_at(app.handle(), Some("license"));
+            } else if first_run {
                 open_settings_at(app.handle(), Some("general"));
             }
             let args: Vec<String> = std::env::args().collect();
-            if args.iter().any(|a| a == "--settings") {
+            if !locked && args.iter().any(|a| a == "--settings") {
                 open_settings_at(app.handle(), page_from_args(&args).as_deref());
             }
             // First launch with --cmd / strider:// also runs those actions.

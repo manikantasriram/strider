@@ -11,6 +11,10 @@ export const isTauri = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in
 
 export const floating = isTauri && getCurrentWindow().label === 'commands'
 const real = {
+  pauseFor: minutes => invoke('pause_for', { minutes }),
+  quit: () => invoke('quit_strider'),
+  license: (action, key) => invoke('license_action', { action, key: key || null }),
+  onLicense: cb => on('license-changed', cb),
   pinnedWorkspace: () => invoke('pinned_workspace'),
   pinWorkspace: name => invoke('pin_workspace', { name }),
   workspaceApps: name => invoke('workspace_apps', { name }),
@@ -124,12 +128,17 @@ function mockReport(requested = {}) {
 const delay = (v) => new Promise((r) => setTimeout(() => r(v), 60))
 let pinned
 const mock = {
+  pauseFor: () => delay(true),
+  quit: () => Promise.reject('Quit is available in the desktop app.'),
+  license: () => Promise.reject('Activate in the Windows app.'),
+  onLicense: () => () => {},
   pinnedWorkspace: () => delay(pinned),
   pinWorkspace: name => { pinned = name; return delay() },
   workspaceApps: () => delay(['Code.exe','chrome.exe']),
   startWorkspace: () => delay('Arranged 2 windows'),
   rewind: () => mock.windowOp(null, 'undo'),
   getState: () => delay({
+    license: { state: "trial", daysLeft: 7 },
     settings: mockSettings,
     report: mockReport(),
     keys: KEYS,

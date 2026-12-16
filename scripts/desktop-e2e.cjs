@@ -27,6 +27,21 @@ async function run() {
     try {
       await viewport.send('Emulation.setDeviceMetricsOverride', {width:1440,height:900,deviceScaleFactor:1,mobile:false})
       await page.waitForTimeout(400)
+      if (name === 'general-spacing') {
+        const cards = await page.locator('.page > .section').evaluateAll(nodes => nodes.map(n => {
+          const { left, top, bottom } = n.getBoundingClientRect()
+          return { left, top, bottom }
+        }))
+        assert(new Set(cards.map(c => c.left)).size === 2, 'expected two settings columns')
+        const ends = new Map()
+        for (const card of cards) {
+          if (ends.has(card.left)) {
+            const gap = card.top - ends.get(card.left)
+            assert(gap >= 10 && gap <= 24, 'unexpected settings gap ' + gap)
+          }
+          ends.set(card.left, card.bottom)
+        }
+      }
       await page.screenshot({path:require('node:path').join(screens,name+'.png')})
     } finally {
       await viewport.send('Emulation.clearDeviceMetricsOverride')
@@ -186,13 +201,26 @@ async function run() {
     await button('Displays').click()
     await button('Appearance').click()
     await button('Settings').click()
+    await button('Quit Strider').waitFor()
+    await capture('general-spacing')
+    await page.getByLabel('Preset name',{exact:true}).fill('QA look')
+    await button('Save current').click()
+    await button('Remove QA look').click()
+    await button('15 min').click()
+    await page.waitForFunction(() => document.querySelector('input[aria-label="Pause tiling"]')?.checked)
+    await page.locator('input[aria-label="Pause tiling"]').click()
+    await page.waitForFunction(() => !document.querySelector('input[aria-label="Pause tiling"]')?.checked)
     await button('About').click()
     await visible('1.0.0')
     await visible('Strider for Windows')
     await button('Release notes').waitFor()
     await button('Privacy').waitFor()
-    assert.equal(await button('Licence').count(), 0)
-    assert.equal(await page.locator('.trial-reminder,.license-link').count(),0)
+    await button('Licence').click()
+    await page.getByRole('heading', { name: '7 days left in trial', exact:true }).waitFor()
+    await page.getByLabel('Licence key').fill('bad')
+    await button('Activate on this PC').click()
+    await page.getByText(/doesn't look like a licence key/).waitFor()
+    await button('About').click()
     if (process.argv[3]) {
       const {execFileSync} = require('node:child_process')
       execFileSync('powershell.exe',['-NoProfile','-Command',

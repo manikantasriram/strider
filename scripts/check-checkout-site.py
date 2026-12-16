@@ -1,9 +1,10 @@
 """Verify the exported site in both checkout states."""
 from html.parser import HTMLParser
 import os
+import hashlib
 from pathlib import Path
 import re
-from urllib.parse import parse_qs, urlsplit
+from urllib.parse import parse_qs, urlsplit, urljoin
 from xml.etree import ElementTree as ET
 
 
@@ -11,23 +12,40 @@ class Links(HTMLParser):
     def __init__(self, html):
         super().__init__()
         self.hrefs = []
+        self.ids = set()
         self.feed(html)
 
     def handle_starttag(self, tag, attrs):
+        self.ids.update(value for attr, value in attrs if attr == "id" and value)
         self.hrefs.extend(value for attr, value in attrs if attr == "href" and value)
 
 
 out = Path(__file__).resolve().parents[1] / "site" / "out"
-live = os.environ.get("NEXT_PUBLIC_DODO_SALES_LIVE") == "true"
-assert not list(out.rglob("*.exe"))
+live = os.environ.get("NEXT_PUBLIC_DODO_SALES_LIVE", "true") == "true"
+download = "/windows/Strider_1.0.0_x64-setup.exe"
+binary = out / download.lstrip("/")
+assert list(out.rglob("*.exe")) == [binary], "Missing or unexpected executable"
+assert binary.read_bytes()[:2] == b"MZ"
+sha = hashlib.sha256(binary.read_bytes()).hexdigest()
+assert (binary.parent / "SHA256SUMS.txt").read_text().lower().split() == [sha, binary.name.lower()]
 assert not list(out.rglob("*.msix"))
 assert not list(out.rglob("*.zip"))
 pages = list(out.rglob("*.html"))
 assert len(pages) >= 10
+parsed = {p: Links(p.read_text(encoding="utf-8")) for p in pages}
 for path in pages:
     html = path.read_text(encoding="utf-8")
     assert not re.search(r"apps\.microsoft\.com/detail/|href=[\x22\x27]/downloads/|14.day trial", html, re.I), path
-    links = [urlsplit(href) for href in Links(html).hrefs]
+    links = [urlsplit(href) for href in parsed[path].hrefs]
+    for link in links:
+        if link.scheme or link.netloc:
+            continue
+        target = out / urljoin("/" + path.relative_to(out).as_posix(), link.path).lstrip("/")
+        if target.is_dir():
+            target /= "index.html"
+        assert target.is_file(), (path, link)
+        if link.fragment and target in parsed:
+            assert link.fragment in parsed[target].ids, (path, link)
     checkouts = [url for url in links if url.hostname == "checkout.dodopayments.com"]
     if path.name not in {"404.html", "google9d715ed03759a179.html"} and path.parent.name != "_not-found":
         assert bool(checkouts) == live, path
@@ -38,12 +56,16 @@ for path in pages:
         query = parse_qs(url.query)
         assert query["quantity"] == ["1"]
         assert urlsplit(query["redirect_url"][0]).path == "/thanks/"
-    assert all(not url.path.lower().endswith((".exe", ".msix", ".zip")) for url in links), path
+    assert all(url.geturl() == download or not url.path.lower().endswith((".exe", ".msix", ".zip")) for url in links), path
+    if path in [out / "index.html", out / "install/index.html"]:
+        assert download in Links(html).hrefs and "Download for Windows" in html
+        assert "7 days" in html or "seven-day" in html
 
 home = (out / "index.html").read_text(encoding="utf-8")
 assert all(f'id="{section}"' in home for section in ("demo", "features", "shortcuts", "pricing"))
 assert (out / "strider-settings-preview.webp").is_file()
 install = (out / "install" / "index.html").read_text(encoding="utf-8")
+assert sha in install
 assert all(x in install for x in ("Photoshop", "Premiere Pro", "After Effects", "Firefox", "S mode", "Windows Terminal", 'id="compatibility"'))
 support = (out / "support" / "index.html").read_text(encoding="utf-8")
 assert "Control Panel" in support and 'id="uninstall"' in support and "2.0.9" in support

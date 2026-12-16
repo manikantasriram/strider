@@ -27,6 +27,7 @@ const PAGES = [
   { id: 'zones', label: 'Layouts', icon: LayoutDashboard, color: '#30b0c7', group: 'Layout', keys: 'zones fancyzones grid snap drag layout priority' },
   { id: 'rules', label: 'Rules', icon: ListChecks, color: '#ff9f0a', group: 'Layout', keys: 'apps auto switch workspace adaptive float tile width slot exception' },
   { id: 'displays', label: 'Displays', icon: Monitor, color: '#34c759', group: 'Layout', keys: 'monitor screen dock multi display profiles' },
+  { id:'license', label:'Licence', icon:KeyRound, group:'Account', keys:'license trial key purchase activate buy' },
   { id: 'about', label: 'About', icon: Info, color: '#636366', group: 'Account', keys: 'version support help email bug automation command link rescue' },
 ]
 
@@ -34,7 +35,7 @@ const PAGES = [
 const navigation = [
   ['windows','Home',House], ['workspaces','Workspaces',Layers], ['zones','Layouts',LayoutDashboard],
   ['hotkeys','Shortcuts',Keyboard], ['rules','Automation',Workflow,['rules','displays']],
-  ['look','Appearance',Palette], ['general','Settings',Settings2,['general','about']],
+  ['look','Appearance',Palette], ['general','Settings',Settings2,['general','license','about']],
 ]
 const APP_COLORS = ['#0a84ff', '#ff375f', '#30b0c7', '#ff9f0a', '#34c759', '#5e5ce6', '#bf5af2', '#ff453a', '#64d2ff', '#ac8e68']
 function appColor(exe) {
@@ -99,6 +100,8 @@ export default function App() {
     size.addEventListener('change', resize)
     return () => size.removeEventListener('change', resize)
   }, [])
+  const [license,setLicense] = useState(null)
+  const locked = ['expired','checkOverdue'].includes(license?.state)
   const [boot, setBoot] = useState(null) // keys, defaults, path, version
   const [settings, setSettings] = useState(null)
   const [report, setReport] = useState(null)
@@ -127,6 +130,7 @@ export default function App() {
     api.getState()
       .then((s) => {
         savedSettings.current = currentSettings.current = s.settings
+        setLicense(current => current ?? s.license)
         setBoot(s)
         setSettings(s.settings)
         setReport(s.report)
@@ -136,6 +140,7 @@ export default function App() {
       .catch((e) => setError(String(e)))
     const offs = [
       api.onPausedChanged(setPaused),
+      api.onLicense(setLicense),
       api.onOpenPage(p => {
         if (floating) return
         if (p === 'command') { if (!document.querySelector('dialog[open]')) setSearchOpen(true) }
@@ -275,6 +280,7 @@ export default function App() {
         ))}
         <div className="side-foot">
           <Clock/>
+          <button className="quiet license-link" onClick={() => setPage('license')}>{licenseText(license)}</button>
           {!isTauri && <div className="preview-tag">Sample windows</div>}
           <div className="side-version">Strider {boot.version.split(' ')[0]}</div>
           <div className={`save-status ${error ? 'bad' : ''}`} role="status">{error ?? status}</div>
@@ -296,6 +302,8 @@ export default function App() {
           {section[3].map(id => <button key={id} aria-pressed={page === id} onClick={() => setPage(id)}>{PAGES.find(p => p.id === id).label}</button>)}
           </div>
         </div>}
+        {locked && page !== 'license' && <div className="banner">Tiling paused. <button className="quiet" onClick={() => setPage('license')}>{licenseText(license)} · Open licence</button></div>}
+        {page === 'license' && <Licence status={license} onChange={setLicense} />}
         {page === 'workspaces' && <SavedLayouts paused={paused} privacy={privacy} setStatus={setStatus}
           shortcut={shortcut('start-workspace')} onApplied={() => setRevision(n => n+1)}/>}
         {page === 'general' && (
@@ -304,6 +312,10 @@ export default function App() {
             update={update}
             paused={paused}
             previousLook={previousLook} setPreviousLook={setPreviousLook}
+            locked={locked}
+            timed={async minutes => {
+              try { setPaused(await api.pauseFor(minutes)) } catch (e) { setError(String(e)) }
+            }}
             onPause={async (p) => {
               try { setPaused(await api.setPaused(p)) } catch (e) { setError(String(e)) }
             }}
@@ -324,11 +336,11 @@ export default function App() {
         {page === 'displays' && <Displays settings={settings} report={report} update={update} />}
         {page === 'about' && <About boot={boot} report={report} setStatus={setStatus} />}
         </motion.div>
-        {boot.showTour && !settings.tourDone && (
+        {!locked && boot.showTour && !settings.tourDone && (
           <Tour paused={paused} onDone={() => { update({ tourDone: true }, { now: true }); setPage('windows') }} />
         )}
       </main>
-      {searchOpen && !(boot.showTour && !settings.tourDone) && <QuickFind privacy={privacy} pages={PAGES} enabled={!paused}
+      {searchOpen && !(!locked && boot.showTour && !settings.tourDone) && <QuickFind privacy={privacy} pages={PAGES} enabled={!paused}
         navigate={setPage} onClose={() => setSearchOpen(false)} onChange={result => {
           setRevision(n => n + 1)
           if (result) setStatus(result)
@@ -882,7 +894,7 @@ function SavedLayouts({ paused, setStatus, onApplied, privacy, shortcut }) {
 }
 
 
-function General({ settings, update, previousLook, setPreviousLook, paused, onPause, autostart, onAutostart }) {
+function General({ locked, timed, settings, update, previousLook, setPreviousLook, paused, onPause, autostart, onAutostart }) {
   const [newPreset, setNewPreset] = useState('')
   const [backup, setBackup] = useState(() => readLocal('backup'))
   const [backupMessage, setBackupMessage] = useState('')
@@ -931,6 +943,7 @@ function General({ settings, update, previousLook, setPreviousLook, paused, onPa
         </div>
         <p className="small preset-help">Changes spacing, dimming, borders, the indicator and motion. Restore your previous look before closing settings.</p>
       </section>
+      <CustomLooks settings={settings} update={update} savePrevious={setPreviousLook}/>
       <Section title="Settings backup">
         <Row label={restore ? 'Replace current preferences?' : 'Local snapshot'} sub="Includes shortcuts, rules and appearance. Excludes saved layouts and startup switch.">
           <div className="btn-row">
@@ -946,15 +959,21 @@ function General({ settings, update, previousLook, setPreviousLook, paused, onPa
         {backupMessage && <div role="status" className="layout-note">{backupMessage}</div>}
       </Section>
       <Section title="Startup">
+        <Row label="Quit Strider" sub="Restore your windows and exit the tray. Closing Settings alone keeps tiling active.">
+          <button className="btn" disabled={!isTauri} onClick={() => api.quit().catch(e => setBackupMessage(String(e)))}>Quit Strider</button>
+        </Row>
         <Row label="Start Strider with Windows" sub="Opt in to start Strider in the tray when you sign in.">
           <Toggle checked={autostart} onChange={onAutostart} label="Start with Windows" />
         </Row>
       </Section>
 
       <Section title="Tiling">
-        <Row label="Pause tiling" sub="Puts every window back where it was until you resume.">
+        {!locked && <Row label="Pause tiling" sub="Puts every window back where it was until you resume.">
           <Toggle checked={paused} onChange={onPause} label="Pause tiling" />
-        </Row>
+        </Row>}
+        {!locked && <Row label="Pause for a meeting" sub="Tiling resumes automatically. Resume early with the switch above.">
+          <div className="btn-row">{[15,30,60].map(n => <button className="btn" disabled={paused} key={n} onClick={() => timed(n)}>{n} min</button>)}</div>
+        </Row>}
         <Row label="Restore my layout" sub="Column order, widths, stacks and tabs come back after a restart.">
           <Toggle checked={settings.restoreSession} onChange={(v) => update({ restoreSession: v }, { now: true })} label="Restore layout" />
         </Row>
@@ -1579,4 +1598,79 @@ function About({ boot, report, setStatus }) {
       </Section>
     </>
   )
+}
+
+function licenseText(s) {
+  if (s?.state === 'trial') return s.daysLeft + (s.daysLeft === 1 ? ' day' : ' days') + ' left in trial'
+  if (s?.state === 'licensed') return 'Licensed · ' + s.keyHint
+  return s?.state === 'checkOverdue' ? 'Online check needed' : 'Trial ended'
+}
+
+function Licence({ status, onChange }) {
+  const [key,setKey] = useState('')
+  const [message,setMessage] = useState('')
+  const [busy,setBusy] = useState(false)
+  const [confirm,setConfirm] = useState(false)
+  const active = ['licensed','checkOverdue'].includes(status.state)
+  async function run(action) {
+    setBusy(true)
+    setMessage('')
+    try {
+      if (action === 'purchase') await api.releaseHelp('purchase')
+      else {
+        const result = await api.license(action, key.trim())
+        onChange(result)
+        setKey('')
+        setConfirm(false)
+        setMessage(action === 'deactivate' ? 'PC released.' : licenseText(result))
+      }
+    } catch (e) { setMessage(String(e)) } finally { setBusy(false) }
+  }
+  return <Section title={licenseText(status)} hint={active ? 'One PC. Connect to the internet at least once every 14 days to keep your licence active.' : 'Try Strider for seven days. After that, activate a one-time $12 licence to continue tiling. Your layouts stay on this PC.'}>
+    {active ? <Row label={confirm ? 'Release this PC for another device?' : 'Manage this PC'} sub={status.state === 'licensed' ? status.offlineDaysLeft + ' days of offline access remaining.' : 'Connect to the internet to verify your key.'}>
+      <div className="btn-row">
+        <button className="btn" disabled={busy} onClick={() => confirm ? setConfirm(false) : run('refresh')}>{confirm ? 'Cancel' : 'Check now'}</button>
+        <button className="btn" disabled={busy} onClick={() => confirm ? run('deactivate') : setConfirm(true)}>{confirm ? 'Confirm release' : 'Release PC'}</button>
+      </div>
+    </Row> : <>
+      <Row label="Strider 1.0 · One PC" sub="Dodo Payments emails your key after checkout.">
+        <button className="btn" disabled={busy} onClick={() => run('purchase')}>Buy a licence · $12</button>
+      </Row>
+      <form className="row look-form" onSubmit={e => {e.preventDefault(); if (!busy) run('activate')}}>
+        <input aria-label="Licence key" type="password" placeholder="Paste your licence key" autoComplete="off" maxLength={128} required value={key} onChange={e => setKey(e.target.value)}/>
+        <button className="btn primary" disabled={busy || !key.trim()}>Activate on this PC</button>
+      </form>
+    </>}
+    <div role="status" className="layout-note">{busy ? 'Checking…' : message}</div>
+  </Section>
+}
+
+function CustomLooks({ settings, update, savePrevious }) {
+  const [name,setName] = useState('')
+  const [error,setError] = useState('')
+  const [looks,setLooks] = useState(() => {
+    try {
+      const data = JSON.parse(readLocal('customLooks'))
+      return Array.isArray(data) ? data.filter(l => typeof l?.name === 'string' && l.patch && Object.keys(appearance(settings)).every(k => typeof l.patch[k] === typeof settings[k])).slice(0,12) : []
+    } catch { return [] }
+  })
+  function save(next) {
+    if (!saveLocal('customLooks',JSON.stringify(next))) {setError('Unable to save on this PC.'); return}
+    setLooks(next); setName(''); setError('')
+  }
+  return <Section title="My presets" hint="Save up to 12 combinations of spacing, motion, focus border, dimming and indicator visibility.">
+    <form className="row look-form" onSubmit={e => {
+      e.preventDefault()
+      if (looks.some(l => l.name.toLowerCase() === name.trim().toLowerCase())) return setError('Choose a different name.')
+      if (name.trim() && looks.length < 12) save([...looks,{ name:name.trim(), patch:appearance(settings) }])
+    }}>
+      <input aria-label="Preset name" maxLength={32} value={name} onChange={e => setName(e.target.value)} placeholder="e.g. Editing" />
+      <button className="btn" disabled={!name.trim() || looks.length>=12}>Save current</button>
+    </form>
+    {error && <p role="alert" className="layout-note">{error}</p>}
+    {looks.map(l => <Row key={l.name} label={l.name}><div className="btn-row">
+      <button className="btn" onClick={() => { savePrevious(prev => prev ?? appearance(settings)); update(appearance(l.patch),{now:true}) }}>Apply</button>
+      <button className="btn" aria-label={'Remove ' + l.name} onClick={() => save(looks.filter(item => item !== l))}>Remove</button>
+    </div></Row>)}
+  </Section>
 }

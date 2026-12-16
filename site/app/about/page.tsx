@@ -37,7 +37,7 @@ export default function About() {
           other programs and never waits on a frozen app.
         </li>
         <li>
-          <strong>Your data stays on your PC.</strong> Strider uses no desktop analytics. Microsoft manages Store purchases and delivery. See the{' '}
+          <strong>Your data stays on your PC.</strong> Strider uses no desktop analytics. Dodo Payments processes purchases and licence checks. See the{' '}
           <a href="/privacy/">privacy policy</a>.
         </li>
         <li>
@@ -45,7 +45,7 @@ export default function About() {
           change applies at once.
         </li>
         <li>
-          <strong>Fast and light.</strong> About 19 MB of memory and no CPU at all when idle. Windows glide in time with your display.
+          <strong>Fast and light.</strong> The settings window releases its web view when closed. Windows glide in time with your display.
         </li>
         <li>
           <strong>Tested on real windows.</strong> Every release goes through a full test round on real apps before it ships.

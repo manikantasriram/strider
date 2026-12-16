@@ -18,6 +18,7 @@ use windows::core::HSTRING;
 #[derive(Clone, Copy)]
 pub enum Destination {
     ReleaseNotes,
+    Purchase,
     Privacy,
     Touchpad,
     ReportBug,
@@ -28,6 +29,7 @@ pub const SUPPORT_EMAIL: &str = "strider.support@gmail.com";
 impl Destination {
     fn url(self) -> String {
         match self {
+            Self::Purchase => "https://striderwm.vercel.app/#pricing".into(),
             Self::ReleaseNotes => "https://striderwm.vercel.app/release-notes/".into(),
             Self::Privacy => "https://striderwm.vercel.app/privacy/".into(),
             Self::Touchpad => "ms-settings:devices-touchpad".into(),
@@ -62,6 +64,7 @@ impl Destination {
 #[test]
 fn destinations_are_fixed_windows_links() {
     use Destination::*;
+    assert_eq!(Purchase.url(), "https://striderwm.vercel.app/#pricing");
     assert_eq!(Privacy.url(), "https://striderwm.vercel.app/privacy/");
     assert_eq!(ReleaseNotes.url(), "https://striderwm.vercel.app/release-notes/");
     assert_eq!(Touchpad.url(), "ms-settings:devices-touchpad");
@@ -148,6 +151,23 @@ impl Registration {
 /// The check only queries this package family. It never inspects other apps.
 pub fn watch_removal(quit: impl FnOnce() + Send + 'static) -> std::io::Result<()> {
     if !packaged() {
+        // A per-session event lets setup request the normal tray shutdown even
+        // while the settings UI is busy. No second WebView or process launch.
+        std::thread::Builder::new().name("strider-setup".into()).spawn(move || {
+            use windows::Win32::Foundation::{CloseHandle, WAIT_OBJECT_0};
+            use windows::Win32::System::Threading::{CreateEventW, WaitForSingleObject, INFINITE};
+            use windows::core::w;
+            // SAFETY: the static name lives for the call, default security is
+            // used and this thread owns the handle until the wait completes.
+            let Ok(signal) = (unsafe {
+                CreateEventW(None, false, false, w!("Local\\app.strider.wm.CloseForSetup"))
+            }) else { return }; // Older setup can still use --cmd quit.
+            let result = unsafe { WaitForSingleObject(signal, INFINITE) };
+            let _ = unsafe { CloseHandle(signal) };
+            if result == WAIT_OBJECT_0 {
+                quit();
+            }
+        })?;
         return Ok(());
     }
     let family = current_family()

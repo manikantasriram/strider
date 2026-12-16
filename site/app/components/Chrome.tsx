@@ -15,10 +15,11 @@ export function Logo() {
 }
 
 const NAV = [
+  ['Demo', '/#demo'],
+  ['Layouts', '/#layouts'],
   ['Features', '/#features'],
-  ['Live demo', '/#demo'],
+  ['FAQ', '/#faq'],
   ['Guide', '/guide/'],
-  ['Compatibility', '/install/#compatibility'],
 ] as const;
 
 function NavLinks() {
@@ -40,8 +41,8 @@ export function Header() {
         <div className="top-actions">
           <ThemeToggle />
           <a className="btn btn-primary btn-small" href={CHECKOUT_URL ? PURCHASE_URL : "/#pricing"}>
-            <span className="nav-buy-full">Get Strider</span>
-            <span className="nav-buy-mobile">Get Strider</span>
+            <span className="nav-buy-full">{CHECKOUT_URL ? "Buy · $12" : "Pricing"}</span>
+            <span className="nav-buy-mobile">{CHECKOUT_URL ? "Buy · $12" : "Pricing"}</span>
           </a>
           <MobileNavigation links={NAV} />
         </div>

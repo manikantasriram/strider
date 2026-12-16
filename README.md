@@ -8,7 +8,9 @@ Arrange open windows on a horizontal strip, pair two apps or restore a saved wor
 
 ## Availability
 
-Strider costs $12 USD once. [Check availability](https://striderwm.vercel.app/install/). Dodo Payments handles checkout and sends the Windows installer after payment. If you bought an earlier edition, keep your receipt and [contact support](https://striderwm.vercel.app/support/#previous) before buying again.
+[Download Strider 1.0 for Windows x64](https://striderwm.vercel.app/windows/Strider_1.0.0_x64-setup.exe) · [Installer and checksum in this repo](site/public/windows/)
+
+The free seven-day trial starts at first launch. Buy a one-PC licence for $12 USD once through Dodo Payments and enter the emailed key in Settings → Licence. The installer is unsigned. [Check the SHA-256 and requirements](https://striderwm.vercel.app/install/).
 
 Requires Windows 10 build 19041 or newer or Windows 11 on x64, with Edge WebView2 Runtime. **Photoshop, Premiere Pro and After Effects have reported tiling issues.** Fixed-size windows, tool palettes, elevated apps, games and custom windows may stay outside the strip. Multi-monitor profiles are in beta. Review [known limits](https://striderwm.vercel.app/install/#compatibility) before buying.
 
@@ -19,6 +21,9 @@ Our [hosted Windows run](https://github.com/manikantasriram/strider/actions/runs
 These checks use a Windows Server 2025 desktop. Test the final Windows installer on Windows 10 and 11, including multi-display and high-DPI setups, before publishing. See [test evidence and limitations](docs/store-launch.md#test-evidence).
 
 ## New in 1.0
+
+- **Meeting pauses** automatically resume after 15, 30 or 60 minutes.
+- **My presets** saves up to 12 custom combinations of spacing and appearance.
 
 - **Automation** links a workspace to the first managed window of an app. Switching focus between already-open apps leaves the layout alone.
 - **Adaptive width** uses 67%, 50% or 33% of a display based on usable width and scaling. Create a rule in Automation.
@@ -149,7 +154,7 @@ npm run tauri -- dev
 
 The [Windows build workflow](.github/workflows/windows-release.yml) validates the Rust desktop app and builds the direct installer from that run’s executable. It runs install, update and removal checks before it publishes the private installer artifact. Its separately named MSIX is an internal compatibility fixture.
 
-For Dodo fulfillment, use the ZIP and SHA-256 checksum from the passing workflow for the release commit. Attach the ZIP to the live Strider product as a Digital Files entitlement. Verify a completed test-mode checkout, receipt and gated download. Confirm the same entitlement and one-time price on the live product before enabling `NEXT_PUBLIC_DODO_SALES_LIVE=true` on the production site and redeploying. The checkout return page only directs buyers to their receipt, and the static website never contains the installer.
+Publish the tested direct installer and checksum under `site/public/windows/`. The site serves the trial. Dodo delivers the key. Verify checkout and licence activation independently.
 
 ## Website
 
@@ -161,7 +166,7 @@ cd ..
 python scripts/check-checkout-site.py
 ```
 
-Vercel deploys main. Use develop for integration. The [site configuration](site/README.md) defaults to prelaunch until Dodo fulfillment is verified and sales are enabled.
+Vercel deploys main. Use develop for integration. See [site configuration](site/README.md).
 
 ## Privacy and removal
 
