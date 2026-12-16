@@ -102,6 +102,10 @@ async function run() {
           await sizing.send('Emulation.setDeviceMetricsOverride', {width,height:800,deviceScaleFactor:1,mobile:false})
           await page.waitForFunction(w => innerWidth === w, width)
           await page.waitForTimeout(160)
+          if (view==='rules') {
+            const heights=await page.locator('.rule-form input, .rule-form select').evaluateAll(items=>items.map(e=>e.getBoundingClientRect().height))
+            assert(heights.length >= 3 && heights.every(h=>h>=30 && h<=44), 'Unexpected rule control size '+heights)
+          }
           const overflow = await page.evaluate(() => [...document.querySelectorAll('.content,.page,.card,.share-layout')].filter(e=>e.scrollWidth > e.clientWidth+3).map(e=>[e.className,e.scrollWidth-e.clientWidth]))
           assert.deepEqual(overflow,[],view+' at '+width+'px overflows '+JSON.stringify(overflow))
         }

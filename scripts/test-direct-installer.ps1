@@ -23,7 +23,8 @@ if (!$Interactive) {
         if (!(Test-Path $results)) { throw 'The interactive installer suite did not report completion.' }
         $status = (Get-Content $results -Raw).Trim()
         if ($status -ne 'PASS') { throw $status }
-        Write-Host 'PASS install, same-version reinstall, registered uninstall while running and stopped, and retained data.'
+        Write-Host 'PASS install, same-version reinstall, update health probe, closed Settings with tray still running.'
+        Write-Host 'PASS registered uninstaller while running, stopped, expired and locked. Trial remained bound to original download.'
     } finally {
         Unregister-ScheduledTask -TaskName $task -Confirm:$false -ErrorAction SilentlyContinue
     }
@@ -72,7 +73,7 @@ function Remove-Strider([string]$Phase) {
 }
 
 try {
-    $download = [DateTimeOffset]::UtcNow.AddDays(-2)
+    $download = [DateTimeOffset]::UtcNow.AddDays(-7).AddSeconds(55)
     (Get-Item $Installer).CreationTimeUtc = $download.UtcDateTime
     Install-Strider initial-install
     $license = Join-Path $env:STRIDER_HOME 'license.json'
@@ -143,6 +144,22 @@ public static class SettingsWindow {
     $day = ((Get-Content $license -Raw | ConvertFrom-Json).data | ConvertFrom-Json).trial_start
     if ($originalDay -ne $day) {throw 'Trial was reset by a reinstall.'}
     Remove-Strider uninstall-while-closed
+
+    # The same trial must expire seven days after the original download even
+    # though the installer has since been replaced and the app reinstalled.
+    $expiresAt = [DateTimeOffset]::FromUnixTimeSeconds($originalDay).AddDays(7)
+    if (($expiresAt - [DateTimeOffset]::UtcNow).TotalSeconds -gt 60) { throw 'Unexpected remaining trial.' }
+    while ([DateTimeOffset]::UtcNow -lt $expiresAt.AddSeconds(1)) { Start-Sleep -Milliseconds 250 }
+    Install-Strider expired-trial
+    # --only suppresses onboarding. A locked app must nevertheless open Licence.
+    $expired = Start-Process $exe -ArgumentList '--only strider-testwin.exe' -PassThru
+    for ($i=0; $i -lt 80 -and [SettingsWindow]::Find($expired.Id) -eq [IntPtr]::Zero; $i++) {
+        Start-Sleep -Milliseconds 200
+    }
+    if ($expired.HasExited -or [SettingsWindow]::Find($expired.Id) -eq [IntPtr]::Zero) { throw 'Expired trial did not open activation.' }
+    Remove-Strider uninstall-while-expired
+    if (!$expired.WaitForExit(4000)) { throw 'Could not remove expired Strider.' }
+
     Install-Strider install-before-paused-removal
     # A damaged local record must start locked and still accept the installer's quit command.
     $license = Join-Path $env:STRIDER_HOME 'license.json'

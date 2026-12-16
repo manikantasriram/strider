@@ -1508,9 +1508,12 @@ function Rules({ settings, update, privacy, report }) {
       </Section>
       <Section title="Window diagnostics" hint="Rules apply when a window joins the strip. The longest matching title wins.">
         <Row label="Open windows" sub="Check why an app was left out of the strip."><button className="btn" onClick={()=>api.listWindows().then(setApps).catch(()=>setApps([]))}>Refresh list</button></Row>
-        {apps.map((a,i)=><Row key={a.id || i} label={privacy ? a.exe : a.title || a.exe} sub={a.reason || (a.tiled ? 'Tiled' : 'Outside the strip')}>
+        <div className="window-checks">
+        {apps.length === 0 && <div className="row empty">No visible app windows.</div>}
+        {[...apps].sort((a,b)=>Number(a.tiled)-Number(b.tiled)).map((a,i)=><Row key={a.id || i} label={privacy ? a.exe : a.title || a.exe} sub={a.reason || (a.tiled ? 'Tiled' : 'Outside the strip')}>
           {!a.tiled && !a.mini && a.exe && <button className="btn" onClick={()=>{setDraft({...draft,app:a.exe});document.querySelector('.rule-form input')?.focus()}}>Use in rule</button>}
         </Row>)}
+        </div>
       </Section>
       <Section title="Compatibility" hint="Some windows keep their original position.">
         <ul className="plain">

@@ -747,6 +747,7 @@ const ZONE_DRAG_TIMER: usize = 9;
 /// Ctrl+Alt held this long on their own shows the cheat sheet.
 const CHEAT_TIMER: usize = 10;
 const WORKSPACE_TIMER: usize = 11;
+const STARTUP_TIMER: usize = 12;
 const CHEAT_MS: u32 = 900;
 const SETTLE_MS: u32 = 250;
 
@@ -838,6 +839,7 @@ pub(crate) struct Wm {
     icons: HashMap<String, Option<String>>,
     /// Windows waiting for the mouse button to be released before adoption.
     pending_adopt: Vec<WinId>,
+    initializing: HashMap<WinId,(u32,u8)>,
     /// Managed windows that are fullscreen right now: left completely alone.
     fullscreen: std::collections::HashSet<WinId>,
     /// A stacked window's refused height, seen once; seen twice = stubborn.
@@ -936,6 +938,7 @@ impl Wm {
             gesture: None,
             icons: HashMap::new(),
             pending_adopt: Vec::new(),
+            initializing: HashMap::new(),
             fullscreen: Default::default(),
             pending_height: HashMap::new(),
             tabbars: TabBars::default(),
@@ -1635,6 +1638,7 @@ impl Wm {
             Input::Host(HostMsg::Timer(PAN_TIMER)) => self.pan_settle(),
             Input::Host(HostMsg::Timer(DRAG_TIMER)) => self.drag_tick(),
             Input::Host(HostMsg::Timer(ADOPT_TIMER)) => self.adopt_tick(),
+            Input::Host(HostMsg::Timer(STARTUP_TIMER)) => self.startup_tick(),
             Input::Host(HostMsg::Timer(WORKSPACE_TIMER)) => self.auto_workspace(),
             Input::Host(HostMsg::Timer(FULLSCREEN_TIMER)) => self.fullscreen_tick(),
             Input::Host(HostMsg::Timer(ZONE_DRAG_TIMER)) => self.zone_drag_tick(),
@@ -1700,11 +1704,20 @@ impl Wm {
                     }
                 } else if let Some(si) = self.try_adopt(ev.win, ev.kind) {
                     self.scroll_and_apply(si);
-                } else if ev.kind == Foreground {
-                    self.refresh_overlays(None);
+                } else {
+                    if ev.kind == Foreground { self.refresh_overlays(None); }
+                    // A few applications publish a zero-sized or non-resizable frame on
+                    // Show. Retry only this handle after the first real frame appears.
+                    let pid = window::process_id(ev.win);
+                    if pid != 0 && pid != std::process::id() && !self.meta.contains_key(&ev.win)
+                        && !self.minis.contains_key(&ev.win) && self.initializing.len() < 48 {
+                        if self.initializing.is_empty() { self.host.set_timer(STARTUP_TIMER, 650); }
+                        self.initializing.entry(ev.win).or_insert((pid, 3));
+                    }
                 }
             }
             Hide | Destroy | MinimizeStart | Cloaked => {
+                self.initializing.remove(&ev.win);
                 self.pending_adopt.retain(|w| *w != ev.win);
                 if ev.kind == Destroy {
                     self.minis.remove(&ev.win);
@@ -1873,6 +1886,19 @@ impl Wm {
                 && (r.w - m.w).abs() <= 2
                 && (r.h - m.h).abs() <= 2
         })
+    }
+
+    fn startup_tick(&mut self) {
+        for (win,(pid,remaining)) in std::mem::take(&mut self.initializing) {
+            if self.screen_of(win).is_some() || window::process_id(win) != pid
+                || self.floated.contains(&win) || self.minis.contains_key(&win) { continue; }
+            if let Some(si) = self.try_adopt(win, WinEventKind::Show) {
+                self.scroll_and_apply(si);
+            } else if remaining > 1 {
+                self.initializing.insert(win,(pid,remaining-1));
+            }
+        }
+        if self.initializing.is_empty() { self.host.kill_timer(STARTUP_TIMER); }
     }
 
     /// The mouse button was released (or still isn't): adopt the windows
@@ -3805,6 +3831,10 @@ impl Wm {
         }
         if self.focus_mode.is_some() { self.toggle_focus_mode(); }
         self.capture_input(false);
+        self.initializing.clear();
+        self.host.kill_timer(STARTUP_TIMER);
+        self.pending_adopt.clear();
+        self.host.kill_timer(ADOPT_TIMER);
         self.undo.clear();
         self.save_session();
         self.animator.set_active(false);
@@ -4209,6 +4239,16 @@ impl Wm {
                 continue;
             }
             if (actual.w - target.w).abs() > 2 {
+                // Chromium and other slow starters can reapply their initial width.
+                // Retry before treating the first observed size as a hard minimum.
+                let attempts = *self.retries.get(&win).unwrap_or(&0);
+                if attempts < 2 && self.managed_since.get(&win)
+                    .is_some_and(|t| t.elapsed() < Duration::from_secs(20)) {
+                    self.retries.insert(win, attempts + 1);
+                    self.place(win, target, "startup resize retry");
+                    again = true;
+                    continue;
+                }
                 match self.pending_width.get(&win) {
                     Some(&seen) if (seen - actual.w).abs() <= 1 => {
                         self.pending_width.remove(&win);

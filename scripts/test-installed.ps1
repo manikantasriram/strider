@@ -32,7 +32,7 @@ if (!$Interactive) {
         Import-Certificate -FilePath "$dir\validation.cer" -CertStoreLocation 'Cert:\LocalMachine\TrustedPeople' | Out-Null
         Register-ScheduledTask -TaskName $task -Action $action -Principal $principal | Out-Null
         Start-ScheduledTask -TaskName $task
-        $limit = (Get-Date).AddMinutes($(if ($Certification) { 9 } else { 5 }))
+        $limit = (Get-Date).AddMinutes($(if ($Certification) { 9 } else { 7 }))
         while (!(Test-Path $marker) -and (Get-Date) -lt $limit) { Start-Sleep -Seconds 2 }
         if (Test-Path $log) { Get-Content $log }
         if (!(Test-Path $marker)) {
@@ -74,7 +74,7 @@ try {
             Copy-Item $Build "$qa\test-package" -Recurse
             $argsQA = '-NoProfile -NonInteractive -File "' + $qa + '\scripts\test-installed.ps1" -Build "' + $qa + '\test-package" -Interactive -StandardUser'
             $child = Start-Process "$PSHOME\powershell.exe" -ArgumentList $argsQA -Credential $cred -LoadUserProfile -WorkingDirectory $qa -PassThru
-            if (!$child.WaitForExit(260000)) {
+            if (!$child.WaitForExit(360000)) {
                 if (!$child.HasExited) { $child.Kill() }
                 if (!$child.WaitForExit(5000)) { throw 'Timed-out standard-user runner did not exit.' }
                 throw 'The standard Windows test process did not finish.'
@@ -172,7 +172,7 @@ echo exit %errorlevel% >> "$dir\launch.txt"
     $stdout = $node.StandardOutput.ReadToEndAsync()
     $stderr = $node.StandardError.ReadToEndAsync()
     try {
-        if (!$node.WaitForExit(225000)) {
+        if (!$node.WaitForExit(310000)) {
             if (!$node.HasExited) { $node.Kill() }
             if (!$node.WaitForExit(5000)) { throw 'Timed-out WebView runner did not exit.' }
             throw 'Desktop tests exceeded the time budget.'

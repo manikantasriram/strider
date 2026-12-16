@@ -181,9 +181,25 @@
 .workspace-text { width:100%; min-width:0; resize:vertical; max-height:30vh; padding:10px 12px; color:inherit; background:color-mix(in srgb,currentColor 5%, transparent); border:1px solid color-mix(in srgb,currentColor 15%, transparent); border-radius:10px; font:inherit; line-height:1.5; }
 .workspace-text:focus-visible { outline:2px solid var(--accent); }
 .share-layout .btn-row { flex-wrap:wrap; justify-content:flex-start; }
-.share-layout :is(select,input), .rule-form :is(input,select) { min-width:0; max-width:100%; flex:1 1 160px; }
+.share-layout :is(select,input) { min-width:0; max-width:100%; flex:1 1 160px; }
 .confirm-layout { max-height:90vh; overflow:auto; }
 .page[data-view="rules"] .row-text { overflow-wrap:anywhere; }
 
 .saved-stack { display:grid; gap:16px; min-width:0; }
 .saved-stack > .section { min-width:0; container-type:inline-size; }
+
+/* Keep the editor compact even when the settings view uses narrow columns. */
+.section .row.rule-form {
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(min(200px,100%),1fr));
+  gap:9px;
+}
+.section .row.rule-form :is(input,select,.btn) { width:100%; min-width:0; height:36px; }
+.section .row.app-chips:not(.layout-form) { flex-direction:row; flex-wrap:wrap; gap:6px; }
+.row.app-chips .app-chip { min-width:0; max-width:100%; }
+.row.app-chips .app-chip span:last-child { overflow:hidden; text-overflow:ellipsis; }
+.window-checks { max-height:clamp(240px,46vh,500px); overflow:auto; border-top:1px solid var(--sep); }
+.window-checks .row .row-control:empty { display:none; }
+@container (min-width:400px) {
+  .section .window-checks .row:not(.layout-form) { flex-direction:row; align-items:center; gap:10px; }
+}

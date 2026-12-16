@@ -15,6 +15,10 @@ impl Default for Preferences {
     fn default()->Self {Self{check:true,download:true,on_quit:true,beta:false}}
 }
 impl Preferences {
+    fn normalized(mut self) -> Self {
+        self.on_quit &= self.check && self.download;
+        self
+    }
     fn channel(&self)->&'static str {if self.beta {"beta"} else {"stable"}}
     fn path()->std::path::PathBuf {Settings::path().with_file_name("update-options.json")}
 }
@@ -44,7 +48,7 @@ pub fn update_status(service:State<Service>)->Status {lock(&service.0).clone()}
 pub fn update_options(app:AppHandle,service:State<Service>,mut prefs:Preferences)->Result<Status,String>{
     let mut s=lock(&service.0);
     if s.busy {return Err("Wait for the current check to finish.".into());}
-    prefs.on_quit &= prefs.check && prefs.download;
+    prefs = prefs.normalized();
     let path=Preferences::path();
     let tmp=path.with_extension("tmp");
     fs::create_dir_all(path.parent().unwrap()).and_then(|_|fs::write(&tmp,serde_json::to_vec(&prefs)?))
@@ -128,9 +132,9 @@ pub fn user_quit(app:&AppHandle) {
 }
 
 pub fn start(app:&AppHandle) {
-    let prefs=fs::read(Preferences::path()).ok().and_then(|b|serde_json::from_slice(&b).ok()).unwrap_or_default();
-    app.manage(Service(Mutex::new(Status{prefs,build:updates::build(),available:None,ready:false,busy:false,
-        message:"Checks at startup and every six hours.".into(),release:None})));
+    let prefs=fs::read(Preferences::path()).ok().and_then(|b|serde_json::from_slice::<Preferences>(&b).ok()).unwrap_or_default().normalized();
+    app.manage(Service(Mutex::new(Status{prefs:prefs.clone(),build:updates::build(),available:None,ready:false,busy:false,
+        message:if prefs.check { "Checks at startup and every six hours." } else { "Automatic checks are off." }.into(),release:None})));
     if strider_core::package::packaged() || !only_from_args().is_empty() {return;}
     let handle=app.clone();
     std::thread::spawn(move||{
@@ -140,4 +144,21 @@ pub fn start(app:&AppHandle) {
             std::thread::sleep(Duration::from_secs(6*3600));
         }
     });
+}
+
+
+#[test]
+fn automatic_installs_require_both_check_and_download() {
+    let default = Preferences::default();
+    assert_eq!(default.channel(),"stable");
+    assert!(default.check && default.download && default.on_quit);
+    for check in [true,false] {
+        for download in [true,false] {
+            for on_quit in [true,false] {
+                let prefs = Preferences {check, download, on_quit, beta:true}.normalized();
+                assert_eq!(prefs.channel(),"beta");
+                assert_eq!(prefs.on_quit, check && download && on_quit);
+            }
+        }
+    }
 }

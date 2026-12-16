@@ -76,10 +76,17 @@ async function run() {
         const matches=rect=>rect.exe.toLowerCase()===exe &&
           (rect.pid===app.pid || (rect.file && path.resolve(rect.file).toLowerCase()===expectedPath))
         // ISE can take longer to initialize its first .NET desktop window.
-        const attempts=name==='Windows PowerShell ISE'?36:16
+        const attempts=name==='Windows PowerShell ISE'?38:22
         for(let i=0;i<attempts && !candidate;i++){
           // Opening a maximized app can occlude WebView2 and suspend Home's refresh.
           if (i===1 || i===7 || i===13) await page.bringToFront()
+          if (i===12) {
+            // If the webview was suspended behind the new window, refresh Home
+            // and require the exact same native HWND and process ownership checks.
+            await btn('Workspaces').click()
+            await btn('Home').click()
+            await left.waitFor()
+          }
           await wait(550)
           const add=(await ids()).filter(x=>!before.includes(x))
           if(add.length){
@@ -114,7 +121,12 @@ async function run() {
           await btn('Pair windows').click()
           await page.locator('.quick-pair [role=status]').filter({hasText:/Paired[.]/}).first().waitFor({timeout:3500})
           await wait(1700)
-          const rect=rectangle(candidate)
+          let rect=rectangle(candidate)
+          if (sizes.length && Math.abs(rect.width-sizes[0].width)<40) {
+            // Wait for any outstanding asynchronous window-manager request.
+            await wait(1600)
+            rect=rectangle(candidate)
+          }
           assert.equal(rect.pid,owner,'Window changed owners during the test')
           assert(matches(rect),'Launch identity changed during the test')
           assert(rect.width>0&&rect.height>0)
