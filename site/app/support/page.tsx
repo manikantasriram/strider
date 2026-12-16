@@ -17,7 +17,9 @@ export default function Support() {
     <h2>Recover a missing window</h2>
     <p>Choose Bring back off-screen windows from the tray menu. Choose Pause tiling to restore the original positions. Save any open work before removing the app.</p>
     <h2 id="uninstall">Uninstall Strider</h2>
-    <p>Open Windows Settings → Apps → Installed apps (Apps &amp; features on Windows 10), select Strider and choose <strong>Uninstall</strong>. You can also use Control Panel → Programs and Features. If Windows says Strider is still running, exit from the tray and retry.</p>
+    <p>Open Windows Settings → Apps → Installed apps (Apps &amp; features on Windows 10), select Strider and choose <strong>Uninstall</strong>. You can also use Control Panel → Programs and Features. Choose Settings → General → Quit Strider to restore your windows and close the tray before removal.</p>
+    <h3>“Quit Strider from the system tray” after you already quit?</h3>
+    <p>For an older direct 1.0 installation, close the uninstall dialog, then <a href="/install/">run the new 1.0 installer</a> using the same Windows account and installation folder. This replaces the previous uninstaller. Retry removal from Installed apps. Back up your layouts first. If the file remains locked, restart Windows and retry before opening Strider.</p>
     <details className="older-installer">
       <summary>Getting a permissions error with the 2.0.9 installer?</summary>
       <p>Quit Strider from the system tray and try again. Closing Settings leaves the tray app running.</p>

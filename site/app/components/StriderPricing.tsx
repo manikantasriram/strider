@@ -19,12 +19,12 @@ export default function StriderPricing() {
         <h3>Strider 1.0</h3>
         <p className="direct-price"><strong>${PRICE}</strong><span>USD · one-time purchase</span></p>
         <a className="btn btn-primary" href={PURCHASE_URL}>
-          {CHECKOUT_URL ? 'Buy Strider' : 'Check availability'} <ArrowUpRight size={17} aria-hidden />
+          {CHECKOUT_URL ? 'Buy a licence' : 'Check availability'} <ArrowUpRight size={17} aria-hidden />
         </a>
-        <p className="direct-purchase-note">{CHECKOUT_URL ? 'Dodo Payments emails your installer after payment.' : 'Checkout opens when the Windows installer is ready.'}</p>
+        <p className="direct-purchase-note">{CHECKOUT_URL ? 'Dodo Payments emails your key. Activate it in Settings → Licence.' : 'Checkout is temporarily unavailable. You can still download the trial.'}</p>
       </div>
       <ul>
-        {['Scrolling window strip and Bento Grid', 'Quick Pair, custom zones and keyboard shortcuts', 'Saved workspaces and display profiles', 'Per-user installer with no Strider account'].map(item => (
+        {['Scrolling window strip and Bento Grid', 'Quick Pair, custom zones and keyboard shortcuts', 'Saved workspaces and display profiles', 'Custom presets and timed pauses'].map(item => (
           <li key={item}><Check size={17} aria-hidden /> {item}</li>
         ))}
       </ul>

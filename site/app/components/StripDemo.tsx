@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState } from 'react';
+import { Code2, Globe, Terminal, Mail, CalendarDays, Music2, MessageCircle, Notebook, Folder, Image as Photo } from 'lucide-react';
 import './strip-demo.css';
 
 /*
@@ -44,6 +45,15 @@ const APPS: { kind: AppKind; name: string }[] = [
   { kind: 'files', name: 'Files' },
   { kind: 'photos', name: 'Photos' },
 ];
+const glyphs = {
+  editor: [Code2, '#176ddd'], browser: [Globe, '#008575'], terminal: [Terminal, '#283449'],
+  mail: [Mail, '#026ab6'], calendar: [CalendarDays, '#c94445'], music: [Music2, '#bc336d'],
+  chat: [MessageCircle, '#6854c9'], notes: [Notebook, '#af5d09'], files: [Folder, '#ad6903'], photos: [Photo, '#087f98'],
+} as const;
+function AppIcon({ kind }: { kind: AppKind }) {
+  const [Icon, color] = glyphs[kind];
+  return <span className="appicon" style={{ backgroundColor: color }}><Icon size={16} aria-hidden /></span>;
+}
 const appName = (k: AppKind) => APPS.find((a) => a.kind === k)!.name;
 
 type ZoneRect = { x: number; y: number; w: number; h: number };
@@ -754,8 +764,13 @@ export default function StripDemo() {
   return (
     <div className="demo" style={{ ['--spring' as string]: SPRING }}>
       <div className="demo-start">
-        <button type="button" className="btn btn-primary" onClick={() => cmd('open')}>Open another window</button>
-        <p>Watch Strider make room on the strip.</p>
+        <strong><i aria-hidden/>Live demo</strong>
+        <div>
+          <button type="button" onClick={() => cmd('focusLeft')} aria-label="Previous window">←</button>
+          <button type="button" onClick={() => cmd('focusRight')} aria-label="Next window">→</button>
+          <button type="button" onClick={() => cmd('open')} aria-label="Open another window">+ Window</button>
+          <button type="button" onClick={() => cmd('bento')}>Grid</button>
+        </div>
       </div>
       <div
         ref={stageRef}
@@ -815,7 +830,7 @@ export default function StripDemo() {
                 </div>
               ) : null}
               <div className="titlebar" data-titlebar={id}>
-                <span className="appicon" />
+                <AppIcon kind={w.app} />
                 <span className="title">{appName(w.app)}</span>
                 <span className="caps">
                   <i />
@@ -853,12 +868,22 @@ export default function StripDemo() {
         </span>
       </div>
 
+      <div className="demo-switcher" role="group" aria-label="Switch demo window">
+        {s.cols.flatMap(col => col.wins).map(id => {
+          const app = s.wins[id].app;
+          return <button type="button" key={id} aria-label={'Show ' + appName(app)} title={appName(app)}
+            aria-pressed={cur === id} onClick={() => dispatch({ t: 'focusWin', id })}>
+            <AppIcon kind={app} />
+          </button>;
+        })}
+      </div>
+
       <p id="demo-help" className="sr-only">
         Use the left and right arrow keys to move between windows, Shift with an arrow to move a window, R to cycle its width, F for full width,
         C to centre it, the square brackets to stack, B for bento and Z for zones. Ctrl+Alt with the same keys works too, just like in Strider.
       </p>
       <p id="demo-status" className="status" aria-live="polite">
-        {s.say || 'Seven windows on one strip. Drag, swipe, scroll sideways, or use the keys.'}
+        {s.say || 'Pick an app above, drag a title bar to reorder, or swipe across the desktop.'}
       </p>
 
       <div className="tools" role="group" aria-label="Demo controls">
@@ -890,28 +915,28 @@ function AppBody({ kind }: { kind: AppKind }) {
     case 'editor':
       return (
         <div className="body editor">
-          <div className="gutter" />
-          <div className="code">
-            {[62, 40, 75, 30, 55, 68, 22, 48, 70, 35, 58, 44].map((w, i) => (
-              <span key={i} style={{ width: `${w}%`, marginLeft: `${(i % 4) * 6}%` }} />
-            ))}
-          </div>
+          <pre className="demo-source"><b>main.rs</b>{'\n\n'}<i>use</i> strider::Workspace;{'\n\n'}<i>fn</i> main() {'{\n'}    <i>let</i> desk = Workspace::new();{'\n\n'}    desk.open(<em>"Editor"</em>);{'\n'}    desk.open(<em>"Browser"</em>);{'\n'}    desk.open(<em>"Terminal"</em>);{'\n\n'}    desk.focus(<em>"Browser"</em>);{'\n}'}</pre>
         </div>
       );
     case 'browser':
       return (
         <div className="body browser">
-          <div className="url" />
-          <div className="hero" />
-          <div className="cards">
-            <span />
-            <span />
-            <span />
-          </div>
-          <div className="lines">
-            <span style={{ width: '80%' }} />
-            <span style={{ width: '64%' }} />
-            <span style={{ width: '72%' }} />
+          <div className="demo-address">localhost:3000</div>
+          <div className="demo-landscape">
+            <svg viewBox="0 0 640 400" preserveAspectRatio="xMidYMid slice" aria-hidden>
+              <defs>
+                <linearGradient id="skyline" x2="0%" y2="100%"><stop stopColor="#75bcf5"/><stop offset=".59" stopColor="#fbdabb"/><stop offset="1" stopColor="#ff9371"/></linearGradient>
+                <linearGradient id="ridge" x2="0%" y2="100%"><stop stopColor="#366c92"/><stop offset="1" stopColor="#102942"/></linearGradient>
+              </defs>
+              <path fill="url(#skyline)" d="M0 0h640v400H0z"/>
+              <circle fill="#fff6dc" cx="433" cy="174" r="59"/>
+              <path fill="#a4a4b9" d="M0 144l72 34 52-26 122 64 46-27 46 14 33-13 96 37 78-50 95-49v272H0z"/>
+              <path fill="#648caa" d="M0 193l41-19 143 87 38-15 65 18 49-22 64 19 87-47 33 12 120-77v251H0z"/>
+              <path fill="url(#ridge)" d="M0 183l69 26 34 28 65 17 72 37 46 6 62 22 83-41 118-30 91-57v209H0z"/>
+              <path fill="#12364e" d="M0 235q92 13 202 83l116 36 178-39 144-61v146H0z"/>
+              <path fill="#0a2236" d="M0 275l279 99 361-73v99H0z"/>
+            </svg>
+            <span>Field notes</span>
           </div>
         </div>
       );

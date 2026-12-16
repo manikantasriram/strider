@@ -3,8 +3,11 @@ export const metadata = { title:'Strider 1.0 release notes', description:'Learn 
 export default function ReleaseNotes() {
   return <LegalPage title="What’s new in Strider">
     <h2>1.0 · Windows release</h2>
-    <p>Strider 1.0 includes the workspace features from earlier releases, a tighter settings layout for large displays and a per-user Windows installer. Checkout and download delivery are handled by Dodo Payments.</p>
+    <p>Strider 1.0 includes the workspace features from earlier releases, a tighter settings layout for large displays and a per-user Windows installer. The seven-day trial starts at first launch. Dodo Payments supplies licence keys.</p>
     <ul>
+      <li>Save up to 12 custom presets or pause tiling for a meeting with automatic resume after 15, 30 or 60 minutes.</li>
+      <li>Settings cards flow independently on wide screens. Quit Strider from General to exit the tray as well.</li>
+      <li>Setup checks the installed file directly and can close a paused tray without using PowerShell.</li>
       <li>Link a saved layout to an app. Opening its first managed window arranges matching open apps.</li>
       <li>Choose Adaptive width to size new windows according to usable screen space and scaling.</li>
       <li>Link workspaces to display configurations, including position and scaling. Multi-monitor support remains in beta.</li>

@@ -18,8 +18,10 @@ export function resolveCheckoutUrl(enabled: string | undefined, siteUrl: string)
   return checkout.href;
 }
 
-// Enable only after the tested 1.0 installer is attached to this live Dodo product.
-export const CHECKOUT_URL = resolveCheckoutUrl(process.env.NEXT_PUBLIC_DODO_SALES_LIVE, SITE_URL);
+// The static download and checkout are independent. Disable checkout explicitly for maintenance.
+export const DOWNLOAD_URL = '/windows/Strider_1.0.0_x64-setup.exe';
+export const INSTALLER_SHA256 = 'e988a2a80c3c22047a4a11d2ca51ec5dcc6620127ec57edb6e5f47d266455efb';
+export const CHECKOUT_URL = resolveCheckoutUrl(process.env.NEXT_PUBLIC_DODO_SALES_LIVE ?? "true", SITE_URL);
 export const PURCHASE_URL = CHECKOUT_URL || '/install/';
 
 /** The 30-second product video (an .mp4 in public/media). Empty = a placeholder pointing to the live demo. */
