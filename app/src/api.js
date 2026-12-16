@@ -22,7 +22,9 @@ const real = {
   pinnedWorkspace: () => invoke('pinned_workspace'),
   pinWorkspace: name => invoke('pin_workspace', { name }),
   workspaceApps: name => invoke('workspace_apps', { name }),
-  startWorkspace: name => invoke('start_workspace', { name }),
+  startWorkspace: (name,extras=[]) => invoke('start_workspace', { name, extras }),
+  exportLayout: name => invoke('export_layout',{name}),
+  importLayout: (name,text) => invoke('import_layout',{name,text}),
   rewind: (display, id) => invoke('rewind', { display, id }),
   finishBar: page => invoke('finish_bar', { page: page ?? null }),
   getState: () => invoke('get_state'),
@@ -146,6 +148,11 @@ const mock = {
   pinnedWorkspace: () => delay(pinned),
   pinWorkspace: name => { pinned = name; return delay() },
   workspaceApps: () => delay(['Code.exe','chrome.exe']),
+  exportLayout: () => delay(JSON.stringify({v:1,columns:[{screen:0,apps:['Code.exe'],width:0.5,tabs:false,active:0,weights:[1]}]})),
+  importLayout: (name,text) => {
+    if (!JSON.parse(text).columns?.length || mockLayouts.some(l=>l.name===name)) throw Error('Choose an unused workspace name and valid layout.')
+    return mock.layoutSave(name)
+  },
   startWorkspace: () => delay('Arranged 2 windows'),
   rewind: () => mock.windowOp(null, 'undo'),
   getState: () => delay({

@@ -1,5 +1,5 @@
 //! Local workspace actions. Only exact, built-in executable identities are launchable.
-//! No shell, arguments, URLs, imported paths or document titles reach CreateProcess.
+//! Links and folders appear only in the explicit Start dialog. Imports and hotkeys cannot supply them.
 use super::*;
 use std::{fs, path::PathBuf, thread, time::Duration};
 use strider_core::layouts;
@@ -82,11 +82,64 @@ fn active(st: &StriderApp) -> Result<(),String> {
     Ok(())
 }
 
-fn start(app: &AppHandle, name: String) -> Result<String,String> {
+enum Extra {
+    Site(String),
+    Folder(PathBuf),
+}
+
+fn resource(raw:&str) -> Result<Extra,String> {
+    let bad = "Choose an HTTPS website or an existing folder on a local drive.";
+    if raw.len() > 2048 || raw.chars().any(|c| c.is_control() || c == '"') { return Err(bad.into()); }
+    if raw.starts_with("https://") {
+        let url = tauri::Url::parse(raw).map_err(|_|bad)?;
+        if !url.has_host() || !url.username().is_empty() || url.password().is_some() || raw.contains('\\') {
+            return Err(bad.into());
+        }
+        return Ok(Extra::Site(url.to_string()));
+    }
+    let bytes = raw.as_bytes();
+    if bytes.len() < 3 || &bytes[1..3] != b":\\" || raw[3..].contains([':', '/', ','])
+        || raw[3..].split('\\').any(|c| c.ends_with(['.', ' ']))
+        || !strider_core::package::fixed_drive(bytes[0]) {
+        return Err(bad.into());
+    }
+    let path = PathBuf::from(raw);
+    for parent in path.ancestors().collect::<Vec<_>>().into_iter().rev() {
+        use std::os::windows::fs::MetadataExt;
+        let meta = parent.symlink_metadata().map_err(|_|bad)?;
+        if !meta.is_dir() || meta.file_attributes() & 0x400 != 0 { return Err(bad.into()); }
+    }
+    Ok(Extra::Folder(path))
+}
+
+fn open_extra(extra:Extra) -> Result<(),String> {
+    match extra {
+        Extra::Site(url) => strider_core::package::open_workspace_site(&url),
+        Extra::Folder(path) => {
+            let root = std::env::var_os("SystemRoot").ok_or("Windows folder unavailable.")?;
+            std::process::Command::new(PathBuf::from(root).join("explorer.exe")).arg(path)
+                .spawn().map(|_|()).map_err(|_|"Could not open the folder.".into())
+        }
+    }
+}
+
+#[test]
+fn start_rejects_shell_commands_credentials_unc_and_files() {
+    for bad in [r"\\server\share",r"C:\Windows\System32\cmd.exe",r"C:\..\Windows",
+        "file:///test", "https://user:secret@a.com", "http://example.org", "javascript:alert(1)", "https://a\nb"] {
+        assert!(resource(bad).is_err());
+    }
+    assert!(resource("https://example.org/review?item=23").is_ok());
+    assert!(resource(&std::env::var("SystemRoot").unwrap()).is_ok());
+}
+
+fn start(app: &AppHandle, name: String, extras:Vec<String>) -> Result<String,String> {
     let _guard = STARTING.try_lock().map_err(|_| "A workspace is already starting.")?;
     let st = app.state::<StriderApp>();
     active(&st)?;
     let expected = apps(&name)?;
+    if extras.len() > 6 { return Err("Use up to six folders and websites.".into()); }
+    let extras = extras.iter().map(|v| resource(v)).collect::<Result<Vec<_>,_>>()?;
     let current = st.core.ask(Command::Windows).ok_or_else(no_answer)?;
     let mut launched = Vec::new();
     let mut skipped = Vec::new();
@@ -103,7 +156,11 @@ fn start(app: &AppHandle, name: String) -> Result<String,String> {
             skipped.push(exe.as_str());
         }
     }
-    if !launched.is_empty() {
+    let has_extras = !extras.is_empty();
+    if !limited {
+        for extra in extras { active(&st)?; open_extra(extra)?; }
+    }
+    if !launched.is_empty() || has_extras {
         // Wait for windows, not child processes (single-instance apps can hand off).
         let until = std::time::Instant::now() + Duration::from_secs(8);
         loop {
@@ -127,8 +184,8 @@ fn start(app: &AppHandle, name: String) -> Result<String,String> {
 }
 
 #[tauri::command]
-pub async fn start_workspace(app: AppHandle, name: String) -> Result<String,String> {
-    tauri::async_runtime::spawn_blocking(move || start(&app, name))
+pub async fn start_workspace(app: AppHandle, name: String, extras:Option<Vec<String>>) -> Result<String,String> {
+    tauri::async_runtime::spawn_blocking(move || start(&app, name, extras.unwrap_or_default()))
         .await.map_err(|_| "Could not start the workspace.".to_string())?
 }
 
@@ -174,7 +231,7 @@ pub fn bind(app: AppHandle) {
                     };
                     let handle = app.clone();
                     thread::spawn(move || {
-                        let msg = start(&handle,name).unwrap_or_else(|e| e);
+                        let msg = start(&handle,name,Vec::new()).unwrap_or_else(|e| e);
                         handle.state::<StriderApp>().core.send(Command::Notify(msg));
                     });
                 }
@@ -198,4 +255,21 @@ fn executable_names_are_exact_and_never_commands() {
             | "cscript.exe" | "bash.exe" | "wsl.exe" | "rundll32.exe" | "mshta.exe"));
         assert!(!PathBuf::from(relative).is_absolute());
     }
+}
+
+
+#[tauri::command]
+pub fn export_layout(name:String) -> Result<String,String> {
+    layouts::export(&name)
+}
+
+#[tauri::command]
+pub fn import_layout(app: AppHandle, state:State<StriderApp>, name:String, text:String) -> Result<(),String> {
+    active(&state)?;
+    let mut displays = state.core.ask(Command::Report).ok_or_else(no_answer)?.displays;
+    displays.sort_by_key(|d| !d.primary);
+    let monitors:Vec<_> = displays.into_iter().filter(|d|d.enabled).map(|d|d.name).collect();
+    layouts::import(&name,&text,&monitors)?;
+    let _ = refresh_layout_menu(&app);
+    Ok(())
 }

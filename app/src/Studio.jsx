@@ -153,6 +153,7 @@ export function Templates({ paused, onApplied, privacy }) {
 
 export function WorkspaceAction({ paused, layout, pinned, onPin, show, onApplied, shortcut }) {
   const [pending, setPending] = useState(null)
+  const [extras,setExtras] = useState('')
   const [busy, setBusy] = useState(false)
   const [apps, setApps] = useState([])
   const [error, setError] = useState('')
@@ -161,6 +162,7 @@ export function WorkspaceAction({ paused, layout, pinned, onPin, show, onApplied
   async function ask(action) {
     setBusy(true)
     try {
+      setExtras(readLocal('extras.'+layout))
       setApps((await api.workspaceApps(layout)).map(appName))
       setPending(action)
       setError('')
@@ -170,7 +172,12 @@ export function WorkspaceAction({ paused, layout, pinned, onPin, show, onApplied
   async function run(action) {
     setBusy(true)
     try {
-      if (action === 'start') { show(await api.startWorkspace(layout)); onApplied() }
+      if (action === 'start') {
+        const items = [...new Set(extras.split(/\r?\n/).map(s=>s.trim()).filter(Boolean))]
+        const result = await api.startWorkspace(layout,items)
+        show(saveLocal('extras.'+layout,items.join('\n')) ? result : result + ' · Could not remember links')
+        onApplied()
+      }
       else {
         await api.pinWorkspace(pinned ? null : layout)
         onPin(pinned ? null : layout)
@@ -187,6 +194,10 @@ export function WorkspaceAction({ paused, layout, pinned, onPin, show, onApplied
     {pending && <dialog className="confirm-layout" ref={modal} onCancel={e => busy ? e.preventDefault() : setPending(null)} aria-label="Workspace actions">
       <h2>{pending === 'pin' ? 'Pin to ' + shortcut : 'Start'} · {layout}</h2>
       <p>{apps.length ? 'Open if missing: ' + apps.join(', ') + '. ' : ''}Arrange matching windows. Open other apps yourself.</p>
+      {pending === 'start' && <label className="extra-list">Open folders and websites
+        <textarea className="workspace-text" value={extras} rows={4} maxLength={12288} onChange={e=>setExtras(e.target.value)} placeholder={'C:\\Projects\nhttps://example.com'}/>
+        <small>Up to six local folders or HTTPS links, one per line. Saved on this PC. Only Start opens them.</small>
+      </label>}
       {pending === 'pin' && <p>This replaces the current shortcut. It can open supported apps saved in this workspace.</p>}
       {error && <p role="alert">{error}</p>}
       <div className="btn-row"><button className="btn" autoFocus disabled={busy} onClick={() => setPending(null)}>Cancel</button>

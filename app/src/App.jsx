@@ -842,6 +842,7 @@ function SavedLayouts({ paused, setStatus, onApplied, privacy, shortcut }) {
       } else if (action === 'delete') {
         if (!approved) { setConfirm({ action, label }); return }
         await api.layoutDelete(label)
+        saveLocal('extras.'+label,'')
         if (stars.includes(label)) favorite(stars.filter(item => item !== label))
         show('Deleted ' + label)
       } else {
@@ -861,6 +862,7 @@ function SavedLayouts({ paused, setStatus, onApplied, privacy, shortcut }) {
       <p>Save every display. Pin one setup to <kbd>{shortcut}</kbd>.</p>
     </header>
     <div className="workspace-columns">
+    <div className="saved-stack">
     <Section title="Saved layouts" hint="Start opens supported apps. Apply only moves open windows.">
       <form className="row layout-form" onSubmit={e => { e.preventDefault(); if (name.trim()) run('save', name.trim()) }}>
         <input className="layout-name" value={name} onChange={e => setName(e.target.value)} placeholder="Name this layout" aria-label="Layout name" maxLength={40} />
@@ -896,6 +898,8 @@ function SavedLayouts({ paused, setStatus, onApplied, privacy, shortcut }) {
         </div>
       </dialog>}
     </Section>
+    <ShareLayouts list={list} paused={paused || busy} refresh={load}/>
+    </div>
     <Templates paused={paused || busy} privacy={privacy} onApplied={label => {
       setName(label); show('Split applied. Save the current layout to keep it.'); onApplied()
     }}/>
@@ -1751,5 +1755,53 @@ function UpdateSettings() {
       {prefs.check && prefs.download && option('onQuit','Install when I quit','Updates run when you choose Quit Strider. Closing Settings keeps the tray active.')}
       {option('beta','Include preview builds','Switch to the beta channel. Returning to stable waits for a newer build.')}
     </>}
+  </Section>
+}
+
+
+function ShareLayouts({list,paused,refresh}) {
+  const [name,setName] = useState('')
+  const [source,setSource] = useState('')
+  const [text,setText] = useState('')
+  const [status,setStatus] = useState('')
+  const [busy,setBusy] = useState(false)
+  const selected = list.find(l=>l.name===source)?.name || list[0]?.name || ''
+  async function act(action) {
+    setBusy(true)
+    setStatus('')
+    try {
+      if (action === 'export') {
+        setText(await api.exportLayout(selected))
+        setStatus('Review the app names before sharing.')
+      } else if (action === 'copy') {
+        await navigator.clipboard.writeText(text)
+        setStatus('Copied layout')
+      } else {
+        await api.importLayout(name.trim(),text.trim())
+        setStatus('Imported ' + name.trim() + ' · Choose Apply when ready')
+        setName('')
+        setText('')
+        await refresh()
+      }
+    } catch(e) { setStatus(String(e)) }
+    finally { setBusy(false) }
+  }
+  return <Section title="Share a workspace" hint="Share app names, column sizes, stacks and tabs. Window titles, links and folders stay private.">
+    <div className="share-layout">
+      <div className="btn-row">
+        <select aria-label="Workspace to export" value={selected} onChange={e=>{setSource(e.target.value);setText('');setStatus('')}}>
+          {list.map(l=><option key={l.name}>{l.name}</option>)}
+        </select>
+        <button className="btn" disabled={busy || !selected} onClick={()=>act('export')}>Export layout</button>
+      </div>
+      <textarea aria-label="Workspace data" className="workspace-text" rows={3} value={text} maxLength={16384} spellCheck={false}
+        placeholder="Export a layout or paste one here" onChange={e=>{setText(e.target.value); setStatus('')}}/>
+      <div className="btn-row">
+        <button className="btn" disabled={busy || !text} onClick={()=>act('copy')}>Copy data</button>
+        <input className="layout-name" aria-label="Imported workspace name" placeholder="New workspace name" maxLength={40} value={name} onChange={e=>setName(e.target.value)}/>
+        <button className="btn" disabled={paused || busy || !name.trim() || !text.trim()} onClick={()=>act('import')}>Import layout</button>
+      </div>
+      {status && <div className="row-sub" role="status">{status}</div>}
+    </div>
   </Section>
 }

@@ -551,6 +551,8 @@ fn main() {
             recover_selected,
             get_strips,
             layouts_list,
+            workspaces::export_layout,
+            workspaces::import_layout,
             workspaces::workspace_apps,
             workspaces::pinned_workspace,
             workspaces::pin_workspace,

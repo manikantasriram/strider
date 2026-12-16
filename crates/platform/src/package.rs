@@ -13,8 +13,7 @@ use windows::Win32::Foundation::{ERROR_INSUFFICIENT_BUFFER, ERROR_SUCCESS};
 use windows::core::{PCWSTR, PWSTR};
 use windows::core::HSTRING;
 
-/// All outbound links in the app. A webview cannot pass a path, command,
-/// executable or arbitrary URL to the Windows shell.
+/// Fixed help, support and purchase links.
 #[derive(Clone, Copy)]
 pub enum Destination {
     ReleaseNotes,
@@ -45,9 +44,31 @@ impl Destination {
     }
 
     pub fn open(self) -> Result<(), String> {
+        open_link(&self.url())
+    }
+}
+
+/// A canonical HTTPS URL checked by the workspace command.
+pub fn open_workspace_site(url: &str) -> Result<(),String> {
+    if !url.starts_with("https://") || url.chars().any(char::is_control) {
+        return Err("Use an HTTPS website.".into());
+    }
+    open_link(url)
+}
+
+pub fn fixed_drive(letter: u8) -> bool {
+    if !letter.is_ascii_alphabetic() { return false; }
+    #[link(name="kernel32")]
+    unsafe extern "system" { fn GetDriveTypeW(root: *const u16) -> u32; }
+    let root = [letter as u16,58,92,0];
+    // SAFETY: root is a terminated drive root. DRIVE_FIXED is 3.
+    unsafe { GetDriveTypeW(root.as_ptr()) == 3 }
+}
+
+fn open_link(target: &str) -> Result<(), String> {
         use windows::Win32::UI::{Shell::ShellExecuteW, WindowsAndMessaging::SW_SHOWNORMAL};
         use windows::core::w;
-        let url = HSTRING::from(self.url().as_str());
+        let url = HSTRING::from(target);
         // SAFETY: both UTF-16 strings live through this synchronous call.
         // No parameters, verb from the webview, or command interpreter.
         let status = unsafe {
@@ -58,7 +79,6 @@ impl Destination {
         } else {
             Err("Windows could not open this link. Check your default apps.".into())
         }
-    }
 }
 
 #[test]

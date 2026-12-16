@@ -173,3 +173,17 @@
   .section .row:has(.segmented,.slider,.btn-row) .row-text { flex:1 1 165px; }
   .section .row .slider input { max-width:144px; }
 }
+
+.share-layout, .extra-list { display:grid; gap:10px; min-width:0; }
+.share-layout { padding:16px; }
+.extra-list { margin:16px 0; }
+.extra-list small { line-height:1.5; opacity:.76; }
+.workspace-text { width:100%; min-width:0; resize:vertical; max-height:30vh; padding:10px 12px; color:inherit; background:color-mix(in srgb,currentColor 5%, transparent); border:1px solid color-mix(in srgb,currentColor 15%, transparent); border-radius:10px; font:inherit; line-height:1.5; }
+.workspace-text:focus-visible { outline:2px solid var(--accent); }
+.share-layout .btn-row { flex-wrap:wrap; justify-content:flex-start; }
+.share-layout :is(select,input), .rule-form :is(input,select) { min-width:0; max-width:100%; flex:1 1 160px; }
+.confirm-layout { max-height:90vh; overflow:auto; }
+.page[data-view="rules"] .row-text { overflow-wrap:anywhere; }
+
+.saved-stack { display:grid; gap:16px; min-width:0; }
+.saved-stack > .section { min-width:0; container-type:inline-size; }

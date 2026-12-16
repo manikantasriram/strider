@@ -72,11 +72,15 @@ function Remove-Strider([string]$Phase) {
 }
 
 try {
+    $download = [DateTimeOffset]::UtcNow.AddDays(-2)
+    (Get-Item $Installer).CreationTimeUtc = $download.UtcDateTime
     Install-Strider initial-install
     $license = Join-Path $env:STRIDER_HOME 'license.json'
     if (!(Test-Path $license)) { throw 'Setup did not register the trial before opening the app.' }
     $originalDay = ((Get-Content $license -Raw | ConvertFrom-Json).data | ConvertFrom-Json).trial_start
     if (!$originalDay) { throw 'Missing trial start.' }
+    if ([Math]::Abs($originalDay - $download.ToUnixTimeSeconds()) -gt 2) { throw 'The trial did not start at download.' }
+    (Get-Item $Installer).CreationTimeUtc = [DateTime]::UtcNow
     $beforeUpdate = Start-Strider
     Install-Strider same-version-reinstall
     if (!$beforeUpdate.WaitForExit(4000)) { throw 'Setup left the old tray process active.' }

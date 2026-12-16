@@ -92,10 +92,12 @@ type MatchPass<'a> = &'a dyn Fn(&SavedTile, &LiveWin) -> bool;
 pub(crate) fn match_windows(saved: &[SavedTile], live: &[LiveWin]) -> Vec<Option<usize>> {
     let mut used = vec![false; live.len()];
     let mut out = vec![None; saved.len()];
-    let passes: [MatchPass; 3] = [
+    let passes: [MatchPass; 4] = [
         &|s, l| s.hwnd == l.hwnd && s.exe.eq_ignore_ascii_case(&l.exe),
         &|s, l| s.exe.eq_ignore_ascii_case(&l.exe) && s.class == l.class && s.title == l.title,
         &|s, l| s.exe.eq_ignore_ascii_case(&l.exe) && s.class == l.class,
+        // Portable layouts intentionally have no handles or window class names.
+        &|s, l| s.hwnd == 0 && s.class.is_empty() && s.exe.eq_ignore_ascii_case(&l.exe),
     ];
     for pass in passes {
         for (i, s) in saved.iter().enumerate() {
