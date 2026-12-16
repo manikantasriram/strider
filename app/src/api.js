@@ -30,6 +30,7 @@ const real = {
   setPaused: (paused) => invoke('set_paused', { paused }),
   rescue: () => invoke('rescue'),
   setAutostart: (enabled) => invoke('set_autostart', { enabled }),
+  recoverSelected: apps => invoke('recover_selected', { apps }),
   listWindows: () => invoke('list_windows'),
   getStrips: () => invoke('get_strips'),
   layoutsList: () => invoke('layouts_list'),
@@ -95,7 +96,7 @@ const KEYS = ['Left', 'Right', 'Up', 'Down', 'Home', 'End', 'PageUp', 'PageDown'
 let mockSettings = {
   innerGap: 8, outerGap: 8, align: 'edge', animMs: 180, animMode: 'async', widePresets: false, hotkeys: {},
   widthPresets: [25, 33, 50, 66, 75], focusBorder: true, borderColor: '#F59E0B', borderWidth: 3,
-  dimInactive: false, dimAmount: 30, indicator: true, rules: [], appWorkspaces: {}, displayWorkspaces: {}, disabledDisplays: [], restoreSession: true,
+  autoMeetings: false, previewReconnect: false, dimInactive: false, dimAmount: 30, indicator: true, rules: [], appWorkspaces: {}, displayWorkspaces: {}, disabledDisplays: [], restoreSession: true,
   keepOriginalHeight: false, scrollPan: true, zoneLayout: 'priority', zoneSnapShift: true,
   indicatorStyle: { minWidth: 8, fullWidth: 26, height: 8, spacing: 6, blockRadius: 4, backgroundRadius: 14, backgroundColor: '#1C1C1E', blockColor: '#5C5C60' },
 }
@@ -170,6 +171,7 @@ const mock = {
   setPaused: (p) => { mockPaused = p; return delay(p) },
   rescue: () => delay(0),
   setAutostart: (on) => { mockAutostart = on; return delay(on) },
+  recoverSelected: apps => delay(apps.length),
   listWindows: () => delay([
     { exe: 'Code.exe', title: 'strider — Visual Studio Code', tiled: true },
     { exe: 'chrome.exe', title: 'New Tab - Google Chrome', tiled: true },

@@ -83,6 +83,7 @@ pub struct Options {
     pub indicator: bool,
     pub rules: Vec<Rule>,
     pub app_workspaces: BTreeMap<String, String>,
+    pub preview_reconnect: bool,
     pub display_workspaces: BTreeMap<String, String>,
     pub disabled_displays: Vec<String>,
     pub restore_session: bool,
@@ -124,6 +125,7 @@ impl Default for Options {
             indicator: true,
             rules: Vec::new(),
             app_workspaces: BTreeMap::new(),
+            preview_reconnect: false,
             display_workspaces: BTreeMap::new(),
             disabled_displays: Vec::new(),
             restore_session: true,
@@ -160,6 +162,7 @@ pub enum Command {
     Run(Action),
     /// List app windows (for the per-app rule picker).
     Windows(Sender<Vec<AppWindow>>),
+    RecoverSelected(Vec<String>, Sender<usize>),
     /// A live picture of every strip (the Windows page in settings).
     Strips(Sender<Vec<StripView>>),
     DesktopActions(Sender<Action>),
@@ -218,6 +221,8 @@ pub struct AppWindow {
     pub exe: String,
     pub title: String,
     pub tiled: bool,
+    pub reason: String,
+    pub mini: bool,
 }
 
 /// One app's icon, as a PNG data URL.
@@ -231,6 +236,7 @@ pub struct AppIcon {
 /// What settings can do to one window.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum WinOp {
+    Mini,
     /// Bring it into view and focus it.
     Focus,
     /// Focus it, then run this action on it (pin, full width, move, ...).
@@ -284,6 +290,8 @@ pub struct StripView {
 #[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Report {
+    pub recovery_apps: Vec<String>,
+    pub mini_ids: Vec<(String, String)>,
     pub hotkeys: Vec<HotkeyStatus>,
     pub paused: bool,
     pub windows: usize,
@@ -812,6 +820,8 @@ pub(crate) struct Wm {
     focus_mode: Option<FocusModeSaved>,
     /// The display setup last seen (for display profiles).
     display_setup: String,
+    recovery: Option<(String, Session)>,
+    minis: HashMap<WinId, u32>,
     pending_workspace: Option<(WinId, String, String)>,
     /// Windows that flashed for attention, newest last (cleared on focus).
     attention: Vec<WinId>,
@@ -915,6 +925,8 @@ impl Wm {
             recent: Vec::new(),
             focus_mode: None,
             display_setup: String::new(),
+            recovery: None,
+            minis: HashMap::new(),
             pending_workspace: None,
             attention: Vec::new(),
             managed_since: HashMap::new(),
@@ -1046,11 +1058,29 @@ impl Wm {
         self.screens.iter().map(|s| s.strip.window_count()).sum()
     }
 
-    fn rule_for(&self, exe: &str) -> Option<&Rule> {
-        self.opts.rules.iter().find(|r| r.matches(exe))
+    fn rule_for(&self, info: &WindowInfo) -> Option<&Rule> {
+        matching_rule(&self.opts.rules, info.exe_name(), &info.title)
+    }
+
+    fn window_reason(&self, w: &WindowInfo) -> String {
+        if self.minis.contains_key(&w.id) { return "Mini window · Return it from Home".into(); }
+        if self.screen_of(w.id).is_some() { return "Tiled".into(); }
+        if w.minimized { return "Minimized · Restore this window first".into(); }
+        if self.paused { return "Tiling is paused · Resume in General".into(); }
+        if self.rule_for(w).is_some_and(|r| r.action == "float") { return "Excluded by a Float rule · Remove it and reopen the window".into(); }
+        if w.frame.is_some_and(|f| self.covers_a_monitor(&f)) { return "Full screen · Leave full screen to tile".into(); }
+        if w.frame.and_then(|f| self.monitor_index_for(&f)).is_some_and(|i| !self.enabled(i)) {
+            return "Display disabled · Enable it in Displays".into();
+        }
+        let reason = w.verdict().reason();
+        if reason.contains("elevated") { return "Windows blocks access · Open the app without administrator privileges".into(); }
+        if reason.contains("always on top") { return "Always on top · Turn it off in the app".into(); }
+        if reason.is_empty() { return "Waiting for a usable window · Try reopening it".into(); }
+        format!("{} · Try the main resizable window", reason)
     }
 
     fn eligible(&self, info: &WindowInfo) -> bool {
+        if self.minis.contains_key(&info.id) { return false; }
         if !self.opts.only_exe.is_empty()
             && !self
                 .opts
@@ -1061,7 +1091,7 @@ impl Wm {
             return false;
         }
         let v = info.verdict();
-        match self.rule_for(info.exe_name()).map(|r| r.action.as_str()) {
+        match self.rule_for(info).map(|r| r.action.as_str()) {
             Some("float") => false,
             // "Tile" overrides Strider's own float guess, but Windows still
             // won't let us move elevated windows.
@@ -1178,6 +1208,9 @@ impl Wm {
     fn report(&self) -> Report {
         let primary = &self.monitors[0];
         Report {
+            recovery_apps: self.recovery_session().map(recovery_apps).unwrap_or_default(),
+            mini_ids: self.minis.keys().map(|id| (id.0.to_string(),
+                self.meta.get(id).map(|x| x.0.clone()).unwrap_or_default())).collect(),
             hotkeys: self.hotkeys.clone(),
             paused: self.paused,
             windows: self.total_windows(),
@@ -1453,8 +1486,9 @@ impl Wm {
             self.log(format!("left alone (fullscreen): \"{}\"", info.title));
             return None;
         }
-        let mi = self
-            .monitor_index_for(&frame)
+        let requested = self.rule_for(info).and_then(|r| self.monitors.iter()
+            .position(|m| m.name == r.display)).filter(|i| self.enabled(*i));
+        let mi = requested.or_else(|| self.monitor_index_for(&frame))
             .or_else(|| {
                 self.cur
                     .map(|c| self.screens[c].monitor.name.clone())
@@ -1481,7 +1515,7 @@ impl Wm {
             .insert(win, (info.exe_name().to_string(), info.class.clone()));
         self.orig_h.entry(win).or_insert(frame.h);
         let max_w = usable(&self.screens[si].area.work, &self.screens[si].cfg).w;
-        let rule = self.rule_for(info.exe_name()).cloned();
+        let rule = self.rule_for(info).cloned();
         let width = match &rule {
             Some(r) if r.action == "width" => WidthSpec::Fraction(percent_to_fraction(
                 r.value.unwrap_or(50).clamp(5, 300) as u32,
@@ -1658,6 +1692,7 @@ impl Wm {
             Hide | Destroy | MinimizeStart | Cloaked => {
                 self.pending_adopt.retain(|w| *w != ev.win);
                 if ev.kind == Destroy {
+                    self.minis.remove(&ev.win);
                     self.fullscreen.remove(&ev.win);
                     self.pending_height.remove(&ev.win);
                     rescue::forget(ev.win);
@@ -3063,9 +3098,20 @@ impl Wm {
     /// After a display/work-area change, resume or unlock: re-read the
     /// monitors, move strips of vanished displays to the primary one, and
     /// put every window back where it belongs.
+    fn recovery_session(&self) -> Option<&Session> {
+        let (key, saved) = self.recovery.as_ref()?;
+        (!self.paused && self.opts.preview_reconnect && key == &self.display_setup).then_some(saved)
+    }
+
     fn recover(&mut self) {
         self.host.kill_timer(RECOVER_TIMER);
-        self.monitors = monitor::monitors();
+        let next = monitor::monitors();
+        if next.is_empty() { return; }
+        if self.opts.preview_reconnect && next.len() < self.monitors.len() {
+            let saved = self.session_snapshot(true);
+            if !saved.screens.is_empty() { self.recovery = Some((self.display_setup.clone(), saved)); }
+        }
+        self.monitors = next;
         self.monitor_rects = self.monitors.iter().map(|m| m.rect).collect();
         let mut orphans: Vec<(u128, Vec<Column>)> = Vec::new();
         let mut i = 0;
@@ -3113,6 +3159,14 @@ impl Wm {
         if setup != self.display_setup {
             self.pending_workspace = None;
             self.display_setup = setup.clone();
+            if let Some(saved) = self.recovery_session().cloned() {
+                for screen in &saved.screens {
+                    if let Some(i) = self.monitors.iter().position(|m| m.name == screen.monitor)
+                        && self.enabled(i) { self.screen_index(i, self.current_desktop); }
+                }
+                self.notify("Display reconnected · Choose apps in Displays".into());
+                return;
+            }
             let setup = self.opts.display_workspaces.get(&setup).cloned()
                 .unwrap_or_else(|| display_profile_name(&self.monitors));
             if let Some(l) = crate::layouts::load(&setup).filter(|l| l.name == setup) {
@@ -3192,6 +3246,7 @@ impl Wm {
                     let before_hotkeys = self.opts.hotkeys.clone();
                     let before_disabled = self.opts.disabled_displays.clone();
                     settings.apply_to(&mut self.opts);
+                    if !self.opts.preview_reconnect { self.recovery = None; }
                     for i in 0..self.screens.len() {
                         let m = self.screens[i].monitor.clone();
                         self.screens[i].cfg = self.make_cfg(&m);
@@ -3247,12 +3302,23 @@ impl Wm {
                         self.on_action(action);
                     }
                 }
+                Command::RecoverSelected(selected, reply) => {
+                    let count = self.recovery_session().cloned().map(|mut snapshot| {
+                        select_apps(&mut snapshot, &selected);
+                        if snapshot.screens.is_empty() { return 0; }
+                        let placed = self.apply_layout(&snapshot, "Reconnect");
+                        if placed > 0 { self.recovery = None; }
+                        placed
+                    }).unwrap_or(0);
+                    let _ = reply.send(count);
+                }
                 Command::Windows(reply) => {
                     let list = window::top_level_windows()
                         .into_iter()
                         .map(WindowInfo::read)
                         .filter(|w| {
-                            matches!(w.verdict(), Verdict::Tile | Verdict::Float(_))
+                            (matches!(w.verdict(), Verdict::Tile | Verdict::Float(_))
+                                || (w.visible && w.minimized && w.cloaked == 0 && !w.title.is_empty()))
                                 && !w.own_process
                         })
                         .map(|w| AppWindow {
@@ -3260,6 +3326,8 @@ impl Wm {
                             exe: w.exe_name().to_string(),
                             title: w.title.clone(),
                             tiled: self.screen_of(w.id).is_some(),
+                            mini: self.minis.contains_key(&w.id),
+                            reason: self.window_reason(&w),
                         })
                         .collect();
                     let _ = reply.send(list);
@@ -3579,8 +3647,42 @@ impl Wm {
         self.notify("Nothing to undo".to_string());
     }
 
+    fn release_minis(&mut self) {
+        for (win, pid) in self.minis.drain() {
+            if window::process_id(win) == pid { position::set_mini(win, None); }
+            else { rescue::forget(win); }
+        }
+    }
+
+    fn toggle_mini(&mut self, win: WinId) -> bool {
+        if let Some(&pid) = self.minis.get(&win) {
+            if window::process_id(win) != pid || !position::set_mini(win, None) { return false; }
+            self.minis.remove(&win);
+            let info = WindowInfo::read(win);
+            if !info.minimized && let (Some(frame), Some(rect)) = (info.frame, info.window_rect) {
+                self.adopt(win, &info, frame, rect, false);
+            }
+            self.scroll_and_apply_all();
+            return true;
+        }
+        let Some(si) = self.screen_of(win) else { return false; };
+        let pid = window::process_id(win);
+        if pid == 0 || position::is_hung(win) || self.focus_mode.is_some() { return false; }
+        if self.anim_start.is_some() { self.finish_animation(); }
+        let work = self.screens[si].area.work;
+        if !position::set_mini(win, Some(mini_rect(work))) { return false; }
+        self.minis.insert(win, pid);
+        self.screens[si].strip.remove(win);
+        self.screens[si].strip.reflow_bento();
+        self.targets.remove(&win);
+        self.undo.clear();
+        self.scroll_and_apply_all();
+        true
+    }
+
     /// Focus `win` (scrolling it into view), then apply `op` to it.
     fn window_op(&mut self, win: WinId, op: WinOp) -> bool {
+        if op == WinOp::Mini { return self.toggle_mini(win); }
         let Some(si) = self.screen_of(win) else {
             return false;
         };
@@ -3616,7 +3718,7 @@ impl Wm {
             let _ = position::focus(win);
         }
         match op {
-            WinOp::Pair { .. } => unreachable!("handled before changing focus"),
+            WinOp::Mini | WinOp::Pair { .. } => unreachable!("handled before changing focus"),
             WinOp::Focus => self.scroll_and_apply(si),
             WinOp::Run(action) => {
                 self.log(format!(
@@ -3682,6 +3784,7 @@ impl Wm {
         self.anims.clear();
         self.anim_start = None;
         self.host.kill_timer(SETTLE_TIMER);
+        self.release_minis();
         let n = rescue::restore_all();
         self.screens.clear();
         self.cur = None;
@@ -4301,6 +4404,7 @@ impl Wm {
         self.anims.clear();
         self.anim_start = None;
         self.clear_overlays();
+        self.release_minis();
         let n = rescue::restore_all();
         self.log(format!("quit: restored {n} windows"));
         console::mark_shutdown_done();
@@ -4822,4 +4926,52 @@ pub(crate) fn display_profile_name(monitors: &[MonitorInfo]) -> String {
         .collect();
     sizes.sort();
     format!("display profile {}", sizes.join(" + "))
+}
+
+
+fn matching_rule<'a>(rules: &'a [Rule], exe: &str, title: &str) -> Option<&'a Rule> {
+    let title = title.to_lowercase();
+    rules.iter().filter(|r| r.matches(exe) && title.contains(&r.title_contains.to_lowercase()))
+        .max_by_key(|r| r.title_contains.len())
+}
+
+#[test]
+fn title_rule_beats_legacy_default_and_ignores_case() {
+    let rules: Vec<Rule> = serde_json::from_str(r#"[{"app":"code.exe","action":"float"},
+        {"app":"Code.exe","titleContains":"WORK","action":"tile","display":"right"}]"#).unwrap();
+    assert_eq!(matching_rule(&rules,"code.exe","work folder").unwrap().display, "right");
+    assert_eq!(matching_rule(&rules,"CODE.exe","personal").unwrap().action, "float");
+    assert!(matching_rule(&rules,"notepad.exe","work").is_none());
+}
+
+fn mini_rect(area: Rect) -> Rect {
+    let w = (area.w / 3).max(320).min(area.w);
+    let h = (area.h / 3).max(180).min(area.h);
+    Rect::new(area.x + (area.w - w - 16).max(0), area.y + (area.h - h - 16).max(0), w, h)
+}
+
+fn recovery_apps(session: &Session) -> Vec<String> {
+    let mut apps: Vec<_> = session.screens.iter().flat_map(|s| &s.columns)
+        .flat_map(|c| &c.tiles).map(|t| t.exe.clone()).filter(|e| !e.is_empty()).collect();
+    apps.sort();
+    apps.dedup();
+    apps
+}
+
+fn select_apps(session: &mut Session, selected: &[String]) {
+    for s in &mut session.screens {
+        for c in &mut s.columns {
+            c.tiles.retain(|t| selected.contains(&t.exe));
+            c.active = c.active.min(c.tiles.len().saturating_sub(1));
+        }
+        s.columns.retain(|c| !c.tiles.is_empty());
+        s.focused = s.focused.filter(|i| *i < s.columns.len());
+    }
+    session.screens.retain(|s| !s.columns.is_empty());
+}
+
+#[test]
+fn small_and_negative_origin_monitors_keep_mini_windows_visible() {
+    assert_eq!(mini_rect(Rect::new(-200, 0, 200, 120)), Rect::new(-200, 0, 200, 120));
+    assert_eq!(mini_rect(Rect::new(0, 0, 1920, 1080)), Rect::new(1264, 704, 640, 360));
 }

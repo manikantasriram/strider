@@ -107,10 +107,11 @@ export default function App() {
   const [report, setReport] = useState(null)
   const [paused, setPaused] = useState(false)
   const [autostart, setAutostart] = useState(false)
-  const [page, setPage] = useState(() => {
+  const [chosenPage, setPage] = useState(() => {
     const h = window.location.hash.slice(1)
     return PAGES.some((p) => p.id === h) ? h : 'windows'
   })
+  const page = locked && chosenPage !== "about" ? "license" : chosenPage
   const [searchOpen, setSearchOpen] = useState(floating || location.hash === '#command')
   const [privacy, setPrivacy] = useState(() => readLocal('privacy') === 'true')
   const section = navigation.find(([id,,,tabs]) => (tabs ?? [id]).includes(page)) ?? navigation[0]
@@ -237,6 +238,7 @@ export default function App() {
     return <Skeleton />
   }
 
+  if (floating && locked) return <button className="btn" onClick={() => api.finishBar("license")}>Activate Strider</button>
   if (floating) return <div className="floating-bar"><QuickFind pages={PAGES} enabled={!paused}
     privacy={privacy} navigate={p => api.finishBar(p)} onClose={() => api.finishBar()} onChange={() => {}} standalone/></div>
   const shortcut = id => report.hotkeys.find(k => k.action === id)?.combo || 'Set shortcut'
@@ -265,13 +267,13 @@ export default function App() {
             </div>
           </div>
         </div>
-        <button className="search find-trigger" aria-label={rail ? "Search" : undefined} title="Search (Ctrl+K)" aria-keyshortcuts="Control+k" onClick={() => setSearchOpen(true)}>
+        <button disabled={locked} className="search find-trigger" aria-label={rail ? "Search" : undefined} title="Search (Ctrl+K)" aria-keyshortcuts="Control+k" onClick={() => setSearchOpen(true)}>
           <Search size={15} aria-hidden/> Search <kbd aria-hidden>Ctrl K</kbd>
         </button>
         {navigation.map(([id,label,Icon],i) => (
           <div key={id} style={{display:'contents'}}>
             {(i === 0 || i === 3) && <div className="nav-group">{i === 0 ? 'Workspace' : 'Preferences'}</div>}
-            <button aria-label={label} title={rail ? label : undefined} className={'nav ' + (section[0] === id ? 'on' : '')} onClick={() => setPage(id)} aria-current={section[0] === id ? 'page' : undefined}>
+            <button disabled={locked && id !== "general"} aria-label={label} title={rail ? label : undefined} className={'nav ' + (section[0] === id ? 'on' : '')} onClick={() => setPage(id)} aria-current={section[0] === id ? 'page' : undefined}>
               {section[0] === id && <motion.span layoutId="nav-pill" className="nav-pill" aria-hidden />}
               <span className="nav-tile"><Icon strokeWidth={1.8} aria-hidden /></span>
               <span className="nav-label">{label}</span>
@@ -299,7 +301,7 @@ export default function App() {
         >
         {section[3] && <div className="section-switch">
           <h1>{section[1]}</h1><div className="subnav" role="group" aria-label={section[1]}>
-          {section[3].map(id => <button key={id} aria-pressed={page === id} onClick={() => setPage(id)}>{PAGES.find(p => p.id === id).label}</button>)}
+          {section[3].map(id => <button key={id} disabled={locked && id === "general"} aria-pressed={page === id} onClick={() => setPage(id)}>{PAGES.find(p => p.id === id).label}</button>)}
           </div>
         </div>}
         {locked && page !== 'license' && <div className="banner">Tiling paused. <button className="quiet" onClick={() => setPage('license')}>{licenseText(license)} · Open licence</button></div>}
@@ -332,7 +334,7 @@ export default function App() {
         {page === 'look' && <Look settings={settings} update={update} systemAccent={boot.systemAccent} />}
         {page === 'hotkeys' && <Hotkeys report={report} keys={boot.keys} update={update} settings={settings} capsKeys={boot.capsKeys} defaults={boot.defaults} />}
         {page === 'zones' && <Zones settings={settings} update={update} />}
-        {page === 'rules' && <Rules settings={settings} update={update} />}
+        {page === 'rules' && <Rules settings={settings} update={update} privacy={privacy} report={report} />}
         {page === 'displays' && <Displays settings={settings} report={report} update={update} />}
         {page === 'about' && <About boot={boot} report={report} setStatus={setStatus} />}
         </motion.div>
@@ -340,7 +342,7 @@ export default function App() {
           <Tour paused={paused} onDone={() => { update({ tourDone: true }, { now: true }); setPage('windows') }} />
         )}
       </main>
-      {searchOpen && !(!locked && boot.showTour && !settings.tourDone) && <QuickFind privacy={privacy} pages={PAGES} enabled={!paused}
+      {!locked && searchOpen && !(!locked && boot.showTour && !settings.tourDone) && <QuickFind privacy={privacy} pages={PAGES} enabled={!paused}
         navigate={setPage} onClose={() => setSearchOpen(false)} onChange={result => {
           setRevision(n => n + 1)
           if (result) setStatus(result)
@@ -599,6 +601,7 @@ function QuickPair({ strip, refresh }) {
 
 /** The live strip: every tiled window, and controls for any one of them. */
 function Windows({ privacy, togglePrivacy, navigate, revision, paused, settings, update, setStatus }) {
+  const [minis, setMinis] = useState([])
   const [source, setStrips] = useState(null)
   const strips = privacy ? source?.map(s => ({ ...s, columns:s.columns.map((c,i) => ({
     ...c, windows:c.windows.map((w,j) => ({ ...w, title:appName(w.exe) + ' · ' + (i+1) + '.' + (j+1) }))
@@ -616,7 +619,8 @@ function Windows({ privacy, togglePrivacy, navigate, revision, paused, settings,
   async function refresh() {
     const id = ++request.current
     try {
-      const next = await api.getStrips()
+      const [next,state] = await Promise.all([api.getStrips(),api.getState()])
+      if (id === request.current) setMinis(state.report.miniIds || [])
       if (id !== request.current) return
       setStrips(next)
       setErr('')
@@ -646,10 +650,10 @@ function Windows({ privacy, togglePrivacy, navigate, revision, paused, settings,
   function addRule(action, value = null) {
     if (!picked?.exe) return
     const rule = { app: picked.exe, action, value }
-    update({ rules: [...settings.rules.filter((r) => r.app.toLowerCase() !== picked.exe.toLowerCase()), rule] }, { now: true })
+    update({ rules: [...settings.rules.filter((r) => r.titleContains || r.app.toLowerCase() !== picked.exe.toLowerCase()), rule] }, { now: true })
     setStatus(`Rule added for ${picked.exe}`)
   }
-  const rule = picked && settings.rules.find((r) => r.app.toLowerCase() === picked.exe.toLowerCase())
+  const rule = picked && settings.rules.find((r) => !r.titleContains && r.app.toLowerCase() === picked.exe.toLowerCase())
 
   return (
     <>
@@ -661,6 +665,12 @@ function Windows({ privacy, togglePrivacy, navigate, revision, paused, settings,
           <button className="btn" aria-label="Open workspaces" onClick={() => navigate('workspaces')}><Layers size={15} aria-hidden/> Workspaces <ArrowUpRight size={14} aria-hidden/></button>
         </div>
       </header>
+      {!paused && minis.length > 0 && <Section title="Mini windows" hint="These stay on top until you return them, pause or quit.">
+        {minis.map(([id,exe])=><Row key={id} label={appName(exe)}><button className="btn" onClick={async()=>{
+          try { if (!await api.windowOp(id,'mini')) setStatus('Could not return this window')
+            await refresh() } catch(e) { setStatus(String(e)) }
+        }}>Return to strip</button></Row>)}
+      </Section>}
       {privacy && <p className="hint">Window titles hidden in Home, templates and search. Other apps stay visible.</p>}
 
       {paused && <Section title="Paused"><div className="row empty">Tiling is paused, so no windows are in the strip. Resume in Settings → General.</div></Section>}
@@ -738,6 +748,7 @@ function Windows({ privacy, togglePrivacy, navigate, revision, paused, settings,
                   <div className="insp-title">{picked.title || '(untitled)'}</div>
                   <div className="insp-exe">{picked.exe} · column {picked.ci + 1} · {picked.col.width}% wide{picked.col.pinned ? ` · pinned ${picked.col.pinned}` : ''}</div>
                 </div>
+                <button className="btn" onClick={() => op('mini')}>Mini window</button>
                 <button className="btn" onClick={() => op('focus')}><AppWindow aria-hidden /> Bring to front</button>
               </div>
               <Row label="Width" sub="Share of the screen this column takes.">
@@ -974,6 +985,9 @@ function General({ locked, timed, settings, update, previousLook, setPreviousLoo
         {!locked && <Row label="Pause for a meeting" sub="Tiling resumes automatically. Resume early with the switch above.">
           <div className="btn-row">{[15,30,60].map(n => <button className="btn" disabled={paused} key={n} onClick={() => timed(n)}>{n} min</button>)}</div>
         </Row>}
+        <Row label="Pause during calls and slides" sub="Looks for common English Zoom, Teams, Meet and PowerPoint presentation titles on this PC. Resume manually to skip the current meeting.">
+          <Toggle checked={!!settings.autoMeetings} onChange={autoMeetings => update({autoMeetings}, {now:true})} label="Pause during calls and slides" />
+        </Row>
         <Row label="Restore my layout" sub="Column order, widths, stacks and tabs come back after a restart.">
           <Toggle checked={settings.restoreSession} onChange={(v) => update({ restoreSession: v }, { now: true })} label="Restore layout" />
         </Row>
@@ -1423,7 +1437,7 @@ function WorkspaceLinks({ settings, update, displayKey }) {
 }
 
 
-function Rules({ settings, update }) {
+function Rules({ settings, update, privacy, report }) {
   const [apps, setApps] = useState([])
   const [draft, setDraft] = useState({ app: '', action: 'float', value: 50 })
   useEffect(() => { api.listWindows().then(setApps).catch(() => setApps([])) }, [])
@@ -1436,8 +1450,8 @@ function Rules({ settings, update }) {
   function add(e) {
     e.preventDefault()
     if (!draft.app.trim()) return
-    const rule = { app: draft.app.trim(), action: draft.action, value: needsValue ? Number(draft.value) : null }
-    update({ rules: [...settings.rules.filter((r) => r.app.toLowerCase() !== rule.app.toLowerCase()), rule] }, { now: true })
+    const rule = { app: draft.app.trim(), titleContains: (draft.titleContains || '').trim(), display: draft.action === 'float' ? '' : draft.display || '', action: draft.action, value: needsValue ? Number(draft.value) : null }
+    update({ rules: [...settings.rules.filter((r) => r.app.toLowerCase() !== rule.app.toLowerCase() || (r.titleContains || '').toLowerCase() !== rule.titleContains.toLowerCase()), rule] }, { now: true })
     setDraft({ app: '', action: 'float', value: 50 })
   }
 
@@ -1448,10 +1462,12 @@ function Rules({ settings, update }) {
       <Section title="Your rules">
         {settings.rules.length === 0 && <div className="row empty">No rules yet.</div>}
         {settings.rules.map((r) => (
-          <div className="row" key={r.app} data-rule={r.app}>
+          <div className="row" key={JSON.stringify([r.app,r.titleContains])} data-rule={r.app}>
             <AppIcon exe={r.app} src={iconOf(r.app)} className="tile-app row-icon" />
             <div className="row-text">
               <div className="row-label mono">{r.app}</div>
+              {r.titleContains && <div className="row-sub">{privacy ? 'Title filter' : 'Title includes “' + r.titleContains + '”'}</div>}
+              {r.display && <div className="row-sub">{r.display}</div>}
               <div className="row-sub">{RULE_ACTIONS.find(([a]) => a === r.action)?.[1]}{r.value != null ? `: ${r.value}` : ''}</div>
             </div>
             <div className="row-control">
@@ -1478,8 +1494,19 @@ function Rules({ settings, update }) {
             {RULE_ACTIONS.map(([a, l]) => <option key={a} value={a}>{l}</option>)}
           </select>
           {needsValue && <input type="number" className="small-num" min={draft.action === 'slot' ? 1 : 5} max={draft.action === 'slot' ? 50 : 300} value={draft.value} onChange={(e) => setDraft({ ...draft, value: e.target.value })} aria-label="Value" />}
+          <input aria-label="Title contains" maxLength={100} placeholder="Title contains (optional)" value={draft.titleContains || ''} onChange={e => setDraft({...draft,titleContains:e.target.value})}/>
+          {draft.action !== 'float' && <select aria-label="Target display" value={draft.display || ''} onChange={e => setDraft({...draft, display:e.target.value})}>
+            <option value="">Current display</option>
+            {report.displays.filter(d=>d.enabled).map((d,i)=><option key={d.name} value={d.name}>{d.name} · {d.size}</option>)}
+          </select>}
           <button className="btn" type="submit">Add rule</button>
         </form>
+      </Section>
+      <Section title="Window diagnostics" hint="Rules apply when a window joins the strip. The longest matching title wins.">
+        <Row label="Open windows" sub="Check why an app was left out of the strip."><button className="btn" onClick={()=>api.listWindows().then(setApps).catch(()=>setApps([]))}>Refresh list</button></Row>
+        {apps.map((a,i)=><Row key={a.id || i} label={privacy ? a.exe : a.title || a.exe} sub={a.reason || (a.tiled ? 'Tiled' : 'Outside the strip')}>
+          {!a.tiled && !a.mini && a.exe && <button className="btn" onClick={()=>{setDraft({...draft,app:a.exe});document.querySelector('.rule-form input')?.focus()}}>Use in rule</button>}
+        </Row>)}
       </Section>
       <Section title="Compatibility" hint="Some windows keep their original position.">
         <ul className="plain">
@@ -1507,10 +1534,29 @@ function Displays({ settings, report: initial, update }) {
     const timer = setInterval(read, 3500)
     return () => { alive = false; clearInterval(timer) }
   }, [])
+  const [excluded, setExcluded] = useState([])
+  const [notice, setNotice] = useState('')
+  const candidates = report.recoveryApps || []
+  const selected = candidates.filter(x=>!excluded.includes(x))
   const off = new Set(settings.disabledDisplays)
   return (
     <>
 
+      <Section title="Reconnect preview" hint="Keep a snapshot in memory when you unplug a display. Choose which apps to move back when it reconnects.">
+        <Row label="Review before restoring" sub="For this session only. Takes priority over a saved display profile.">
+          <Toggle checked={!!settings.previewReconnect} label="Review before restoring" onChange={previewReconnect=>update({previewReconnect},{now:true})}/>
+        </Row>
+        {settings.previewReconnect && candidates.length>0 && <>
+          {candidates.map(x=><Row key={x} label={x}><Toggle label={'Restore '+x} checked={selected.includes(x)} onChange={v=>setExcluded(v ? excluded.filter(e=>e!==x) : [...excluded,x])}/></Row>)}
+          <div className="row"><button className="btn primary" disabled={!selected.length} onClick={async()=>{
+            try { const n = await api.recoverSelected(selected)
+              setNotice(n ? 'Restored '+n+' windows' : 'No matching windows are open')
+              setLive((await api.getState()).report); setExcluded([])
+            } catch(e) { setNotice(String(e)) }
+          }}>Restore selected</button></div>
+        </>}
+        {notice && <div className="row" role="status">{notice}</div>}
+      </Section>
       <Section title="Displays" hint="Turn Strider off for one display, such as a presentation screen.">
         {report.displays.map((d) => (
           <Row key={d.name} label={`${d.name.replace('\\\\.\\', '')}${d.primary ? ' (main)' : ''}`} sub={`${d.size} · ${d.windows} window${d.windows === 1 ? '' : 's'} in its strip`}>

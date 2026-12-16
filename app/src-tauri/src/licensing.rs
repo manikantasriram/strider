@@ -31,7 +31,34 @@ fn timed_pause_cannot_resume_an_expired_trial_or_reset_manual_pause() {
     assert!(pause.effective(end, false));
 }
 
+#[derive(Default)]
+pub struct Meeting {
+    detected: bool,
+    pub ignore_until_end: bool,
+}
+impl Meeting {
+    fn observe(&mut self, detected: bool) {
+        self.detected = detected;
+        if !detected { self.ignore_until_end = false; }
+    }
+    fn active(&self) -> bool { self.detected && !self.ignore_until_end }
+}
+
+#[test]
+fn manual_resume_only_skips_current_meeting() {
+    let mut m = Meeting::default();
+    m.observe(true);
+    assert!(m.active());
+    m.ignore_until_end = true;
+    m.observe(true);
+    assert!(!m.active());
+    m.observe(false);
+    m.observe(true);
+    assert!(m.active());
+}
+
 pub struct Access {
+    pub meeting: Mutex<Meeting>,
     record: Mutex<License>,
     snapshot: Mutex<License>,
     pub status: Mutex<LicenseState>,
@@ -46,6 +73,7 @@ impl Access {
             snapshot: Mutex::new(record.clone()),
             record: Mutex::new(record),
             pause: Mutex::default(),
+            meeting: Mutex::default(),
         }
     }
     pub fn allowed(&self) -> bool { lock(&self.status).allows_tiling() }
@@ -61,7 +89,7 @@ pub fn sync(app: &AppHandle) -> bool {
     let allowed = status.allows_tiling();
     let was_allowed = previous.allows_tiling();
     *previous = status.clone();
-    let next = choice.effective(Instant::now(), allowed);
+    let next = choice.effective(Instant::now(), allowed) || lock(&s.access.meeting).active();
     let toggled = *paused != next;
     if toggled {
         *paused = next;
@@ -85,6 +113,15 @@ pub fn sync(app: &AppHandle) -> bool {
 }
 
 pub fn watch(app: AppHandle) {
+    // Keep scanning separate from the licence timer. A slow window must not delay expiry.
+    let monitor = app.clone();
+    std::thread::spawn(move || loop {
+        let s = monitor.state::<StriderApp>();
+        let enabled = lock(&s.settings).auto_meetings;
+        let active = enabled && s.access.allowed() && strider_core::meeting_active();
+        lock(&s.access.meeting).observe(active);
+        std::thread::sleep(Duration::from_secs(5));
+    });
     std::thread::spawn(move || {
         let mut tick = 0u32;
         loop {

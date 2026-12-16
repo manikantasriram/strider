@@ -48,6 +48,8 @@ pub struct Settings {
     pub indicator: bool,
     /// Per-app rules.
     pub rules: Vec<Rule>,
+    pub auto_meetings: bool,
+    pub preview_reconnect: bool,
     /// Local, opt-in mappings. Neither trigger starts applications.
     pub app_workspaces: BTreeMap<String, String>,
     pub display_workspaces: BTreeMap<String, String>,
@@ -153,6 +155,10 @@ pub(crate) fn parse_color_or(s: &str, fallback: u32) -> u32 {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Rule {
+    #[serde(default)]
+    pub title_contains: String,
+    #[serde(default)]
+    pub display: String,
     /// Executable name, e.g. "Spotify.exe" (case doesn't matter).
     pub app: String,
     /// "float" | "tile" | "width" | "slot" | "pin-left" | "pin-right".
@@ -185,6 +191,8 @@ impl Default for Settings {
             dim_amount: 30,
             indicator: true,
             rules: Vec::new(),
+            auto_meetings: false,
+            preview_reconnect: false,
             app_workspaces: BTreeMap::new(),
             display_workspaces: BTreeMap::new(),
             disabled_displays: Vec::new(),
@@ -289,7 +297,8 @@ impl Settings {
         self.border_width = self.border_width.clamp(1, 12);
         self.dim_amount = self.dim_amount.min(90);
         self.border_color = format!("#{:06X}", parse_color(&self.border_color));
-        self.rules.retain(|r| !r.app.trim().is_empty());
+        self.rules.retain(|r| !r.app.trim().is_empty() && r.title_contains.len() <= 512 && r.display.len() <= 256);
+        for rule in &mut self.rules { rule.title_contains = rule.title_contains.trim().to_string(); }
         self.app_workspaces = self.app_workspaces.into_iter()
             .map(|(k,v)| (k.trim().to_ascii_lowercase(), v.trim().to_owned()))
             .filter(|(k,v)| k.ends_with(".exe") && k.len() <= 255 &&
@@ -340,6 +349,7 @@ impl Settings {
         opts.dim_alpha = (self.dim_amount.min(90) * 255 / 100) as u8;
         opts.indicator = self.indicator;
         opts.rules = self.rules.clone();
+        opts.preview_reconnect = self.preview_reconnect;
         opts.app_workspaces = self.app_workspaces.clone();
         opts.display_workspaces = self.display_workspaces.clone();
         opts.disabled_displays = self.disabled_displays.clone();
@@ -534,6 +544,7 @@ mod tests {
             dim_amount: 500,
             border_width: 99,
             rules: vec![Rule {
+                title_contains: String::new(), display: String::new(),
                 app: " ".into(),
                 action: "float".into(),
                 value: None,
@@ -553,6 +564,7 @@ mod tests {
     #[test]
     fn rules_match_exe_names_case_insensitively() {
         let r = Rule {
+            title_contains: String::new(), display: String::new(),
             app: "Spotify.exe".into(),
             action: "float".into(),
             value: None,

@@ -234,3 +234,34 @@ pub fn finish_removal() -> ! {
     rescue::restore_all();
     std::process::exit(0)
 }
+
+
+/// Local, opt-in detection. Do not persist meeting names or inspect media.
+pub fn meeting_active() -> bool {
+    use strider_platform::window::{top_level_windows, WindowInfo};
+    top_level_windows().into_iter().map(WindowInfo::read).any(|w|
+        !w.own_process && w.visible && w.cloaked == 0 && meeting_title(w.exe_name(), &w.title))
+}
+
+fn meeting_title(exe: &str, title: &str) -> bool {
+    let title = title.to_lowercase();
+    match exe.to_ascii_lowercase().as_str() {
+        "zoom.exe" => title == "zoom meeting" || title.starts_with("zoom meeting - ") || title == "zoom webinar",
+        "ms-teams.exe" | "teams.exe" => title.starts_with("meeting with ")
+            || title.starts_with("meeting in ") || title.contains(" | meeting | microsoft teams"),
+        "chrome.exe" | "msedge.exe" | "firefox.exe" | "brave.exe" => title.starts_with("meet - ") && title.len() > 7,
+        "powerpnt.exe" => title.starts_with("powerpoint slide show"),
+        _ => false,
+    }
+}
+
+#[test]
+fn meeting_detection_does_not_match_idle_apps_or_unrelated_documents() {
+    assert!(meeting_title("Zoom.exe", "Zoom Meeting"));
+    assert!(meeting_title("MS-TEAMS.EXE", "Meeting with Finance"));
+    assert!(meeting_title("chrome.exe", "Meet - abc-defg-hij - Google Chrome"));
+    assert!(meeting_title("powerpnt.exe", "PowerPoint Slide Show - [Deck]"));
+    assert!(!meeting_title("zoom.exe", "Zoom Workplace"));
+    assert!(!meeting_title("ms-teams.exe", "Chat | Microsoft Teams"));
+    assert!(!meeting_title("notepad.exe", "Zoom Meeting"));
+}

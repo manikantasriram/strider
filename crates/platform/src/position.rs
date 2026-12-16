@@ -251,3 +251,17 @@ pub fn focus(id: WinId) -> bool {
         SetForegroundWindow(hwnd(id)).as_bool()
     }
 }
+
+
+/// A temporary topmost window. Releasing it leaves geometry to the tiler.
+pub fn set_mini(id: WinId, bounds: Option<Rect>) -> bool {
+    use windows::Win32::UI::WindowsAndMessaging::{HWND_NOTOPMOST, HWND_TOPMOST, SWP_NOMOVE};
+    let mut flags = SWP_ASYNCWINDOWPOS | SWP_NOACTIVATE | SWP_NOOWNERZORDER;
+    let order = if bounds.is_some() { HWND_TOPMOST } else {
+        flags |= SWP_NOMOVE | SWP_NOSIZE;
+        HWND_NOTOPMOST
+    };
+    let r = bounds.unwrap_or(Rect::new(0, 0, 0, 0));
+    // SAFETY: the caller supplies a managed window. No pointers cross processes.
+    unsafe { SetWindowPos(hwnd(id), Some(order), r.x, r.y, r.w, r.h, flags) }.is_ok()
+}

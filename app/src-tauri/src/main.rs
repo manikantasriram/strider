@@ -195,6 +195,7 @@ fn set_autostart(app: AppHandle, enabled: bool) -> Result<bool, String> {
 
 fn set_pause_state(app: &AppHandle, paused: bool) -> bool {
     let state = app.state::<StriderApp>();
+    if !paused { lock(&state.access.meeting).ignore_until_end = true; }
     *lock(&state.access.pause) = licensing::Pause { manual: paused, until: None };
     licensing::sync(app)
 }
@@ -468,6 +469,7 @@ fn window_op(
     let win: isize = id.parse().map_err(|_| "unknown window".to_string())?;
     let op = match op.as_str() {
         "focus" => strider_core::WinOp::Focus,
+        "mini" => strider_core::WinOp::Mini,
         "width" => strider_core::WinOp::Width(value.unwrap_or(50.0).clamp(10.0, 200.0) / 100.0),
         a if WINDOW_ACTIONS.contains(&a) => {
             strider_core::WinOp::Run(Action::from_id(a).ok_or("unknown action")?)
@@ -497,6 +499,11 @@ fn pair_windows(
         .core
         .ask(move |tx| Command::WindowOp(left, op, tx))
         .ok_or_else(no_answer)
+}
+
+#[tauri::command]
+fn recover_selected(state: State<StriderApp>, apps: Vec<String>) -> Result<usize,String> {
+    state.core.ask(move |tx| Command::RecoverSelected(apps, tx)).ok_or_else(no_answer)
 }
 
 #[tauri::command]
@@ -541,6 +548,7 @@ fn main() {
             rescue,
             set_autostart,
             list_windows,
+            recover_selected,
             get_strips,
             layouts_list,
             workspaces::workspace_apps,
