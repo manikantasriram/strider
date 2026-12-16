@@ -1,8 +1,10 @@
 import { Monitor } from 'lucide-react';
-import { STORE_URL } from '../site';
+import { CHECKOUT_URL, PRICE, PURCHASE_URL } from '../site';
 
 export function DownloadButtons({ size = '' }: { size?: string }) {
-  return <a className={'btn btn-primary ' + size} href={STORE_URL || "/install/"}>
-    <Monitor aria-hidden />{STORE_URL ? 'Download for Windows' : 'Store launch details'}
-  </a>;
+  return (
+    <a className={'btn btn-primary ' + size} href={PURCHASE_URL}>
+      <Monitor aria-hidden />{CHECKOUT_URL ? 'Buy Strider · $' + PRICE : 'Get Strider for Windows'}
+    </a>
+  );
 }

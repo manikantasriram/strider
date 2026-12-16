@@ -1,10 +1,9 @@
 import { LegalPage } from '../components/Chrome';
-import { STORE_STATUS } from '../site';
-export const metadata = { title:'Strider 1.0 release notes', description:'Learn about the Microsoft Store edition, app triggers, adaptive widths and linked monitors.', alternates:{canonical:'/release-notes/'} };
+export const metadata = { title:'Strider 1.0 release notes', description:'Learn about direct Windows installer, app triggers, adaptive widths and linked monitors.', alternates:{canonical:'/release-notes/'} };
 export default function ReleaseNotes() {
-  return <LegalPage title="What’s new in Strider" intro={STORE_STATUS}>
-    <h2>1.0 · Store edition</h2>
-    <p>The Store edition starts a new version line at 1.0. It includes the earlier 2.0.9 workspace features. Microsoft Store handles purchase, installation, updates and removal through Windows.</p>
+  return <LegalPage title="What’s new in Strider">
+    <h2>1.0 · Windows release</h2>
+    <p>Strider 1.0 includes the workspace features from earlier releases, a tighter settings layout for large displays and a per-user Windows installer. Checkout and download delivery are handled by Dodo Payments.</p>
     <ul>
       <li>Link a saved layout to an app. Opening its first managed window arranges matching open apps.</li>
       <li>Choose Adaptive width to size new windows according to usable screen space and scaling.</li>

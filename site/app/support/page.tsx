@@ -1,7 +1,6 @@
 import type { Metadata } from 'next';
 import { LegalPage } from '../components/Chrome';
 import { SUPPORT_EMAIL } from '../site';
-import WindowsSettings from './WindowsSettings';
 import './support.css';
 
 export const metadata: Metadata = {
@@ -18,8 +17,7 @@ export default function Support() {
     <h2>Recover a missing window</h2>
     <p>Choose Bring back off-screen windows from the tray menu. Choose Pause tiling to restore the original positions. Save any open work before removing the app.</p>
     <h2 id="uninstall">Uninstall Strider</h2>
-    <p>For the Store edition, open Start, right-click <strong>Strider</strong> and choose <strong>Uninstall</strong>. Confirm if Windows asks.</p>
-    <WindowsSettings />
+    <p>Open Windows Settings → Apps → Installed apps (Apps &amp; features on Windows 10), select Strider and choose <strong>Uninstall</strong>. You can also use Control Panel → Programs and Features. If Windows says Strider is still running, exit from the tray and retry.</p>
     <details className="older-installer">
       <summary>Getting a permissions error with the 2.0.9 installer?</summary>
       <p>Quit Strider from the system tray and try again. Closing Settings leaves the tray app running.</p>
@@ -34,7 +32,7 @@ export default function Support() {
       <p>If the steps don’t match your installation or the error returns, send support your version and a screenshot of Show details. Leave your settings and unrelated Windows processes alone.</p>
     </details>
     <h2 id="previous">Earlier purchases</h2>
-    <p>Keep your receipt. A purchase made before the Store edition does not automatically transfer to your Microsoft account. Contact support before buying again. Include the order reference only. Never send a full key, password or card details.</p>
+    <p>Keep your receipt. If your receipt links to an older build, ask support for help getting the current installer. Contact support before buying again. Include the order reference only. Never send a full key, password or card details.</p>
     <h2>Talk to the developer</h2>
     <p>Email <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a> with your Windows and Strider versions, display scaling and steps to reproduce. Blur window titles, account details and private files in screenshots.</p>
   </LegalPage>;

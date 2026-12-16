@@ -4,26 +4,26 @@
 
 Arrange open windows on a horizontal strip, pair two apps or restore a saved workspace. Built with Rust, Win32, Tauri and React for Windows x64.
 
-**Store edition 1.0.0** · [Website and demo](https://striderwm.vercel.app/) · [Compatibility](https://striderwm.vercel.app/install/#compatibility) · [Guide](https://striderwm.vercel.app/guide/) · [Support](https://striderwm.vercel.app/support/)
+**Strider 1.0.0** · [Website and demo](https://striderwm.vercel.app/) · [Compatibility](https://striderwm.vercel.app/install/#compatibility) · [Guide](https://striderwm.vercel.app/guide/) · [Support](https://striderwm.vercel.app/support/)
 
 ## Availability
 
-Microsoft Store release in preparation. Planned one-time US price around $12, no trial or subscription. The Store will handle acquisition, billing, signing and updates. No standalone installer or additional key is required. If you bought the previous edition, keep your receipt and [contact support](https://striderwm.vercel.app/support/#previous) before buying again.
+Strider costs $12 USD once. [Check availability](https://striderwm.vercel.app/install/). Dodo Payments handles checkout and sends the Windows installer after payment. If you bought an earlier edition, keep your receipt and [contact support](https://striderwm.vercel.app/support/#previous) before buying again.
 
 Requires Windows 10 build 19041 or newer or Windows 11 on x64, with Edge WebView2 Runtime. **Photoshop, Premiere Pro and After Effects have reported tiling issues.** Fixed-size windows, tool palettes, elevated apps, games and custom windows may stay outside the strip. Multi-monitor profiles are in beta. Review [known limits](https://striderwm.vercel.app/install/#compatibility) before buying.
 
 ### Compatibility checks
 
-Our [hosted Windows run](https://github.com/manikantasriram/strider/actions/runs/49079191079/job/150970084230) measured Quick Pair on Notepad, Paint, Chrome, Edge, Firefox and PowerShell ISE. Each main window resized from approximately half to two thirds of the work area. A [follow-up run](https://github.com/manikantasriram/strider/actions/runs/49079938828/job/150972429119) verified Visual Studio Code. PowerShell ISE was intermittent across runs. Firefox stayed full width in an earlier first-run session. Finish startup, restore the window and try again. Windows in S mode can restrict starting other programs. Open the apps and use Apply to arrange them.
+Our [hosted Windows run](https://github.com/manikantasriram/strider/actions/runs/49079191079/job/150970084230) measured Quick Pair on Notepad, Paint, Chrome, Edge, Firefox and PowerShell ISE. Each main window resized from approximately half to two thirds of the work area. A [follow-up run](https://github.com/manikantasriram/strider/actions/runs/49079938828/job/150972429119) verified Visual Studio Code. PowerShell ISE was intermittent across runs. Firefox stayed full width in an earlier first-run session. Finish startup, restore the window and try again. Windows in S mode does not support the standalone installer.
 
-These checks use a Windows Server 2025 desktop. Test the final Store package on Windows 10 and 11, including multi-display and high-DPI setups, before publishing. See [test evidence and limitations](docs/store-launch.md#test-evidence).
+These checks use a Windows Server 2025 desktop. Test the final Windows installer on Windows 10 and 11, including multi-display and high-DPI setups, before publishing. See [test evidence and limitations](docs/store-launch.md#test-evidence).
 
-## New in the Store edition
+## New in 1.0
 
 - **Automation** links a workspace to the first managed window of an app. Switching focus between already-open apps leaves the layout alone.
 - **Adaptive width** uses 67%, 50% or 33% of a display based on usable width and scaling. Create a rule in Automation.
 - **Displays** links a workspace to the current monitor arrangement. Choose Apply now to check it. A matching setup can restore open windows when reconnected.
-- **Windows integration** uses MSIX removal and optional startup at sign-in. Startup is off by default. To stop Strider, choose Quit from the tray. Closing Settings leaves it running.
+- **Windows integration** uses a per-user installer and optional startup at sign-in. Startup is off by default. To stop Strider, choose Quit from the tray. Closing Settings leaves it running.
 
 ## A workspace that fits your screen · 1.0.0
 
@@ -147,7 +147,9 @@ npm ci
 npm run tauri -- dev
 ```
 
-A release build requires Windows package identity. For internal testing use the **Strider Microsoft Store** workflow on develop. It builds an MSIX with an explicitly separate validation identity and tests installation, the desktop UI and removal on an isolated Windows runner. Never publish that package. For reserved identity values, listing copy, screenshots, certification and release steps see the [Store launch guide](docs/store-launch.md).
+The [Windows build workflow](.github/workflows/windows-release.yml) validates the Rust desktop app and builds the direct installer from that run’s executable. It runs install, update and removal checks before it publishes the private installer artifact. Its separately named MSIX is an internal compatibility fixture.
+
+For Dodo fulfillment, use the ZIP and SHA-256 checksum from the passing workflow for the release commit. Attach the ZIP to the live Strider product as a Digital Files entitlement. Verify a completed test-mode checkout, receipt and gated download. Confirm the same entitlement and one-time price on the live product before enabling `NEXT_PUBLIC_DODO_SALES_LIVE=true` on the production site and redeploying. The checkout return page only directs buyers to their receipt, and the static website never contains the installer.
 
 ## Website
 
@@ -156,10 +158,10 @@ cd site
 npm ci
 npm run build
 cd ..
-python scripts/check-store-site.py
+python scripts/check-checkout-site.py
 ```
 
-Vercel deploys main. Use develop for integration. The [site configuration](site/README.md) defaults to prelaunch until both Store settings are provided.
+Vercel deploys main. Use develop for integration. The [site configuration](site/README.md) defaults to prelaunch until Dodo fulfillment is verified and sales are enabled.
 
 ## Privacy and removal
 
