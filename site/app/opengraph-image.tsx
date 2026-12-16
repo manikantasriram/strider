@@ -2,7 +2,7 @@ import { ImageResponse } from 'next/og';
 
 // Social preview image, rendered once at build time (static export).
 export const dynamic = 'force-static';
-export const alt = 'Strider: one screen, more room. A scrolling window manager for Windows.';
+export const alt = 'Strider: More room. Less juggling. A scrolling window manager for Windows.';
 export const size = { width: 1200, height: 630 };
 export const contentType = 'image/png';
 
@@ -23,7 +23,7 @@ export default function OG() {
           height: '100%',
           display: 'flex',
           flexDirection: 'column',
-          background: 'linear-gradient(160deg, #343062, #100f21 75%)',
+          background: 'linear-gradient(160deg, #28223b, #111115 75%)',
           color: '#ffffff',
           padding: '64px 72px 0',
           position: 'relative',
@@ -39,7 +39,7 @@ export default function OG() {
           <div style={{ fontSize: 26, color: '#a6b3c8', marginLeft: 8 }}>for Windows 10 and 11</div>
         </div>
         <div style={{ display: 'flex', flexDirection: 'column', marginTop: 40, fontSize: 62, fontWeight: 800, lineHeight: 1.05, letterSpacing: -2 }}>
-          <span>One screen. More room.</span>
+          <span>More room. Less juggling.</span>
           <span>Scroll, split and save your layout.</span>
         </div>
         <div style={{ display: 'flex', position: 'absolute', left: 0, right: 0, bottom: 0, height: 210 }}>
@@ -53,9 +53,9 @@ export default function OG() {
                 width: w,
                 height: 200,
                 borderRadius: 14,
-                background: focus ? '#5b9bff' : '#5d7396',
+                background: focus ? '#d8c6ff' : '#64577b',
                 opacity: focus ? 1 : 0.75,
-                border: focus ? '4px solid #ffb494' : '0',
+                border: focus ? '4px solid #e8dfff' : '0',
                 display: 'flex',
               }}
             />
