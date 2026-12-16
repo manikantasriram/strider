@@ -40,9 +40,9 @@ New-Item -Path $env:STRIDER_HOME -ItemType Directory | Out-Null
 'Keep my layouts' | Set-Content $marker
 if (Test-Path $folder) { throw "Expected a clean install directory: $folder" }
 
-function Install-Strider([string]$Phase) {
+function Install-Strider([string]$Phase, [int]$Update=0) {
     $process = Start-Process $Installer -ArgumentList @(
-        '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', ('/LOG="' + (Join-Path $log "$Phase.log") + '"')
+        '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/STRIDERUPDATE=$Update", ('/LOG="' + (Join-Path $log "$Phase.log") + '"')
     ) -Wait -PassThru
     if ($process.ExitCode -ne 0 -or !(Test-Path $exe) -or !(Test-Path $entry)) {
         throw "Setup failed in phase $Phase ($($process.ExitCode))."
@@ -73,18 +73,36 @@ function Remove-Strider([string]$Phase) {
 
 try {
     Install-Strider initial-install
+    $license = Join-Path $env:STRIDER_HOME 'license.json'
+    if (!(Test-Path $license)) { throw 'Setup did not register the trial before opening the app.' }
+    $originalDay = ((Get-Content $license -Raw | ConvertFrom-Json).data | ConvertFrom-Json).trial_start
+    if (!$originalDay) { throw 'Missing trial start.' }
     $beforeUpdate = Start-Strider
     Install-Strider same-version-reinstall
     if (!$beforeUpdate.WaitForExit(4000)) { throw 'Setup left the old tray process active.' }
 
     $secondUpdate = Start-Strider
-    Install-Strider repeat-update
+    Install-Strider repeat-update 1
+    if (!(Select-String -Path (Join-Path $log 'repeat-update.log') -Pattern 'Strider update health check passed' -Quiet)) {
+        throw 'Updated build did not report a healthy startup.'
+    }
     if (!$secondUpdate.WaitForExit(4000)) { throw 'Repeated update left the tray active.' }
-    $running = Start-Strider
+    $running = Start-Process $exe -ArgumentList '--settings' -PassThru
+    for ($i=0; $i -lt 40 -and !$running.MainWindowHandle.ToInt64(); $i++) {
+        Start-Sleep -Milliseconds 250
+        $running.Refresh()
+    }
+    if (!$running.CloseMainWindow()) { throw 'Could not close the visible settings window.' }
+    Start-Sleep -Seconds 2
+    $running.Refresh()
+    if ($running.HasExited -or $running.MainWindowHandle.ToInt64()) {throw 'Expected only a background tray after closing Settings.'}
+    'PASS closed Settings and retained hidden tray' | Set-Content (Join-Path $log 'hidden.txt')
     Remove-Strider uninstall-while-running
     if (!$running.WaitForExit(4000)) { throw 'Uninstall left the tray process active.' }
 
     Install-Strider install-after-removal
+    $day = ((Get-Content $license -Raw | ConvertFrom-Json).data | ConvertFrom-Json).trial_start
+    if ($originalDay -ne $day) {throw 'Trial was reset by a reinstall.'}
     Remove-Strider uninstall-while-closed
     Install-Strider install-before-paused-removal
     # A damaged local record must start locked and still accept the installer's quit command.

@@ -22,7 +22,7 @@ use strider_platform::{net, registry};
 
 pub const TRIAL_DAYS: i64 = 7;
 /// An active licence works offline this long after its last successful check.
-pub(crate) const GRACE_DAYS: i64 = 14;
+pub(crate) const GRACE_DAYS: i64 = 7;
 /// Re-check a licence online this often.
 pub(crate) const REVALIDATE_SECS: i64 = 24 * 3600;
 const DAY: i64 = 24 * 3600;
@@ -314,10 +314,25 @@ pub struct License {
     pub config: LicenseConfig,
 }
 
+fn first_start(created:Option<i64>, installed:i64)->i64 {
+    created.filter(|t| *t>0 && *t<=installed).unwrap_or(installed)
+}
+
 impl License {
     /// Load (or start a trial). Never fails: a broken file counts as
     /// tampered, a missing one falls back to the registry copy.
-    pub fn load() -> License {
+    pub fn load() -> License { Self::load_at(None) }
+
+    // Invoked by setup before the first interactive launch. Never grant a
+    // fresh trial when any signed state is already present.
+    pub fn register_install(source:&std::path::Path) {
+        let created = source.metadata().ok().and_then(|m|m.created().ok())
+            .and_then(|t|t.duration_since(std::time::UNIX_EPOCH).ok())
+            .and_then(|t|i64::try_from(t.as_secs()).ok());
+        Self::load_at(created);
+    }
+
+    fn load_at(created:Option<i64>) -> License {
         let config = LicenseConfig::current();
         let t = now();
         let from_file = match std::fs::read_to_string(path()) {
@@ -346,7 +361,7 @@ impl License {
         let (mut rec, mut tampered) = from_file.unwrap_or_else(|| {
             (
                 Record {
-                    trial_start: t,
+                    trial_start: first_start(created,t),
                     last_seen: t,
                     ..Record::default()
                 },
@@ -803,6 +818,17 @@ mod tests {
     }
 
     #[test]
+    fn delayed_setup_counts_elapsed_time() {
+        let mut r=rec();
+        r.trial_start=first_start(Some(T0),T0+5*DAY);
+        assert_eq!(evaluate(&r,T0+5*DAY,false),LicenseState::Trial{days_left:2});
+        assert!(!evaluate(&r,T0+7*DAY,false).allows_tiling());
+        assert_eq!(first_start(None,T0),T0);
+        assert_eq!(first_start(Some(T0+DAY),T0),T0);
+        assert_eq!(first_start(Some(0),T0),T0);
+    }
+
+    #[test]
     fn trial_locks_at_exactly_seven_days() {
         assert_eq!(
             evaluate(&rec(), T0, false),
@@ -835,11 +861,12 @@ mod tests {
             s,
             LicenseState::Licensed {
                 key_hint: "•••• WXYZ".into(),
-                offline_days_left: 13
+                offline_days_left: 6
             }
         );
         assert!(s.allows_tiling());
-        let late = evaluate(&r, T0 + 20 * DAY + GRACE_DAYS * DAY, false);
+        assert!(evaluate(&r,T0+27*DAY-1,false).allows_tiling());
+        let late = evaluate(&r, T0 + 27 * DAY, false);
         assert_eq!(
             late,
             LicenseState::CheckOverdue {

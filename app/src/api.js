@@ -11,6 +11,10 @@ export const isTauri = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in
 
 export const floating = isTauri && getCurrentWindow().label === 'commands'
 const real = {
+  updateStatus: () => invoke('update_status'),
+  onUpdate: cb => on('update-status',cb),
+  updateOptions: prefs => invoke('update_options',{prefs}),
+  checkUpdates: install => invoke('check_updates',{install}),
   pauseFor: minutes => invoke('pause_for', { minutes }),
   quit: () => invoke('quit_strider'),
   license: (action, key) => invoke('license_action', { action, key: key || null }),
@@ -127,7 +131,13 @@ function mockReport(requested = {}) {
 
 const delay = (v) => new Promise((r) => setTimeout(() => r(v), 60))
 let pinned
+let options = {check:true,download:true,onQuit:true,beta:false}
+const preview = () => ({prefs:options,build:1,message:'Preview · Checks are available in the Windows app.'})
 const mock = {
+  updateStatus: async () => preview(),
+  onUpdate: () => () => {},
+  updateOptions: async prefs => { options={...prefs,onQuit:prefs.check && prefs.download && prefs.onQuit}; return preview() },
+  checkUpdates: async () => preview(),
   pauseFor: () => delay(true),
   quit: () => Promise.reject('Quit is available in the desktop app.'),
   license: () => Promise.reject('Activate in the Windows app.'),

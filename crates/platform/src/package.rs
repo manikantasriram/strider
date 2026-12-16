@@ -258,3 +258,17 @@ pub fn set_startup(on: bool) -> Result<bool, String> {
         Ok(false)
     }
 }
+
+
+pub fn signal_ready() {
+    use windows::Win32::Foundation::CloseHandle;
+    use windows::Win32::System::Threading::{OpenEventW, SetEvent, EVENT_MODIFY_STATE};
+    use windows::core::w;
+    // SAFETY: open only the existing setup event in this session.
+    unsafe {
+        if let Ok(handle) = OpenEventW(EVENT_MODIFY_STATE, false, w!("Local\app.strider.wm.UpdateReady")) {
+            let _ = SetEvent(handle);
+            let _ = CloseHandle(handle);
+        }
+    }
+}

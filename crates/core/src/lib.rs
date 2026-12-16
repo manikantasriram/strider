@@ -7,6 +7,7 @@
 
 mod anim;
 pub mod layouts;
+pub mod updates;
 mod license;
 mod rescue;
 mod session;
@@ -166,7 +167,7 @@ pub fn touchpad_present() -> bool {
 /// MSIX (Store) build: start with Windows through the package's startup
 /// task instead of the registry Run key. See `strider_platform::package`.
 pub mod package {
-    pub use strider_platform::package::{packaged, set_startup, startup_enabled, watch_removal};
+    pub use strider_platform::package::{packaged, signal_ready, set_startup, startup_enabled, watch_removal};
 }
 
 /// The Windows accent colour as "#RRGGBB", if set.
@@ -225,4 +226,11 @@ pub fn spawn(opts: Options, on_exit: impl FnOnce() + Send + 'static) -> Result<C
         Ok(Err(e)) => Err(e),
         Err(_) => Err("the window manager didn't start in time".into()),
     }
+}
+
+
+/// Last resort for a stalled tray during explicit package removal.
+pub fn finish_removal() -> ! {
+    rescue::restore_all();
+    std::process::exit(0)
 }

@@ -34,7 +34,20 @@ pub fn post(
     body: &str,
     timeout_ms: i32,
 ) -> Result<(u16, String), String> {
-    let offline = || "couldn't reach the licence server (are you offline?)".to_string();
+    let (status, out) = request(host, path, content_type, body, timeout_ms, 1 << 20, "POST")?;
+    Ok((status, String::from_utf8(out).map_err(|_| "Invalid licence response.")?))
+}
+
+/// No redirects, cross-host requests, user-provided URLs or unbounded response bodies.
+pub fn update_bytes(path: &str, limit: usize) -> Result<Vec<u8>, String> {
+    let (code, data) = request("striderwm.vercel.app", path, "", "", 15000, limit, "GET")?;
+    if code != 200 { return Err(format!("Update service returned HTTP {code}.")); }
+    Ok(data)
+}
+
+fn request(host: &str, path: &str, content_type: &str, body: &str, timeout_ms: i32, limit: usize, method: &str)
+    -> Result<(u16, Vec<u8>), String> {
+    let offline = || "Could not reach the server. Check your connection.".to_string();
     // SAFETY: WinHTTP calls on handles we own; every handle is closed by
     // `Handle`; buffers outlive the calls that use them.
     unsafe {
@@ -60,7 +73,7 @@ pub fn post(
         if connect.0.is_null() {
             return Err(offline());
         }
-        let verb = HSTRING::from("POST");
+        let verb = HSTRING::from(method);
         let p = HSTRING::from(path);
         let request = Handle(WinHttpOpenRequest(
             connect.0,
@@ -81,15 +94,15 @@ pub fn post(
             Some(&disabled.to_ne_bytes()),
         )
         .map_err(|_| offline())?;
-        let headers: Vec<u16> =
+        let headers: Vec<u16> = if method == "GET" { "Accept: */*\r\nCache-Control: no-cache\r\n".encode_utf16().collect() } else {
             format!("Accept: application/json\r\nContent-Type: {content_type}\r\n")
                 .encode_utf16()
-                .collect();
+                .collect() };
         let data = body.as_bytes();
         WinHttpSendRequest(
             request.0,
             Some(&headers),
-            Some(data.as_ptr() as *const c_void),
+            (!data.is_empty()).then_some(data.as_ptr() as *const c_void),
             data.len() as u32,
             data.len() as u32,
             0,
@@ -123,14 +136,11 @@ pub fn post(
                 break;
             }
             out.extend_from_slice(&buf[..read as usize]);
-            if out.len() > 1 << 20 {
-                return Err("The licence response was too large.".into());
+            if out.len() > limit {
+                return Err("The response was too large.".into());
             }
         }
-        Ok((
-            status as u16,
-            String::from_utf8(out).map_err(|_| offline())?,
-        ))
+        Ok((status as u16, out))
     }
 }
 
@@ -158,5 +168,39 @@ mod tests {
         assert_eq!(form_escape("ABC-123"), "ABC-123");
         assert_eq!(form_escape("my pc & co"), "my+pc+%26+co");
         assert_eq!(form_escape("é"), "%C3%A9");
+    }
+}
+
+/// Import only an RSA-3072 public modulus, fixed exponent 65537. CNG verifies
+/// the PKCS#1 v1.5 SHA-256 signature, matching RSACryptoServiceProvider.
+pub fn verify_update(modulus: &[u8], digest: &[u8], signature: &[u8]) -> bool {
+    if modulus.len() != 384 || digest.len() != 32 || signature.len() != 384 { return false; }
+    use windows::core::w;
+    type Handle = *mut c_void;
+    #[link(name="bcrypt")]
+    unsafe extern "system" {
+        fn BCryptOpenAlgorithmProvider(out:*mut Handle, alg:*const u16, implementation:*const u16, flags:u32)->i32;
+        fn BCryptImportKeyPair(alg:Handle, import:Handle, kind:*const u16, out:*mut Handle, data:*const u8, size:u32, flags:u32)->i32;
+        fn BCryptVerifySignature(key:Handle, padding:*const *const u16, hash:*const u8, hash_len:u32, sig:*const u8, sig_len:u32, flags:u32)->i32;
+        fn BCryptDestroyKey(key:Handle)->i32;
+        fn BCryptCloseAlgorithmProvider(alg:Handle, flags:u32)->i32;
+    }
+    let mut blob = Vec::new();
+    for word in [0x31415352u32,3072,3,384,0,0] { blob.extend(word.to_le_bytes()); }
+    blob.extend([1,0,1]);
+    blob.extend(modulus);
+    let mut alg = std::ptr::null_mut();
+    let mut key = std::ptr::null_mut();
+    // SAFETY: all data lives through the synchronous calls. BCRYPT_PKCS1_PADDING_INFO
+    // is one LPCWSTR. Every successfully opened handle is closed here.
+    unsafe {
+        if BCryptOpenAlgorithmProvider(&mut alg,w!("RSA").as_ptr(),std::ptr::null(),0) != 0 { return false; }
+        let loaded = BCryptImportKeyPair(alg,std::ptr::null_mut(),w!("RSAPUBLICBLOB").as_ptr(),
+            &mut key,blob.as_ptr(),blob.len() as u32,0) == 0;
+        let ok = loaded && BCryptVerifySignature(key,&w!("SHA256").as_ptr(),digest.as_ptr(),32,
+            signature.as_ptr(),384,2) == 0;
+        if loaded { BCryptDestroyKey(key); }
+        BCryptCloseAlgorithmProvider(alg,0);
+        ok
     }
 }

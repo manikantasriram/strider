@@ -13,6 +13,7 @@
 
 mod workspaces;
 mod licensing;
+mod updater;
 use std::collections::BTreeMap;
 use std::sync::Mutex;
 
@@ -199,8 +200,8 @@ fn set_pause_state(app: &AppHandle, paused: bool) -> bool {
 }
 
 #[tauri::command]
-fn quit_strider(state: State<StriderApp>) {
-    state.core.send(Command::Quit);
+fn quit_strider(app: AppHandle) {
+    updater::user_quit(&app);
 }
 
 /// Show the settings window, creating it if it was closed.
@@ -504,6 +505,11 @@ fn list_windows(state: State<StriderApp>) -> Result<Vec<strider_core::AppWindow>
 }
 
 fn main() {
+    if let [_,flag,source] = std::env::args_os().collect::<Vec<_>>().as_slice()
+        && flag == "--register-install" {
+        strider_core::License::register_install(std::path::Path::new(source));
+        return;
+    }
     // `--rescue`: only bring back stranded windows, then exit (never start
     // a window manager).
     if std::env::args().any(|a| a == "--rescue") {
@@ -526,6 +532,9 @@ fn main() {
             get_state,
             licensing::license_action,
             licensing::pause_for,
+            updater::update_options,
+            updater::check_updates,
+            updater::update_status,
             quit_strider,
             apply_settings,
             set_paused,
@@ -560,6 +569,7 @@ fn main() {
                 return Ok(());
             }
             let access = licensing::Access::load();
+            let probing = std::env::args().skip(1).eq(["--updated","--probe"]);
             let locked = !access.allowed();
             let settings = Settings::load();
             // First run: open settings so the tour shows (not in test runs).
@@ -567,7 +577,7 @@ fn main() {
             let mut opts = Options::default();
             settings.apply_to(&mut opts);
             opts.only_exe = only_from_args();
-            opts.start_paused = locked;
+            opts.start_paused = locked || probing;
             // When the core stops (quit hotkey or tray "Quit"), exit the app too.
             let handle = app.handle().clone();
             let core = strider_core::spawn(opts, move || handle.exit(0))
@@ -575,7 +585,13 @@ fn main() {
 
             // Reuse the normal tray Quit path so windows are restored before exit.
             let tray_core = core.clone();
-            if let Err(error) = strider_core::package::watch_removal(move || tray_core.send(Command::Quit)) {
+            if let Err(error) = strider_core::package::watch_removal(move || {
+                tray_core.send(Command::Quit);
+                // The message pump can hang after restoring external windows.
+                // End only our own process, and only after giving normal shutdown time.
+                std::thread::sleep(std::time::Duration::from_secs(12));
+                strider_core::finish_removal();
+            }) {
                 // Never leave a tiling core running if tray monitoring cannot start.
                 core.send(Command::Quit);
                 return Err(error.into());
@@ -586,12 +602,13 @@ fn main() {
             let pause_item = MenuItemBuilder::with_id("pause", if locked { "Activate Strider…" } else { "Pause tiling" }).build(app)?;
             let rescue_item =
                 MenuItemBuilder::with_id("rescue", "Bring back off-screen windows").build(app)?;
+            let updates_item = MenuItemBuilder::with_id("updates", "Updates…").build(app)?;
             let quit_item = MenuItemBuilder::with_id("quit", "Quit Strider").build(app)?;
             let layouts_menu = SubmenuBuilder::new(app, "Saved layouts").build()?;
             let menu = MenuBuilder::new(app)
                 .items(&[&settings_item, &commands, &pause_item, &rescue_item, &layouts_menu])
                 .separator()
-                .items(&[&quit_item])
+                .items(&[&updates_item, &quit_item])
                 .build()?;
 
             let icon = app.default_window_icon().cloned().ok_or("no app icon")?;
@@ -634,7 +651,8 @@ fn main() {
                             .core
                             .send(Command::Rescue(std::sync::mpsc::channel().0));
                     }
-                    "quit" => app.state::<StriderApp>().core.send(Command::Quit),
+                    "updates" => open_settings_at(app, Some("about")),
+                    "quit" => updater::user_quit(app),
                     _ => {}
                 })
                 .on_tray_icon_event(|tray, event| {
@@ -657,6 +675,12 @@ fn main() {
                 pause_item,
                 layouts_menu,
             });
+            if probing {
+                strider_core::package::signal_ready();
+                app.state::<StriderApp>().core.send(Command::Quit);
+                return Ok(());
+            }
+            updater::start(app.handle());
             licensing::watch(app.handle().clone());
             workspaces::bind(app.handle().clone());
             refresh_layout_menu(app.handle())?;
@@ -681,6 +705,9 @@ fn main() {
             let args: Vec<String> = std::env::args().collect();
             if !locked && args.iter().any(|a| a == "--settings") {
                 open_settings_at(app.handle(), page_from_args(&args).as_deref());
+            }
+            if args.iter().any(|s|s=="--updated") {
+                strider_core::package::signal_ready();
             }
             // First launch with --cmd / strider:// also runs those actions.
             for a in actions_from_args(&args) {

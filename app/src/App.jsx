@@ -1561,6 +1561,7 @@ function About({ boot, report, setStatus }) {
           <div className="about-name">Strider <span className="about-version">{boot.version}</span></div>
         </div>
       </div>
+      {!boot.packaged && <UpdateSettings />}
       <Section title="Release">
         <Row label={isTauri ? "Strider for Windows" : "Browser preview"} sub="See release changes and find installation help.">
           <div className="btn-row">
@@ -1626,8 +1627,8 @@ function Licence({ status, onChange }) {
       }
     } catch (e) { setMessage(String(e)) } finally { setBusy(false) }
   }
-  return <Section title={licenseText(status)} hint={active ? 'One PC. Connect to the internet at least once every 14 days to keep your licence active.' : 'Try Strider for seven days. After that, activate a one-time $12 licence to continue tiling. Your layouts stay on this PC.'}>
-    {active ? <Row label={confirm ? 'Release this PC for another device?' : 'Manage this PC'} sub={status.state === 'licensed' ? status.offlineDaysLeft + ' days of offline access remaining.' : 'Connect to the internet to verify your key.'}>
+  return <Section title={licenseText(status)} hint={active ? 'One-time licence for one PC. Connect at least once every 7 days to verify your key.' : 'The 7-day trial starts from the installer’s download date on this PC, or installation if unavailable. Activate a $12 licence to keep tiling after that. Your layouts stay on this PC.'}>
+    {active ? <Row label={confirm ? 'Release this PC for another device?' : 'Manage this PC'} sub={status.state === 'licensed' ? status.offlineDaysLeft + (status.offlineDaysLeft === 1 ? ' day' : ' days') + ' until online verification.' : 'Connect to the internet to verify your key.'}>
       <div className="btn-row">
         <button className="btn" disabled={busy} onClick={() => confirm ? setConfirm(false) : run('refresh')}>{confirm ? 'Cancel' : 'Check now'}</button>
         <button className="btn" disabled={busy} onClick={() => confirm ? run('deactivate') : setConfirm(true)}>{confirm ? 'Confirm release' : 'Release PC'}</button>
@@ -1672,5 +1673,37 @@ function CustomLooks({ settings, update, savePrevious }) {
       <button className="btn" onClick={() => { savePrevious(prev => prev ?? appearance(settings)); update(appearance(l.patch),{now:true}) }}>Apply</button>
       <button className="btn" aria-label={'Remove ' + l.name} onClick={() => save(looks.filter(item => item !== l))}>Remove</button>
     </div></Row>)}
+  </Section>
+}
+
+function UpdateSettings() {
+  const [state, set] = useState(null)
+  const [error, setError] = useState('')
+  useEffect(() => {
+    const off = api.onUpdate(set)
+    api.updateStatus().then(set).catch(e => setError(String(e)))
+    return off
+  }, [])
+  const run = async fn => {
+    setError('')
+    try { set(await fn()) } catch (e) { setError(String(e)) }
+  }
+  const prefs = state?.prefs
+  const option = (key,label,sub) => <Row label={label} sub={sub}>
+    <Toggle label={label} checked={Boolean(prefs[key])} onChange={v => run(() => api.updateOptions({...prefs,[key]:v}))}/>
+  </Row>
+  return <Section title="Updates" hint={state ? 'Strider 1.0 · Build ' + state.build : 'Loading update options…'}>
+    <Row label={error || state?.message || 'Checking settings'}>
+      <div className="btn-row">
+        <button className="btn" disabled={!state || state.busy} onClick={() => run(() => api.checkUpdates(false))}>Check for updates</button>
+        {state?.available && <button className="btn primary" disabled={state.busy} onClick={() => run(() => api.checkUpdates(true))}>Update and restart</button>}
+      </div>
+    </Row>
+    {prefs && <>
+      {option('check','Check automatically','At startup and every six hours. New releases appear in the tray.')}
+      {prefs.check && option('download','Download in the background','Only signed Strider releases are accepted.')}
+      {prefs.check && prefs.download && option('onQuit','Install when I quit','Updates run when you choose Quit Strider. Closing Settings keeps the tray active.')}
+      {option('beta','Include preview builds','Switch to the beta channel. Returning to stable waits for a newer build.')}
+    </>}
   </Section>
 }

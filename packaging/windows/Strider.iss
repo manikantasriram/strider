@@ -36,12 +36,26 @@ Root: HKCU; Subkey: "Software\Classes\strider"; ValueType: string; ValueName: "U
 Root: HKCU; Subkey: "Software\Classes\strider\shell\open\command"; ValueType: string; ValueData: """{app}\strider-app.exe"" ""%1"""; Flags: uninsdeletekey
 
 [Run]
+Filename: "{app}\strider-app.exe"; Parameters: "--register-install ""{srcexe}"""; Flags: runhidden waituntilterminated; Check: NewTrial
 Filename: "{app}\strider-app.exe"; Parameters: "--settings"; Description: "Open Strider"; Flags: nowait postinstall skipifsilent
 
 [Code]
 const
   LegacyUninstall = 'Software\Microsoft\Windows\CurrentVersion\Uninstall\Strider';
   RunKey = 'Software\Microsoft\Windows\CurrentVersion\Run';
+
+var
+  Replacing, Updating: Boolean;
+
+function NewTrial: Boolean;
+begin
+  Result := not Replacing;
+end;
+
+function NewReadyEvent(Security: LongWord; Manual, Initial: Boolean; Name: String): THandle;
+  external 'CreateEventW@kernel32.dll stdcall';
+function WaitReady(Handle: THandle; Ms: LongWord): LongWord;
+  external 'WaitForSingleObject@kernel32.dll stdcall';
 
 // Probe the actual file. No process-name matching, PowerShell or forced shutdown.
 function OpenForWrite(Name: String; Access, Share, Security, Disposition, Flags, Template: LongWord): THandle;
@@ -94,7 +108,7 @@ begin
   begin
     if not Sent then Sent := RequestShutdown;
     // A previous installation may only understand the old command line.
-    if (Attempt = 10) and (not Sent) then
+    if ((Attempt = 10) and (not Sent)) or ((Attempt = 40) and Sent) then
       if not Exec(AppPath, '--cmd quit', '', SW_HIDE, ewNoWait, Code) then
         Log('Shutdown request failed: ' + SysErrorMessage(Code));
     Sleep(100);
@@ -107,11 +121,50 @@ end;
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 begin
   Result := '';
-  if RegKeyExists(HKCU, LegacyUninstall) or RegKeyExists(HKLM32, LegacyUninstall) or
+  Replacing := FileExists(ExpandConstant('{app}\strider-app.exe'));
+  Updating := ExpandConstant('{param:STRIDERUPDATE|0}') = '1';
+  if Updating and (not Replacing) then
+    Result := 'No previous installation found.'
+  else if RegKeyExists(HKCU, LegacyUninstall) or RegKeyExists(HKLM32, LegacyUninstall) or
      RegKeyExists(HKLM64, LegacyUninstall) then
     Result := 'Remove your previous Strider from Installed apps before installing 1.0. Open striderwm.vercel.app/support/#uninstall for the 2.0.9 permissions fix.'
   else if not StopInstalledStrider then
-    Result := 'Windows cannot replace strider-app.exe. Check file permissions or close the program holding it, then retry.';
+    Result := 'Windows cannot replace strider-app.exe. Check file permissions or close the program holding it, then retry.'
+  else if Updating and not CopyFile(ExpandConstant('{app}\strider-app.exe'), ExpandConstant('{tmp}\previous.exe'), False) then
+    Result := 'Could not preserve the installed version. Update cancelled.';
+end;
+
+procedure CurStepChanged(CurStep: TSetupStep);
+var
+  Ready: THandle;
+  Exe, Args: String;
+  Code: Integer;
+  Healthy, Reopen: Boolean;
+begin
+  if (CurStep <> ssPostInstall) or not Updating then Exit;
+  Exe := ExpandConstant('{app}\strider-app.exe');
+  Reopen := ExpandConstant('{param:STRIDEROPEN|0}') = '1';
+  if Reopen then Args := '--updated --settings' else Args := '--updated --probe';
+  Ready := NewReadyEvent(0, False, False, 'Local\app.strider.wm.UpdateReady');
+  Healthy := False;
+  if Ready <> 0 then
+  begin
+    if Exec(Exe, Args, ExpandConstant('{app}'), SW_SHOWNORMAL, ewNoWait, Code) then
+      Healthy := WaitReady(Ready, 30000) = 0;
+    ReleaseFile(Ready);
+  end;
+  if Healthy then
+    Log('Strider update health check passed.')
+  else begin
+    if StopInstalledStrider and CopyFile(ExpandConstant('{tmp}\previous.exe'), Exe, False) then begin
+      Log('Restored the previous executable after a failed startup.');
+      if Reopen then Exec(Exe, '--settings', '', SW_SHOWNORMAL, ewNoWait, Code);
+    end else begin
+      CopyFile(ExpandConstant('{tmp}\previous.exe'), ExpandConstant('{app}\Strider-recovery.bak'), False);
+      Log('Automatic restore failed. Run the previous installer.');
+    end;
+    RaiseException('Strider did not start after updating. Check the setup log.');
+  end;
 end;
 
 function InitializeUninstall: Boolean;
