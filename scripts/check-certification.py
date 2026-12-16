@@ -18,7 +18,6 @@ REVIEWED = {
     *(f'File strider-app.exe contains a blocked executable reference to "{name}".'
       for name in ("basH", "Cmd", "cmd.exe", r"\cmd.exe")),
 }
-UNWIND_ADVISORY = 'File strider-app.exe contains a blocked executable reference to "DNx".'
 REQUIRED = {
     "App manifest", "Enterprise Features", "Resource Packages", "Banned file analyzer",
     "Private code signing", "Branding", "Special use capabilities", "ExclusiveTo attribute",
@@ -27,87 +26,107 @@ REQUIRED = {
 }
 
 
-def reg_is_unwind_data(image):
-    """Review only a standalone token inside a verified MSVC C++ IP-to-state map."""
-    hits = [m.start() for m in re.finditer(rb"(?<![a-z0-9_])reg(?![a-z0-9_])",image,re.I)]
-    if not hits or re.search(rb"r\0e\0g\0(?:\0\0|\.\0)",image,re.I) or re.search(rb"reg\.exe",image,re.I):
+def address_evidence(image, token):
+    """Classify the reported bytes only if every occurrence is a proven PE address."""
+    if token not in (b"reg", b"dnx", b"cdb"):
+        return False
+    hits = [m.start() for m in re.finditer(rb"(?<![a-z0-9_])" + token + rb"(?![a-z0-9_])", image, re.I)]
+    wide = token.decode().encode("utf-16le")
+    if (not hits or re.search(wide + rb"(?:\0\0|\.\0)", image, re.I)
+            or re.search(token + rb"\.exe", image, re.I)):
         return False
     try:
-        pe, = struct.unpack_from("<I",image,60)
-        sig, arch, count = struct.unpack_from("<4sHH",image,pe)
-        if image[:2] != b"MZ" or sig != b"PE\0\0" or arch != 0x8664:
+        pe, = struct.unpack_from("<I", image, 60)
+        sig, arch, count = struct.unpack_from("<4sHH", image, pe)
+        optional = pe + 24
+        size, magic = struct.unpack_from("<H2xH", image, pe+20)
+        if (image[:2] != b"MZ" or sig != b"PE\0\0" or arch != 0x8664
+                or magic != 0x20B or size < 144):
             return False
-        length, = struct.unpack_from("<H",image,pe+20)
-        blocks = {}
+        sections = {}
         for i in range(count):
-            name,_,va,size,start = struct.unpack_from("<8sIIII",image,pe+24+length+40*i)
-            blocks[name.rstrip(b"\0")] = (start,va,size)
-        _,code,size = blocks[b".text"]
-        offset,va,length = blocks[b".rdata"]
-        if offset+length > len(image): return False
-        locations = set()
-        # MSVC FuncInfo (0x19930522) contains the count and RVA at offsets 20 and 24.
-        for header in re.finditer(b"\x22\x05\x93\x19",image[offset:offset+length]):
-            n,rva = struct.unpack_from("<II",image,offset+header.start()+20)
-            start = offset+rva-va
-            if not 1 <= n <= 4096 or start%4 or start < offset or start+8*n > offset+length:
-                continue
-            if not any(start <= pos < start+8*n for pos in hits): continue
-            rows = list(struct.iter_unpack("<Ii",image[start:start+8*n]))
-            if all(code<=ip<code+size and -1<=state<=255 for ip,state in rows) and all(
-                    a[0]<b[0] for a,b in zip(rows,rows[1:])):
-                locations.update(range(start,start+8*n,8))
-        return all(pos in locations and image[pos+3]==0 for pos in hits)
-    except (struct.error,KeyError):
-        return False
-
-
-def dnx_is_unwind_data(image):
-    """Verify the reported token occurs only in an x64 function-table record."""
-    try:
-        pe_offset, = struct.unpack_from("<I", image, 0x3C)
-        if image[:2] != b"MZ" or image[pe_offset:pe_offset + 4] != b"PE\0\0":
-            return False
-        machine, sections = struct.unpack_from("<HH", image, pe_offset + 4)
-        optional_size, = struct.unpack_from("<H", image, pe_offset + 20)
-        optional = pe_offset + 24
-        magic, = struct.unpack_from("<H", image, optional)
-        if machine != 0x8664 or magic != 0x20B or optional_size < 144:
-            return False
-        # The PE32+ exception directory (index 3) identifies the actual table.
-        table_rva, table_size = struct.unpack_from("<II", image, optional + 136)
-        text = None
-        debug_ranges = []
-        for index in range(sections):
-            offset = optional + optional_size + 40 * index
-            name, _, section_rva, raw_size, raw = struct.unpack_from("<8sIIII", image, offset)
-            if name.rstrip(b"\0") == b".text":
-                text = (section_rva, section_rva + raw_size)
-            if name.rstrip(b"\0") == b".rdata":
-                debug_ranges.append((raw, raw + raw_size))
-            if name != b".pdata\0\0":
-                continue
-            table_start = raw + table_rva - section_rva
-            table_end = table_start + table_size
-            if not (raw <= table_start < table_end <= min(raw + raw_size, len(image))) or table_size % 12:
+            name, _, va, length, raw = struct.unpack_from("<8sIIII", image, optional+size+40*i)
+            if raw+length > len(image):
                 return False
-            def ip_map(pos):
-                # x64 exception IP-to-state maps in read-only data contain sorted
-                # .text RVAs paired with small signed EH state numbers.
-                if pos % 4 or not text or not any(a <= pos - 16 and pos + 24 <= b for a,b in debug_ranges):
-                    return False
-                rows = [struct.unpack_from("<Ii", image, i) for i in range(pos - 16, pos + 24, 8)]
-                return (all(text[0] <= addr < text[1] and -1 <= state <= 255 for addr, state in rows)
-                        and all(a[0] < b[0] for a,b in zip(rows, rows[1:])))
-            matches = tuple(re.finditer(b"dnx", image, re.IGNORECASE))
-            return bool(matches) and not re.search(b"d\0n\0x\0", image, re.IGNORECASE) and all(
-                ip_map(match.start()) or table_start <= match.start() and match.end() < table_end
-                and (match.start() - table_start) % 4 == 0 and image[match.end()] == 0
-                for match in matches
-            )
-    except struct.error:
+            sections[name.rstrip(b"\0")] = (raw, va, length)
+        code_raw, code, code_size = sections[b".text"]
+        offset, va, length = sections[b".rdata"]
+        pdata, pdata_va, pdata_length = sections[b".pdata"]
+        table, table_length = struct.unpack_from("<II", image, optional+136)
+        start = pdata + table - pdata_va
+        end = start + table_length
+        if not pdata <= start < end <= pdata+pdata_length or table_length % 12:
+            return False
+
+        def is_code(addr):
+            return code <= addr < code+code_size
+
+        # An x64 RUNTIME_FUNCTION stores start/end code RVAs and an unwind RVA.
+        rows = list(struct.iter_unpack("<III", image[start:end]))
+        functions = {lo for lo, hi, _ in rows if lo < hi and is_code(lo) and is_code(hi-1)}
+        def function_entry(address):
+            if address in functions:
+                return True
+            # Leaf forwarding stubs can omit unwind metadata. Only accept
+            # aligned, padded tail jumps that forward to a recorded function.
+            raw = code_raw + address - code
+            if not is_code(address) or address % 16 or image[raw-1:raw] != b"\xcc":
+                return False
+            for prefix in (b"", bytes.fromhex("48 8b 09 48 83 e9 80 41 b0 01")):
+                if image[raw:raw+len(prefix)+1] != prefix+b"\xe9":
+                    continue
+                after = raw+len(prefix)+5
+                rel, = struct.unpack_from("<i", image, after-4)
+                return (image[after:raw+16] == b"\xcc"*(raw+16-after)
+                        and address+len(prefix)+5+rel in functions)
+            return False
+
+        proven = set()
+        for pos in hits:
+            if image[pos+3:pos+4] != b"\0":
+                return False
+            if start <= pos < end and (pos-start) % 4 == 0:
+                lo, hi, unwind = rows[(pos-start)//12]
+                if lo in functions and lo < hi and is_code(hi-1) and va <= unwind < va+length:
+                    proven.add(pos)
+            # E8 rel32 within a function, pointing exactly at a known function entry.
+            if code_raw < pos < code_raw+code_size-3 and image[pos-1] == 0xE8:
+                call = code + pos - 1 - code_raw
+                delta, = struct.unpack_from("<i", image, pos)
+                if function_entry(call+5+delta) and any(lo <= call and call+5 <= hi for lo, hi, _ in rows):
+                    proven.add(pos)
+
+        # FuncInfo (0x19930522) points at a sorted IP-to-state map. Verify its
+        # declared size and every entry, including the first and last addresses.
+        for header in re.finditer(b"\x22\x05\x93\x19", image[offset:offset+length]):
+            n, rva = struct.unpack_from("<II", image, offset+header.start()+20)
+            base = offset+rva-va
+            if not 1 <= n <= 4096 or base % 4 or base < offset or base+8*n > offset+length:
+                continue
+            if not any(base <= pos < base+8*n for pos in hits):
+                continue
+            entries = list(struct.iter_unpack("<Ii", image[base:base+8*n]))
+            if all(is_code(ip) and -1 <= state <= 255 for ip,state in entries) and all(
+                    a[0] < b[0] for a,b in zip(entries, entries[1:])):
+                proven.update(range(base, base+8*n, 8))
+        return all(pos in proven for pos in hits)
+    except (struct.error, KeyError):
         return False
-    return False
+
+
+def review_tokens(root, executable):
+    reviewed = REVIEWED.copy()
+    for token in ("reg", "dnx", "cdb"):
+        message = f'File strider-app.exe contains a blocked executable reference to "{token}".'
+        if not any(m.get("TEXT","").casefold() == message.casefold() for m in root.iter("MESSAGE")):
+            continue
+        if address_evidence(executable, token.encode()):
+            for suffix in (token.encode()+b".exe", (token+"\0").encode("utf-16le")):
+                if address_evidence(executable+b"\0"+suffix, token.encode()):
+                    raise ValueError("Incorrectly accepted an actual executable reference")
+            print(f"Verified {token} occurrences as PE addresses. Actual command references still rejected.")
+            reviewed.add(message)
+    return reviewed
 
 
 def check(root, reviewed=REVIEWED):
@@ -172,10 +191,7 @@ if __name__ == "__main__":
         executable = package.read("strider-app.exe")
     if hashlib.sha256(executable).hexdigest() != sys.argv[3].lower():
         raise ValueError("Certification executable differs from the original CI build.")
-    reviewed = REVIEWED | {UNWIND_ADVISORY} if dnx_is_unwind_data(executable) else REVIEWED
-    if reg_is_unwind_data(executable):
-        print("Verified REG bytes are an instruction address in the compiler's exception table.")
-        reviewed = reviewed | {'File strider-app.exe contains a blocked executable reference to "rEg".'}
+    reviewed = review_tokens(report, executable)
     count, advisory = check(report, reviewed)
     regression_checks(report, reviewed)
     print(f"PASS {count} required WACK tests and 7 negative report checks")

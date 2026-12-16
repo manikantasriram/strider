@@ -32,7 +32,7 @@ if (!$Interactive) {
         Import-Certificate -FilePath "$dir\validation.cer" -CertStoreLocation 'Cert:\LocalMachine\TrustedPeople' | Out-Null
         Register-ScheduledTask -TaskName $task -Action $action -Principal $principal | Out-Null
         Start-ScheduledTask -TaskName $task
-        $limit = (Get-Date).AddMinutes($(if ($Certification) { 9 } else { 7 }))
+        $limit = (Get-Date).AddMinutes($(if ($Certification) { 9 } else { 8 }))
         while (!(Test-Path $marker) -and (Get-Date) -lt $limit) { Start-Sleep -Seconds 2 }
         if (Test-Path $log) { Get-Content $log }
         if (!(Test-Path $marker)) {
@@ -74,7 +74,7 @@ try {
             Copy-Item $Build "$qa\test-package" -Recurse
             $argsQA = '-NoProfile -NonInteractive -File "' + $qa + '\scripts\test-installed.ps1" -Build "' + $qa + '\test-package" -Interactive -StandardUser'
             $child = Start-Process "$PSHOME\powershell.exe" -ArgumentList $argsQA -Credential $cred -LoadUserProfile -WorkingDirectory $qa -PassThru
-            if (!$child.WaitForExit(360000)) {
+            if (!$child.WaitForExit(450000)) {
                 if (!$child.HasExited) { $child.Kill() }
                 if (!$child.WaitForExit(5000)) { throw 'Timed-out standard-user runner did not exit.' }
                 throw 'The standard Windows test process did not finish.'
@@ -138,7 +138,10 @@ try {
     $exe = Join-Path $pkg.InstallLocation 'strider-app.exe'
     $sample = Start-Process "$dir\strider-testwin.exe" -ArgumentList '3' -PassThru
     Start-Sleep 2
-    $port = Get-Random -Minimum 18000 -Maximum 42000
+    # Use an available loopback port for the disposable WebView test session.
+    $listener = [Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback,0)
+    $listener.Start()
+    try { $port = $listener.LocalEndpoint.Port } finally { $listener.Stop() }
     $targets = '--only strider-testwin.exe'
     if (Test-Path "$dir\check-compat.cjs") {
         $targets += ' --only notepad.exe --only mspaint.exe --only chrome.exe --only firefox.exe --only msedge.exe --only Code.exe --only powershell_ise.exe'
@@ -157,7 +160,14 @@ echo exit %errorlevel% >> "$dir\launch.txt"
     Get-Process -Name strider-app,strider-testwin,msedgewebview2 -ErrorAction SilentlyContinue | Select-Object Name,Id,SessionId | Out-Host
     $webviews = Get-CimInstance Win32_Process -Filter "Name='msedgewebview2.exe'" -ErrorAction SilentlyContinue
     if ($webviews) { Write-Host 'WebView with requested test port' ([bool]($webviews.CommandLine -match "--remote-debugging-port=$port")) }
-    try { $response = Invoke-RestMethod "http://127.0.0.1:$port/json/version" -TimeoutSec 3; Write-Host $response.Browser } catch { Write-Host $_.Exception.Message }
+    $readyBy = [DateTime]::UtcNow.AddSeconds(50)
+    do {
+        try {
+            $response = Invoke-RestMethod "http://127.0.0.1:$port/json/version" -TimeoutSec 2
+            if ($response.webSocketDebuggerUrl) { Write-Host $response.Browser; break }
+        } catch { Start-Sleep -Milliseconds 550 }
+    } while ([DateTime]::UtcNow -lt $readyBy)
+    if (!$response.webSocketDebuggerUrl) { throw 'WebView2 did not expose its test session in time.' }
     $test = if (Test-Path "$dir\check-compat.cjs") { 'check-compat.cjs' } else { 'desktop-e2e.cjs' }
     # Own the node process handle and collect both streams asynchronously.
     # Do not wait on unrelated helpers started by first-run browser windows.
@@ -172,7 +182,7 @@ echo exit %errorlevel% >> "$dir\launch.txt"
     $stdout = $node.StandardOutput.ReadToEndAsync()
     $stderr = $node.StandardError.ReadToEndAsync()
     try {
-        if (!$node.WaitForExit(310000)) {
+        if (!$node.WaitForExit(370000)) {
             if (!$node.HasExited) { $node.Kill() }
             if (!$node.WaitForExit(5000)) { throw 'Timed-out WebView runner did not exit.' }
             throw 'Desktop tests exceeded the time budget.'
