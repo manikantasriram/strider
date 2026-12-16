@@ -83,6 +83,14 @@ try {
 
     Install-Strider install-after-removal
     Remove-Strider uninstall-while-closed
+    Install-Strider install-before-paused-removal
+    # A damaged local record must start locked and still accept the installer's quit command.
+    $license = Join-Path $env:STRIDER_HOME 'license.json'
+    if (!(Test-Path $license)) { throw 'No persistent trial state created.' }
+    'invalid test record' | Set-Content $license
+    $paused = Start-Strider
+    Remove-Strider uninstall-while-locked
+    if (!$paused.WaitForExit(4000)) { throw 'A paused tray prevented uninstall.' }
     'PASS' | Set-Content $results
 } catch {
     ($_.Exception.Message + ' at line ' + $_.InvocationInfo.ScriptLineNumber) | Set-Content $results
