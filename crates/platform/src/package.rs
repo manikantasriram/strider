@@ -151,6 +151,23 @@ impl Registration {
 /// The check only queries this package family. It never inspects other apps.
 pub fn watch_removal(quit: impl FnOnce() + Send + 'static) -> std::io::Result<()> {
     if !packaged() {
+        // A per-session event lets setup request the normal tray shutdown even
+        // while the settings UI is busy. No second WebView or process launch.
+        std::thread::Builder::new().name("strider-setup".into()).spawn(move || {
+            use windows::Win32::Foundation::{CloseHandle, WAIT_OBJECT_0};
+            use windows::Win32::System::Threading::{CreateEventW, WaitForSingleObject, INFINITE};
+            use windows::core::w;
+            // SAFETY: the static name lives for the call, default security is
+            // used and this thread owns the handle until the wait completes.
+            let Ok(signal) = (unsafe {
+                CreateEventW(None, false, false, w!("Local\\app.strider.wm.CloseForSetup"))
+            }) else { return }; // Older setup can still use --cmd quit.
+            let result = unsafe { WaitForSingleObject(signal, INFINITE) };
+            let _ = unsafe { CloseHandle(signal) };
+            if result == WAIT_OBJECT_0 {
+                quit();
+            }
+        })?;
         return Ok(());
     }
     let family = current_family()

@@ -77,6 +77,9 @@ try {
     Install-Strider same-version-reinstall
     if (!$beforeUpdate.WaitForExit(4000)) { throw 'Setup left the old tray process active.' }
 
+    $secondUpdate = Start-Strider
+    Install-Strider repeat-update
+    if (!$secondUpdate.WaitForExit(4000)) { throw 'Repeated update left the tray active.' }
     $running = Start-Strider
     Remove-Strider uninstall-while-running
     if (!$running.WaitForExit(4000)) { throw 'Uninstall left the tray process active.' }

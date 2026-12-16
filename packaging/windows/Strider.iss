@@ -49,6 +49,25 @@ function OpenForWrite(Name: String; Access, Share, Security, Disposition, Flags,
 function ReleaseFile(Handle: THandle): Boolean;
   external 'CloseHandle@kernel32.dll stdcall';
 
+function OpenSetupEvent(Access: LongWord; InheritHandle: Boolean; Name: String): THandle;
+  external 'OpenEventW@kernel32.dll stdcall';
+function SignalSetupEvent(Handle: THandle): Boolean;
+  external 'SetEvent@kernel32.dll stdcall';
+
+function RequestShutdown: Boolean;
+var
+  Signal: THandle;
+begin
+  Signal := OpenSetupEvent(2, False, 'Local\app.strider.wm.CloseForSetup');
+  Result := Signal <> 0;
+  if Result then
+  begin
+    Result := SignalSetupEvent(Signal);
+    ReleaseFile(Signal);
+    if Result then Log('Signalled the Strider tray in this session.');
+  end;
+end;
+
 function Available(const Path: String): Boolean;
 var
   Handle: THandle;
@@ -64,15 +83,20 @@ function StopInstalledStrider: Boolean;
 var
   AppPath: String;
   Code, Attempt: Integer;
+  Sent: Boolean;
 begin
   AppPath := ExpandConstant('{app}\strider-app.exe');
   Result := Available(AppPath);
   if Result then Exit;
   Log('Strider file in use. Requesting a clean shutdown.');
-  if not Exec(AppPath, '--cmd quit', '', SW_HIDE, ewNoWait, Code) then
-    Log('Shutdown request failed: ' + SysErrorMessage(Code));
-  for Attempt := 1 to 120 do
+  Sent := False;
+  for Attempt := 1 to 250 do
   begin
+    if not Sent then Sent := RequestShutdown;
+    // A previous installation may only understand the old command line.
+    if (Attempt = 10) and (not Sent) then
+      if not Exec(AppPath, '--cmd quit', '', SW_HIDE, ewNoWait, Code) then
+        Log('Shutdown request failed: ' + SysErrorMessage(Code));
     Sleep(100);
     Result := Available(AppPath);
     if Result then Exit;
