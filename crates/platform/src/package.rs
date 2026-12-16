@@ -266,7 +266,7 @@ pub fn signal_ready() {
     use windows::core::w;
     // SAFETY: open only the existing setup event in this session.
     unsafe {
-        if let Ok(handle) = OpenEventW(EVENT_MODIFY_STATE, false, w!("Local\app.strider.wm.UpdateReady")) {
+        if let Ok(handle) = OpenEventW(EVENT_MODIFY_STATE, false, w!("Local\\app.strider.wm.UpdateReady")) {
             let _ = SetEvent(handle);
             let _ = CloseHandle(handle);
         }

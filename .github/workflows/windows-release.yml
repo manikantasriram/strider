@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [develop]
-    paths: ['config/license.json', 'app/**', 'scripts/workspace.test.mjs', 'scripts/check-certification.py', 'scripts/test-installed.ps1', 'scripts/desktop-e2e.cjs', 'scripts/check-compat.cjs', 'crates/**', 'Cargo.*', 'packaging/msix/**', 'packaging/windows/**', 'scripts/test-direct-installer.ps1', 'packaging/build-msix.ps1', '.github/workflows/windows-release.yml']
+    paths: ['config/**', 'app/**', 'scripts/workspace.test.mjs', 'scripts/check-certification.py', 'scripts/test-installed.ps1', 'scripts/desktop-e2e.cjs', 'scripts/check-compat.cjs', 'crates/**', 'Cargo.*', 'packaging/msix/**', 'packaging/windows/**', 'scripts/test-direct-installer.ps1', 'packaging/build-msix.ps1', '.github/workflows/windows-release.yml']
 permissions:
   contents: read
 jobs:
