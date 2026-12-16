@@ -92,14 +92,49 @@ try {
     }
     if (!$secondUpdate.WaitForExit(4000)) { throw 'Repeated update left the tray active.' }
     $running = Start-Process $exe -ArgumentList '--settings' -PassThru
-    for ($i=0; $i -lt 40 -and !$running.MainWindowHandle.ToInt64(); $i++) {
-        Start-Sleep -Milliseconds 250
-        $running.Refresh()
+    # MainWindowHandle can refer to the indicator, notification or overlay.
+    # Send the normal close-window message only to the visible Settings HWND.
+    Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+using System.Text;
+public static class SettingsWindow {
+    private delegate bool Callback(IntPtr hwnd, IntPtr arg);
+    [DllImport("user32.dll")] static extern bool EnumWindows(Callback callback, IntPtr arg);
+    [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr hwnd);
+    [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr hwnd, out uint processId);
+    [DllImport("user32.dll", CharSet=CharSet.Unicode)] static extern int GetWindowText(IntPtr hwnd, StringBuilder text, int size);
+    [DllImport("user32.dll")] static extern bool PostMessageW(IntPtr hwnd, uint msg, IntPtr wp, IntPtr lp);
+    public static IntPtr Find(int pid) {
+        IntPtr found = IntPtr.Zero;
+        EnumWindows(delegate(IntPtr hwnd, IntPtr arg) {
+            uint owner;
+            GetWindowThreadProcessId(hwnd, out owner);
+            if (owner != pid || !IsWindowVisible(hwnd)) return true;
+            var title = new StringBuilder(256);
+            GetWindowText(hwnd, title, title.Capacity);
+            if (title.ToString() != "Strider settings") return true;
+            found = hwnd;
+            return false;
+        }, IntPtr.Zero);
+        return found;
     }
-    if (!$running.CloseMainWindow()) { throw 'Could not close the visible settings window.' }
+    public static bool Close(IntPtr hwnd) {
+        return hwnd != IntPtr.Zero && PostMessageW(hwnd, 0x10, IntPtr.Zero, IntPtr.Zero);
+    }
+}
+'@
+    for ($i=0; $i -lt 80 -and [SettingsWindow]::Find($running.Id) -eq [IntPtr]::Zero; $i++) {
+        Start-Sleep -Milliseconds 200
+    }
     Start-Sleep -Seconds 2
-    $running.Refresh()
-    if ($running.HasExited -or $running.MainWindowHandle.ToInt64()) {throw 'Expected only a background tray after closing Settings.'}
+    if (![SettingsWindow]::Close([SettingsWindow]::Find($running.Id))) { throw 'Could not close the visible Settings window.' }
+    for ($i=0; $i -lt 50 -and [SettingsWindow]::Find($running.Id) -ne [IntPtr]::Zero; $i++) {
+        Start-Sleep -Milliseconds 200
+    }
+    Start-Sleep -Seconds 2
+    if ($running.HasExited) { throw "Closing Settings stopped the tray process ($($running.ExitCode))." }
+    if ([SettingsWindow]::Find($running.Id) -ne [IntPtr]::Zero) { throw 'Settings remained visible after WM_CLOSE.' }
     'PASS closed Settings and retained hidden tray' | Set-Content (Join-Path $log 'hidden.txt')
     Remove-Strider uninstall-while-running
     if (!$running.WaitForExit(4000)) { throw 'Uninstall left the tray process active.' }

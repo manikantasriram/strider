@@ -89,6 +89,28 @@ async function run() {
     await button('Collapse sidebar').click()
     await button('Expand sidebar').click()
     console.log('PASS compact and wide WebView layouts and navigation')
+    const sizing = await page.context().newCDPSession(page)
+    try {
+      const pages = [
+        ['Workspaces','workspaces'], ['Automation','rules'], ['Displays','displays'],
+        ['Settings','general'], ['Licence','license'], ['About','about'], ['Home','windows']
+      ]
+      for (const [name, view] of pages) {
+        await button(name).click()
+        await page.locator('[data-view="'+view+'"]').waitFor()
+        for (const width of [420,600,759,760,960,1280,1440,1920,2560]) {
+          await sizing.send('Emulation.setDeviceMetricsOverride', {width,height:800,deviceScaleFactor:1,mobile:false})
+          await page.waitForFunction(w => innerWidth === w, width)
+          await page.waitForTimeout(160)
+          const overflow = await page.evaluate(() => [...document.querySelectorAll('.content,.page,.card,.share-layout')].filter(e=>e.scrollWidth > e.clientWidth+3).map(e=>[e.className,e.scrollWidth-e.clientWidth]))
+          assert.deepEqual(overflow,[],view+' at '+width+'px overflows '+JSON.stringify(overflow))
+        }
+      }
+      console.log('PASS 63 WebView width checks across seven screens')
+    } finally {
+      await sizing.send('Emulation.clearDeviceMetricsOverride')
+      await sizing.detach()
+    }
     const slider = page.getByRole('slider', { name: 'Left window width' })
     await button('Wide left').click()
     await slider.press('ArrowLeft')

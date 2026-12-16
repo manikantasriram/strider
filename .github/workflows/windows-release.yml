@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [develop]
-    paths: ['config/**', 'app/**', 'scripts/workspace.test.mjs', 'scripts/check-certification.py', 'scripts/test-installed.ps1', 'scripts/desktop-e2e.cjs', 'scripts/check-compat.cjs', 'crates/**', 'Cargo.*', 'packaging/msix/**', 'packaging/windows/**', 'scripts/test-direct-installer.ps1', 'packaging/build-msix.ps1', '.github/workflows/windows-release.yml']
+    paths: ['config/**', 'app/**', 'scripts/workspace.test.mjs', 'scripts/check-certification.py', 'scripts/test-installed.ps1', 'scripts/desktop-e2e.cjs', 'scripts/check-compat.cjs', 'crates/**', 'Cargo.*', 'packaging/msix/**', 'packaging/windows/**', 'scripts/test-direct-installer.ps1', 'scripts/create-update.ps1', 'packaging/build-msix.ps1', '.github/workflows/windows-release.yml']
 permissions:
   contents: read
 jobs:
@@ -149,6 +149,12 @@ jobs:
           $iscc = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6/ISCC.exe'
           & $iscc 'packaging/windows/Strider.iss'
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Exercise both release channels with disposable keys
+        shell: powershell
+        run: |
+          foreach ($channel in 'stable','beta') {
+            ./scripts/create-update.ps1 -Installer target/installer/Strider_1.0.0_x64-setup.exe -Channel $channel -SelfTest
+          }
       - name: Test install, reinstall and uninstall
         shell: pwsh
         run: ./scripts/test-direct-installer.ps1 -Installer target/installer/Strider_1.0.0_x64-setup.exe
