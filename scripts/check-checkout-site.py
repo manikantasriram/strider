@@ -62,7 +62,9 @@ for path in pages:
         assert "7 days" in html or "seven-day" in html
 
 home = (out / "index.html").read_text(encoding="utf-8")
-assert all(f'id="{section}"' in home for section in ("demo", "features", "shortcuts", "pricing"))
+assert all(f'id="{section}"' in home for section in ("demo", "keys", "layouts", "features", "shortcuts", "pricing"))
+assert parsed[out / "index.html"].hrefs.count(download) == 2
+assert all(label in home for label in ("Open another", "Interactive shortcut preview", "Switch demo window", "Workspace preview layout"))
 assert (out / "strider-settings-preview.webp").is_file()
 install = (out / "install" / "index.html").read_text(encoding="utf-8")
 assert sha in install

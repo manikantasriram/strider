@@ -1,6 +1,9 @@
 import { APP_VERSION, DOWNLOAD_URL, CHECKOUT_URL, DESCRIPTION, PRICE, SITE_URL } from '../site';
 
 export const productFaq = [
+  ['Can I use Strider without learning shortcuts?', 'Yes. Open Home to pair windows and save layouts. You can also enable Ctrl+Alt plus the mouse wheel in General to scroll along the strip. Touchpad gestures are optional.'],
+  ['What happens when I unplug my monitor?', 'You can save a workspace for each display setup and link it under Automation → Displays. If an app stays off-screen, choose Bring back off-screen windows from the tray menu. Display profiles are in beta.'],
+  ['Can I switch tiling off?', 'Choose Pause tiling in the tray to restore your windows. In Settings → General you can also pause for 15, 30 or 60 minutes, or quit Strider completely.'],
   ['How do I install Strider?', 'Strider runs on Windows 11 or Windows 10 version 2004 or later on x64. Download the Windows installer, run Setup and open Strider to start your seven-day trial.'],
   ['What happens after seven days?', 'Tiling pauses. Your windows and saved layouts stay on your PC. Buy a $12 licence and enter the key in Settings → Licence to continue. There is no automatic charge.'],
   ['Does Strider support Adobe creative apps?', 'Photoshop, Premiere Pro and After Effects have reported tiling issues. If you depend on those apps, wait for verified support before buying.'],

@@ -16,6 +16,7 @@ export function Logo() {
 
 const NAV = [
   ['Demo', '/#demo'],
+  ['Shortcuts', '/#keys'],
   ['Layouts', '/#layouts'],
   ['Features', '/#features'],
   ['FAQ', '/#faq'],
