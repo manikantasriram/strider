@@ -93,10 +93,12 @@ jobs:
         shell: powershell
         env:
           SUITE: ${{ matrix.suite }}
+          EXPECTED_HASH: ${{ needs.build.outputs.executable_hash }}
         run: |
           if ($env:SUITE -eq 'certification') {
             ./scripts/test-installed.ps1 -Build test-package -Certification
-            python scripts/check-certification.py test-package/certification-report.xml
+            $package = (Get-ChildItem test-package/*VALIDATION-ONLY.msix -File).FullName
+            python scripts/check-certification.py test-package/certification-report.xml $package $env:EXPECTED_HASH
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           } else {
             npm install --prefix test-package --no-save --ignore-scripts --no-audit --no-fund playwright-core@1.56.1
@@ -140,7 +142,7 @@ jobs:
           [System.IO.Compression.ZipFile]::ExtractToDirectory($package, "$PWD/test-package/unpacked")
           $tested = 'test-package/unpacked/strider-app.exe'
           if (!$env:EXPECTED_HASH -or (Get-FileHash $tested -Algorithm SHA256).Hash -ne $env:EXPECTED_HASH) {
-            throw 'The installer executable differs from this run’s Windows build.'
+            throw 'The installer executable differs from the Windows build for this run.'
           }
           New-Item target/release -ItemType Directory -Force | Out-Null
           Copy-Item $tested target/release/
