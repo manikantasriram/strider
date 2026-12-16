@@ -33,7 +33,7 @@ fn verify(r:&Release, channel:&str, installed:u32, key:&str)->Result<bool,String
 
 fn valid(bytes:&[u8], r:&Release)->bool {
     bytes.len() as u64 == r.size && bytes.starts_with(b"MZ") &&
-        format!("{:x}",Sha256::digest(bytes)) == r.sha256
+        Sha256::digest(bytes).iter().map(|b| format!("{b:02x}")).collect::<String>() == r.sha256
 }
 
 pub fn check(channel:&str)->Result<Option<Release>,String> {
