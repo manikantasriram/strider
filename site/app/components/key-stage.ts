@@ -267,8 +267,8 @@ export function createStage(canvas: HTMLCanvasElement, change: (action: number) 
     deck.add(group);
     group.position.x = [-2.74, -0.275, 1.525, 3.325][i];
     group.userData.action = i;
-    const low = ['#372397', '#a09dc2', '#a09dc2', '#be4728'][i];
-    const high = ['#7257ff', '#eeecff', '#eeecff', '#ff8851'][i];
+    const low = ['#174d8c', '#a09dc2', '#a09dc2', '#174488'][i];
+    const high = ['#1975ea', '#f0f6ff', '#f0f6ff', '#8dcdff'][i];
     block(group, w, 1.96, 0.35, 0.25, 0, low, 0.08);
     const cap = block(group, w - 0.085, 1.85, 0.2, 0.24, 0.31, high, 0.105);
     const map = ink(Math.round(w * 160), 296, (c) => {
@@ -278,7 +278,7 @@ export function createStage(canvas: HTMLCanvasElement, change: (action: number) 
       if (i === 0) {
         rect(c, 52, 46, 42, 14, 7, '#b2ffec');
         title(c, 'Caps Lock', x, 166, 66, '#ffffff', 650);
-      } else if (i === 3) title(c, 'B', x, 156, 112, '#402036', 680);
+      } else if (i === 3) title(c, 'B', x, 156, 112, '#132b51', 680);
       else {
         c.translate(x, 148);
         if (i === 1) c.rotate(Math.PI);

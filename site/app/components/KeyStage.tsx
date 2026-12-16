@@ -49,11 +49,20 @@ export default function KeyStage() {
         /* The static keyboard links to the fully interactive preview. */
       }
     }
-    start();
-    media.addEventListener('change', start);
+    let requested = false;
+    const activate = () => { if (requested) void start(); };
+    const near = new IntersectionObserver(([entry]) => {
+      if (!entry.isIntersecting) return;
+      requested = true;
+      near.disconnect();
+      activate();
+    }, { rootMargin: '450px' });
+    near.observe(el);
+    media.addEventListener('change', activate);
     return () => {
       alive = false;
-      media.removeEventListener('change', start);
+      near.disconnect();
+      media.removeEventListener('change', activate);
       stage.current?.stop();
       stage.current = undefined;
     };
@@ -75,8 +84,8 @@ export default function KeyStage() {
     >
       <div className="key-model">
         <canvas aria-hidden ref={canvas} />
-        <a className="key-poster" href="#play" aria-label="Try the window layout preview">
-          <img alt="" width="1200" height="1000" src="/media/shortcut.webp" fetchPriority="high" />
+        <a className="key-poster" href="#demo" aria-label="Try the window layout preview">
+          <img alt="" width="1200" height="1000" src="/media/shortcut.webp" loading="lazy" />
         </a>
       </div>
       <div className="key-controls">
@@ -93,8 +102,9 @@ export default function KeyStage() {
           {view.grid ? <PanelsTopLeft size={16} /> : <LayoutGrid size={16} />} {view.grid ? 'Strip' : 'Bento'}
         </button>
       </div>
-      <a href="#play" className="key-fallback">
-        Try the interactive preview ↓
+      <p className="key-tip">Tap the 3D arrows to switch apps. Press B to toggle the grid.</p>
+      <a href="#demo" className="key-fallback">
+        Try the live demo ↑
       </a>
     </div>
   );
