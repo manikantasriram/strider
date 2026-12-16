@@ -78,6 +78,8 @@ async function run() {
         // ISE can take longer to initialize its first .NET desktop window.
         const attempts=name==='Windows PowerShell ISE'?36:16
         for(let i=0;i<attempts && !candidate;i++){
+          // Opening a maximized app can occlude WebView2 and suspend Home's refresh.
+          if (i===1 || i===7 || i===13) await page.bringToFront()
           await wait(550)
           const add=(await ids()).filter(x=>!before.includes(x))
           if(add.length){
@@ -91,7 +93,13 @@ async function run() {
             }
           }
         }
-        if(!candidate){console.log('INCONCLUSIVE',name,'no stable resizable main window seen');continue}
+        if(!candidate){
+          console.log('INCONCLUSIVE',name,'no stable resizable main window seen', {
+            exit: app.exitCode, visible: await page.evaluate(()=>document.visibilityState),
+            before:before.length, after:(await ids()).length
+          })
+          continue
+        }
         // Allow each real application to finish its own first-run layout.
         await wait(2800)
         await page.bringToFront()
@@ -130,7 +138,7 @@ async function run() {
       }
     }
     console.log('RESULT',verified.size,'apps resized,',failures,'require review')
-    for(const name of ['Notepad','Paint','Chrome','Edge','Firefox','VS Code']) {
+    for(const [name] of programs) {
       assert(verified.has(name),name+' was not verified')
     }
     assert.equal(failures,0,'One or more applications need review')

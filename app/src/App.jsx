@@ -619,8 +619,8 @@ function Windows({ privacy, togglePrivacy, navigate, revision, paused, settings,
   async function refresh() {
     const id = ++request.current
     try {
-      const [next,state] = await Promise.all([api.getStrips(),api.getState()])
-      if (id === request.current) setMinis(state.report.miniIds || [])
+      const [next,mini] = await Promise.all([api.getStrips(),api.listMinis()])
+      if (id === request.current) setMinis(mini)
       if (id !== request.current) return
       setStrips(next)
       setErr('')

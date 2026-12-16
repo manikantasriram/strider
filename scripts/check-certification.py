@@ -27,6 +27,41 @@ REQUIRED = {
 }
 
 
+def reg_is_unwind_data(image):
+    """Review only a standalone token inside a verified MSVC C++ IP-to-state map."""
+    hits = [m.start() for m in re.finditer(rb"(?<![a-z0-9_])reg(?![a-z0-9_])",image,re.I)]
+    if not hits or re.search(rb"r\0e\0g\0(?:\0\0|\.\0)",image,re.I) or re.search(rb"reg\.exe",image,re.I):
+        return False
+    try:
+        pe, = struct.unpack_from("<I",image,60)
+        sig, arch, count = struct.unpack_from("<4sHH",image,pe)
+        if image[:2] != b"MZ" or sig != b"PE\0\0" or arch != 0x8664:
+            return False
+        length, = struct.unpack_from("<H",image,pe+20)
+        blocks = {}
+        for i in range(count):
+            name,_,va,size,start = struct.unpack_from("<8sIIII",image,pe+24+length+40*i)
+            blocks[name.rstrip(b"\0")] = (start,va,size)
+        _,code,size = blocks[b".text"]
+        offset,va,length = blocks[b".rdata"]
+        if offset+length > len(image): return False
+        locations = set()
+        # MSVC FuncInfo (0x19930522) contains the count and RVA at offsets 20 and 24.
+        for header in re.finditer(b"\x22\x05\x93\x19",image[offset:offset+length]):
+            n,rva = struct.unpack_from("<II",image,offset+header.start()+20)
+            start = offset+rva-va
+            if not 1 <= n <= 4096 or start%4 or start < offset or start+8*n > offset+length:
+                continue
+            if not any(start <= pos < start+8*n for pos in hits): continue
+            rows = list(struct.iter_unpack("<Ii",image[start:start+8*n]))
+            if all(code<=ip<code+size and -1<=state<=255 for ip,state in rows) and all(
+                    a[0]<b[0] for a,b in zip(rows,rows[1:])):
+                locations.update(range(start,start+8*n,8))
+        return all(pos in locations and image[pos+3]==0 for pos in hits)
+    except (struct.error,KeyError):
+        return False
+
+
 def dnx_is_unwind_data(image):
     """Verify the reported token occurs only in an x64 function-table record."""
     try:
@@ -138,6 +173,9 @@ if __name__ == "__main__":
     if hashlib.sha256(executable).hexdigest() != sys.argv[3].lower():
         raise ValueError("Certification executable differs from the original CI build.")
     reviewed = REVIEWED | {UNWIND_ADVISORY} if dnx_is_unwind_data(executable) else REVIEWED
+    if reg_is_unwind_data(executable):
+        print("Verified REG bytes are an instruction address in the compiler's exception table.")
+        reviewed = reviewed | {'File strider-app.exe contains a blocked executable reference to "rEg".'}
     count, advisory = check(report, reviewed)
     regression_checks(report, reviewed)
     print(f"PASS {count} required WACK tests and 7 negative report checks")

@@ -24,6 +24,8 @@ struct Original {
     /// Raw window rect (with invisible borders) when we adopted it.
     rect: Rect,
     maximized: bool,
+    pid: u32,
+    mini: bool,
 }
 
 static ORIGINALS: LazyLock<Mutex<HashMap<WinId, Original>>> = LazyLock::new(Default::default);
@@ -35,9 +37,15 @@ fn originals() -> MutexGuard<'static, HashMap<WinId, Original>> {
 
 /// Remember where a window was before Strider first touched it.
 pub(crate) fn remember(win: WinId, rect: Rect, maximized: bool) {
-    originals()
-        .entry(win)
-        .or_insert(Original { rect, maximized });
+    let pid = window::process_id(win);
+    let mut all = originals();
+    if !all.get(&win).is_some_and(|saved| saved.pid == pid) {
+        all.insert(win, Original { rect, maximized, pid, mini:false });
+    }
+}
+
+pub(crate) fn mark_mini(win: WinId, mini: bool) {
+    if let Some(saved) = originals().get_mut(&win) { saved.mini = mini; }
 }
 
 pub(crate) fn is_known(win: WinId) -> bool {
@@ -75,6 +83,8 @@ pub(crate) fn restore_one(win: WinId) -> bool {
     let Some(orig) = originals().remove(&win) else {
         return false;
     };
+    if window::process_id(win) != orig.pid { return false; }
+    if orig.mini { position::set_mini(win, None); }
     let (monitors, work) = monitor_rects();
     let target = safe_spot(orig.rect, &monitors, work);
     let ok = position::request_window_rect(win, target) == Placed::Requested;
@@ -90,9 +100,10 @@ pub(crate) fn restore_all() -> usize {
     let list: Vec<(WinId, Original)> = originals().iter().map(|(k, v)| (*k, *v)).collect();
     let mut restored = 0;
     for (win, orig) in list {
-        if !position::is_window(win) {
+        if !position::is_window(win) || window::process_id(win) != orig.pid {
             continue;
         }
+        if orig.mini { position::set_mini(win, None); }
         let target = safe_spot(orig.rect, &monitors, work);
         if position::is_minimized(win) {
             // Don't pop it open; just fix where it will appear when restored.

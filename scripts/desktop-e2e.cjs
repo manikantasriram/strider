@@ -228,7 +228,7 @@ async function run() {
     await button('Cancel').click()
     await button('Search').click()
     await search.fill('QA workspace')
-    await page.getByRole('option', { name: /QA workspace/ }).click()
+    await page.getByRole('listbox',{name:'Results'}).getByRole('option', { name: /QA workspace/ }).click()
     await search.waitFor({ state:'hidden' })
     await button('Delete').click()
     await button('Delete layout').click()

@@ -401,6 +401,11 @@ fn layout_delete(app: AppHandle, name: String) -> Result<(), String> {
 }
 
 #[tauri::command]
+fn list_minis(state: State<StriderApp>) -> Result<Vec<(String,String)>, String> {
+    Ok(state.core.ask(Command::Report).ok_or_else(no_answer)?.mini_ids)
+}
+
+#[tauri::command]
 fn get_strips(state: State<StriderApp>) -> Result<Vec<strider_core::StripView>, String> {
     state.core.ask(Command::Strips).ok_or_else(no_answer)
 }
@@ -550,6 +555,7 @@ fn main() {
             list_windows,
             recover_selected,
             get_strips,
+            list_minis,
             layouts_list,
             workspaces::export_layout,
             workspaces::import_layout,

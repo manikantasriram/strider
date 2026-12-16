@@ -110,7 +110,7 @@ fn run_inner(
     // COM for the virtual-desktop manager, on this (the core) thread.
     strider_platform::vdesk::init_com();
 
-    let n = rescue_offscreen(true);
+    let n = if opts.start_paused { 0 } else { rescue_offscreen(true) };
     if n > 0 {
         println!("Brought back {n} window(s) left off-screen by an earlier run.");
     }
@@ -121,8 +121,9 @@ fn run_inner(
     strider_platform::input::start_scroll_hook(host.frame_target());
     console::install_ctrl_handler(quit);
 
+    let paused = opts.start_paused;
     let mut wm = Wm::new(opts, host)?;
-    wm.register_hotkeys();
+    if !paused { wm.register_hotkeys(); }
     println!("Hotkeys:");
     for h in wm.hotkey_statuses() {
         let combo = if h.combo.is_empty() {

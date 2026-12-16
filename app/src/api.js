@@ -34,6 +34,7 @@ const real = {
   setAutostart: (enabled) => invoke('set_autostart', { enabled }),
   recoverSelected: apps => invoke('recover_selected', { apps }),
   listWindows: () => invoke('list_windows'),
+  listMinis: () => invoke('list_minis'),
   getStrips: () => invoke('get_strips'),
   layoutsList: () => invoke('layouts_list'),
   layoutSave: (name) => invoke('layout_save', { name }),
@@ -185,6 +186,7 @@ const mock = {
     { exe: 'Spotify.exe', title: 'Spotify', tiled: true },
   ]),
   onPausedChanged: () => () => {},
+  listMinis: () => delay([]),
   getStrips: () => delay(mockStrips),
   layoutsList: () => delay([...mockLayouts]),
   layoutSave: (name) => {

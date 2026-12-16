@@ -1104,6 +1104,17 @@ impl Wm {
 
     // ------------------------------------------------------------- hotkeys
 
+    fn capture_input(&mut self, active: bool) {
+        strider_platform::touchpad::set_enabled(active && self.opts.gestures);
+        strider_platform::input::set_caps_layer(active && self.opts.caps_layer);
+        strider_platform::input::set_scroll_enabled(active && self.opts.scroll_pan);
+        if active {
+            self.register_hotkeys();
+        } else {
+            for (id, _) in self.bound.drain(..) { self.host.unregister_hotkey(id); }
+        }
+    }
+
     /// (Re-)register every hotkey (DESIGN.md 6.1).
     ///
     /// - With no saved hotkeys, use the defaults and add Win to any that are
@@ -1256,6 +1267,7 @@ impl Wm {
         // The setup at start isn't a change: profiles apply only when it changes.
         self.display_setup = display_key(&self.monitors);
         if self.opts.start_paused {
+            self.capture_input(false);
             self.paused = true;
             self.log("started paused");
         } else {
@@ -1348,7 +1360,10 @@ impl Wm {
             for sc in &ss.columns {
                 let mut tiles = Vec::new();
                 for st in &sc.tiles {
-                    if let Some(j) = matched[k] {
+                    if let Some(j) = matched[k]
+                        && !self.rule_for(&live[j].3).is_some_and(|r| !r.display.is_empty()
+                            && r.display != ss.monitor && self.monitors.iter().enumerate()
+                                .any(|(i,m)| m.name == r.display && self.enabled(i))) {
                         tiles.push(Tile {
                             win: live[j].0,
                             weight: st.weight.clamp(MIN_WEIGHT, MAX_WEIGHT),
@@ -1409,7 +1424,7 @@ impl Wm {
     }
 
     fn save_session(&self) {
-        if !self.opts.restore_session {
+        if self.paused || !self.opts.restore_session {
             return;
         }
         if let Err(e) = self.session_snapshot(false).save() {
@@ -3251,10 +3266,12 @@ impl Wm {
                         let m = self.screens[i].monitor.clone();
                         self.screens[i].cfg = self.make_cfg(&m);
                     }
-                    if self.opts.hotkeys != before_hotkeys || self.opts.hotkeys.is_none() {
+                    if self.paused {
+                        self.capture_input(false);
+                    } else if self.opts.hotkeys != before_hotkeys || self.opts.hotkeys.is_none() {
                         self.register_hotkeys();
                     }
-                    if self.opts.disabled_displays != before_disabled {
+                    if !self.paused && self.opts.disabled_displays != before_disabled {
                         self.update_disabled_displays();
                     }
                     if self.opts.anim_ms == 0 && self.anim_start.is_some() {
@@ -3281,6 +3298,13 @@ impl Wm {
                 Command::Resume => {
                     if self.paused {
                         self.paused = false;
+                        let monitors = monitor::monitors();
+                        if !monitors.is_empty() {
+                            self.monitors = monitors;
+                            self.monitor_rects = self.monitors.iter().map(|m| m.rect).collect();
+                            self.display_setup = display_key(&self.monitors);
+                        }
+                        self.capture_input(true);
                         self.log("resumed");
                         self.start();
                     }
@@ -3649,7 +3673,7 @@ impl Wm {
 
     fn release_minis(&mut self) {
         for (win, pid) in self.minis.drain() {
-            if window::process_id(win) == pid { position::set_mini(win, None); }
+            if window::process_id(win) == pid { position::set_mini(win, None); rescue::mark_mini(win, false); }
             else { rescue::forget(win); }
         }
     }
@@ -3658,6 +3682,7 @@ impl Wm {
         if let Some(&pid) = self.minis.get(&win) {
             if window::process_id(win) != pid || !position::set_mini(win, None) { return false; }
             self.minis.remove(&win);
+            rescue::mark_mini(win, false);
             let info = WindowInfo::read(win);
             if !info.minimized && let (Some(frame), Some(rect)) = (info.frame, info.window_rect) {
                 self.adopt(win, &info, frame, rect, false);
@@ -3672,6 +3697,7 @@ impl Wm {
         let work = self.screens[si].area.work;
         if !position::set_mini(win, Some(mini_rect(work))) { return false; }
         self.minis.insert(win, pid);
+        rescue::mark_mini(win, true);
         self.screens[si].strip.remove(win);
         self.screens[si].strip.reflow_bento();
         self.targets.remove(&win);
@@ -3778,6 +3804,7 @@ impl Wm {
             return;
         }
         if self.focus_mode.is_some() { self.toggle_focus_mode(); }
+        self.capture_input(false);
         self.undo.clear();
         self.save_session();
         self.animator.set_active(false);
@@ -4974,4 +5001,23 @@ fn select_apps(session: &mut Session, selected: &[String]) {
 fn small_and_negative_origin_monitors_keep_mini_windows_visible() {
     assert_eq!(mini_rect(Rect::new(-200, 0, 200, 120)), Rect::new(-200, 0, 200, 120));
     assert_eq!(mini_rect(Rect::new(0, 0, 1920, 1080)), Rect::new(1264, 704, 640, 360));
+}
+
+
+#[test]
+fn reconnect_selection_prunes_empty_monitors_and_resets_missing_tab() {
+    let screen = |monitor: &str, names: &[&str]| SavedScreen {
+        monitor: monitor.into(), desktop:"0".into(), focused:Some(0),
+        columns: vec![SavedColumn { active:names.len()-1, width:0.5, pinned:None, tabbed:true,
+            tiles:names.iter().map(|exe|SavedTile{hwnd:0,exe:exe.to_string(),class:String::new(),
+                title:"private".into(),weight:1.0}).collect() }]
+    };
+    let mut layout = Session { screens: vec![screen("A",&["editor.exe","notes.exe"]),screen("B",&["notes.exe"])] };
+    assert_eq!(recovery_apps(&layout), vec!["editor.exe","notes.exe"]);
+    select_apps(&mut layout,&["editor.exe".into()]);
+    assert_eq!(layout.screens.len(),1);
+    assert_eq!(layout.screens[0].columns[0].active,0);
+    assert_eq!(recovery_apps(&layout),vec!["editor.exe"]);
+    select_apps(&mut layout,&[]);
+    assert!(layout.screens.is_empty());
 }
