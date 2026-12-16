@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [develop]
-    paths: ['app/**', 'scripts/workspace.test.mjs', 'scripts/check-certification.py', 'scripts/test-installed.ps1', 'scripts/desktop-e2e.cjs', 'scripts/check-compat.cjs', 'crates/**', 'Cargo.*', 'packaging/msix/**', 'packaging/windows/**', 'scripts/test-direct-installer.ps1', 'packaging/build-msix.ps1', '.github/workflows/windows-release.yml']
+    paths: ['config/license.json', 'app/**', 'scripts/workspace.test.mjs', 'scripts/check-certification.py', 'scripts/test-installed.ps1', 'scripts/desktop-e2e.cjs', 'scripts/check-compat.cjs', 'crates/**', 'Cargo.*', 'packaging/msix/**', 'packaging/windows/**', 'scripts/test-direct-installer.ps1', 'packaging/build-msix.ps1', '.github/workflows/windows-release.yml']
 permissions:
   contents: read
 jobs:
@@ -21,7 +21,7 @@ jobs:
         with:
           node-version: 22
       - run: node --test scripts/workspace.test.mjs
-      - uses: actions/cache@v4
+      - uses: actions/cache@v5
         with:
           path: |
             ~/.cargo/registry
@@ -48,7 +48,7 @@ jobs:
           ./packaging/build-msix.ps1 -Validation
           Copy-Item target/release/strider-testwin.exe target/msix
           "digest=$((Get-FileHash target/release/strider-app.exe -Algorithm SHA256).Hash)" >> $env:GITHUB_OUTPUT
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: strider-validation-only
           path: |
@@ -71,7 +71,7 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           node-version: 22
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: strider-validation-only
           path: test-package
@@ -111,7 +111,7 @@ jobs:
             Copy-Item (Get-Command node.exe).Source test-package
             ./scripts/test-installed.ps1 -Build test-package
           }
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: windows-${{ matrix.suite }}-evidence
@@ -129,7 +129,7 @@ jobs:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: strider-validation-only
           path: test-package
@@ -152,14 +152,14 @@ jobs:
       - name: Test install, reinstall and uninstall
         shell: pwsh
         run: ./scripts/test-direct-installer.ps1 -Installer target/installer/Strider_1.0.0_x64-setup.exe
-      - name: Package the installer and checksum for Dodo file delivery
+      - name: Package the trial installer and checksum
         shell: pwsh
         run: |
           $setup = Get-Item target/installer/Strider_1.0.0_x64-setup.exe
           $hash = Get-FileHash $setup -Algorithm SHA256
           "$($hash.Hash)  $($setup.Name)" | Set-Content target/installer/SHA256SUMS.txt
           Compress-Archive -Path $setup.FullName,target/installer/SHA256SUMS.txt -DestinationPath target/installer/Strider_1.0.0_Windows_x64.zip
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: strider-windows-x64
           path: |
@@ -168,7 +168,7 @@ jobs:
             target/installer/SHA256SUMS.txt
           if-no-files-found: error
           retention-days: 7
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: direct-installer-logs

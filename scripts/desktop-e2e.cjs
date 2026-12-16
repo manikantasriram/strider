@@ -216,7 +216,7 @@ async function run() {
     await button('Release notes').waitFor()
     await button('Privacy').waitFor()
     await button('Licence').click()
-    await visible('7 days left in trial')
+    await page.getByRole('heading', { name: '7 days left in trial', exact:true }).waitFor()
     await page.getByLabel('Licence key').fill('bad')
     await button('Activate on this PC').click()
     await page.getByText(/doesn't look like a licence key/).waitFor()

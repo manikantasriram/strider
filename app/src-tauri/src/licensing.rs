@@ -10,6 +10,27 @@ pub struct Pause {
     pub until: Option<Instant>,
 }
 
+impl Pause {
+    fn effective(&mut self, now: Instant, allowed: bool) -> bool {
+        if self.until.is_some_and(|t| t <= now) {
+            *self = Self::default();
+        }
+        self.manual || !allowed
+    }
+}
+
+#[test]
+fn timed_pause_cannot_resume_an_expired_trial_or_reset_manual_pause() {
+    let end = Instant::now() + Duration::from_secs(900);
+    let mut pause = Pause { manual: true, until: Some(end) };
+    assert!(pause.effective(Instant::now(), true));
+    assert!(pause.effective(end, false));
+    assert!(!pause.effective(end, true));
+    pause.manual = true;
+    assert!(pause.effective(end, true));
+    assert!(pause.effective(end, false));
+}
+
 pub struct Access {
     record: Mutex<License>,
     snapshot: Mutex<License>,
@@ -34,16 +55,13 @@ pub fn sync(app: &AppHandle) -> bool {
     let s = app.state::<StriderApp>();
     let mut paused = lock(&s.paused);
     let mut choice = lock(&s.access.pause);
-    if choice.until.is_some_and(|t| t <= Instant::now()) {
-        *choice = Pause::default();
-    }
     let status = lock(&s.access.snapshot).state();
     let mut previous = lock(&s.access.status);
     let changed = status != *previous;
     let allowed = status.allows_tiling();
     let was_allowed = previous.allows_tiling();
     *previous = status.clone();
-    let next = choice.manual || !allowed;
+    let next = choice.effective(Instant::now(), allowed);
     let toggled = *paused != next;
     if toggled {
         *paused = next;

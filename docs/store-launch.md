@@ -1,6 +1,8 @@
 # Strider 1.0 | Microsoft Store release
 
-**Status** Prelaunch. No listing, product identity or live checkout is assumed. The validation identity is only for Windows CI. No third-party checkout, key or desktop trial.
+**Archived Store plan. The current 1.0 release uses direct download and Dodo licensing.**
+
+**Historical status** Prelaunch. No listing, product identity or live checkout is assumed. The validation identity is only for Windows CI. No third-party checkout, key or desktop trial.
 
 ## Partner Center
 
@@ -63,6 +65,8 @@ These are rendered Strider UI previews with sample windows, 1440 × 900 PNG. Ver
 No additional login, activation key or payment is required inside the app. Launch Strider from Start under a standard Windows account. Open two normal resizable windows, for example Notepad and File Explorer. Use the tray icon to open Home. Select both windows, choose a split and press Pair windows. Save the layout in Workspaces. Move a window and choose Apply. Open Automation, link the saved workspace to notepad.exe, close the Notepad windows after saving changes and reopen Notepad. Confirm that focus changes alone do not trigger repeated restores. Use the tray menu to pause or quit. Closing the settings panel leaves the manager in the tray.
 
 **runFullTrust justification** Strider is a Win32 desktop window manager. It needs to enumerate and position other normal desktop windows, register user-selected global shortcuts, observe foreground and display changes and provide a tray menu. The process uses the signed-in user's rights. It does not require an elevated account, system service or driver. Startup is disabled by default and user-controlled. Layout actions are exposed via strider://. Window titles and layout data are processed locally.
+
+The 1.0 licence migration also uses a fixed Windows PowerShell script to read local hardware identifiers for checking old signatures. New activations use a Windows installation identifier. Setup and uninstall do not depend on that script. The optional Kit report flags that executable path. The test verifies short DNx matches in both .pdata function entries and .rdata IP-to-state maps using alignment, address ranges and neighbouring EH state records. Keep the original optional findings in the report.
 
 ## Test evidence
 

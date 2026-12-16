@@ -20,8 +20,6 @@ use serde_json::Value;
 use sha2::Sha256;
 use strider_platform::{net, registry};
 
-pub const PRODUCT_NAME: &str = "Strider";
-pub const SUPPORT_EMAIL: &str = "strider.support@gmail.com";
 pub const TRIAL_DAYS: i64 = 7;
 /// An active licence works offline this long after its last successful check.
 pub(crate) const GRACE_DAYS: i64 = 14;
@@ -689,7 +687,7 @@ fn dodo_activated(status: u16, v: &Value, product_id: Option<&str>) -> Result<St
 /// Read Dodo's reply to `POST /licenses/validate`.
 fn dodo_valid(status: u16, v: &Value) -> Result<bool, CallError> {
     if (200..300).contains(&status) {
-        Ok(v["valid"].as_bool() == Some(true))
+        v["valid"].as_bool().ok_or(CallError::Offline)
     } else if matches!(status, 403 | 404) {
         Ok(false)
     } else {
@@ -899,6 +897,9 @@ mod tests {
             Ok(false)
         );
         assert!(dodo_valid(422, &Value::Null).is_err());
+        // A broken 200 response is not an explicit revocation.
+        assert!(dodo_valid(200, &Value::Null).is_err());
+        assert!(dodo_valid(200, &serde_json::json!({"valid":"true"})).is_err());
     }
     #[test]
     fn key_hints_show_only_the_last_four() {
