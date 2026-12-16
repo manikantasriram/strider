@@ -75,11 +75,16 @@
   .page-head p { font-size:14px; }
   .workspace-columns { grid-template-columns:minmax(0,1fr) minmax(0,1fr); }
   .page:is([data-view="general"],[data-view="look"],[data-view="zones"],[data-view="rules"],[data-view="displays"],[data-view="about"]) {
-    display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); align-items:start; gap:16px 22px;
+    /* Each column flows independently even when a neighbouring card grows. */
+    display:block; columns:2; column-gap:20px;
   }
-  .page > :is(.page-head,.section-switch,.hint,.banner,.form-error,.about-card) { grid-column:1/-1; }
-  .page[data-view="general"]>.section:has(.profile-grid),.page[data-view="zones"]>.section:has(.zgrid) { grid-column:1/-1; }
-  .page>.section { container-type:inline-size; margin-bottom:0; }
+  .page > :is(.page-head,.section-switch,.hint,.banner,.form-error,.about-card) { column-span:all; }
+  .page[data-view="general"]>.section:has(.profile-grid),.page[data-view="zones"]>.section:has(.zgrid) { column-span:all; }
+  .page:is([data-view="general"],[data-view="look"],[data-view="zones"],[data-view="rules"],[data-view="displays"],[data-view="about"]) > .section {
+    display:inline-block; vertical-align:top; width:100%; break-inside:avoid; container-type:inline-size; margin:0 0 16px;
+  }
+  .section .row:has(.toggle) { flex-direction:row; align-items:center; justify-content:space-between; }
+  .section .row:has(.toggle) .row-text { min-width:0; }
   .paired,.display-head,.quick-pair,.strip-view { padding-inline:18px; }
 }
 @container (min-width: 900px) {
@@ -156,3 +161,8 @@
 .auto-link > :is(input,select) { min-width:0; flex:1 1 148px; min-height:36px; max-width:100%; }
 .auto-link small { width:100%; color:var(--sub); }
 .page[data-view="displays"] .row-text,.page[data-view="rules"] .row-text { overflow-wrap:anywhere; min-width:0; }
+.row.look-form { display:flex; flex-flow:row wrap; align-items:center; gap:10px; }
+.look-form input { flex:1 1 180px; min-width:0; width:100%; }
+.page[data-view="license"] { max-width:790px; }
+.license-link { color:var(--accent); font-size:12px; }
+.row-text { overflow-wrap:anywhere; }

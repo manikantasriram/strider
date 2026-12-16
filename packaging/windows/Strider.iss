@@ -43,30 +43,41 @@ const
   LegacyUninstall = 'Software\Microsoft\Windows\CurrentVersion\Uninstall\Strider';
   RunKey = 'Software\Microsoft\Windows\CurrentVersion\Run';
 
+// Probe the actual file. No process-name matching, PowerShell or forced shutdown.
+function OpenForWrite(Name: String; Access, Share, Security, Disposition, Flags, Template: LongWord): THandle;
+  external 'CreateFileW@kernel32.dll stdcall';
+function ReleaseFile(Handle: THandle): Boolean;
+  external 'CloseHandle@kernel32.dll stdcall';
+
+function Available(const Path: String): Boolean;
+var
+  Handle: THandle;
+begin
+  Result := True;
+  if not FileExists(Path) then Exit;
+  Handle := OpenForWrite(Path, $40000000, 7, 0, 3, 0, 0);
+  Result := Handle <> THandle(-1);
+  if Result then ReleaseFile(Handle);
+end;
+
 function StopInstalledStrider: Boolean;
 var
-  AppPath, Command: String;
-  ExitCode: Integer;
+  AppPath: String;
+  Code, Attempt: Integer;
 begin
   AppPath := ExpandConstant('{app}\strider-app.exe');
-  if not FileExists(AppPath) then
+  Result := Available(AppPath);
+  if Result then Exit;
+  Log('Strider file in use. Requesting a clean shutdown.');
+  if not Exec(AppPath, '--cmd quit', '', SW_HIDE, ewNoWait, Code) then
+    Log('Shutdown request failed: ' + SysErrorMessage(Code));
+  for Attempt := 1 to 120 do
   begin
-    Result := True;
-    Exit;
+    Sleep(100);
+    Result := Available(AppPath);
+    if Result then Exit;
   end;
-
-  StringChangeEx(AppPath, '''', '''''', True);
-  Command := '$ErrorActionPreference = ''Stop''; $exe = ''' + AppPath + '''; ' +
-    '$running = @(Get-Process -Name strider-app -ErrorAction SilentlyContinue | ' +
-    'Where-Object { $_.SessionId -eq (Get-Process -Id $PID).SessionId -and $_.Path -eq $exe }); ' +
-    'if ($running.Count -eq 0) { exit 0 }; ' +
-    'Start-Process -FilePath $exe -ArgumentList ''--cmd'', ''quit''; ' +
-    'foreach ($app in $running) { if (-not $app.WaitForExit(12000)) { exit 1 } }';
-  Result := Exec(
-    ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe'),
-    '-NoProfile -NonInteractive -Command "' + Command + '"',
-    '', SW_HIDE, ewWaitUntilTerminated, ExitCode
-  ) and (ExitCode = 0);
+  Log('Cannot open the installed file for writing: ' + AppPath);
 end;
 
 function PrepareToInstall(var NeedsRestart: Boolean): String;
@@ -76,14 +87,14 @@ begin
      RegKeyExists(HKLM64, LegacyUninstall) then
     Result := 'Remove your previous Strider from Installed apps before installing 1.0. Open striderwm.vercel.app/support/#uninstall for the 2.0.9 permissions fix.'
   else if not StopInstalledStrider then
-    Result := 'Quit Strider from the system tray, then try installing again.';
+    Result := 'Windows cannot replace strider-app.exe. Check file permissions or close the program holding it, then retry.';
 end;
 
 function InitializeUninstall: Boolean;
 begin
   Result := StopInstalledStrider;
   if not Result then
-    SuppressibleMsgBox('Quit Strider from the system tray, then try uninstalling again.',
+    SuppressibleMsgBox('Windows cannot remove strider-app.exe. Check file permissions or close the program holding it, then retry.',
       mbError, MB_OK, IDOK);
 end;
 

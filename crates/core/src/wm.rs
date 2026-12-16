@@ -3242,7 +3242,7 @@ impl Wm {
                 }
                 Command::Run(action) => {
                     // Never let an external URI or CLI trigger application launches.
-                    if !self.paused && action != Action::StartWorkspace {
+                    if action == Action::Quit || (!self.paused && action != Action::StartWorkspace) {
                         self.log(format!("run: {}", action.id()));
                         self.on_action(action);
                     }

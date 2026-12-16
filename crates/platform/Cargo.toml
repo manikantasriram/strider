@@ -18,6 +18,7 @@ features = [
     "Win32_UI_Input",                # raw input (touchpad)
     "Win32_Graphics_Dwm",            # DwmGetWindowAttribute: frame bounds, cloaked
     "Win32_Graphics_Gdi",            # EnumDisplayMonitors, GetMonitorInfoW
+    "Win32_Networking_WinHttp",      # Dodo licence activation over HTTPS
     "Win32_Security",                # GetTokenInformation (elevation)
     "Win32_System_Registry",         # Windows preferences
     "Win32_System_Com",              # COM init for IVirtualDesktopManager
