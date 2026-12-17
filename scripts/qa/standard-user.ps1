@@ -26,7 +26,7 @@ function Invoke-StandardDesktop([string]$Root, [string]$Script, [string]$Suite) 
             Copy-Item "$Root/site/public/windows" "$dir/site/public/windows" -Recurse
         }
         $opts = '-NoProfile -NonInteractive -File "' + $copy + '" -Suite ' + $Suite + ' -Interactive'
-        $child = Start-Process "$PSHOME/powershell.exe" -ArgumentList $opts -Credential $cred -LoadUserProfile -WorkingDirectory $dir -PassThru
+        $child = Start-Process "$PSHOME/powershell.exe" -WindowStyle Hidden -ArgumentList $opts -Credential $cred -LoadUserProfile -WorkingDirectory $dir -PassThru
         if (!$child.WaitForExit(430000)) { throw 'Standard desktop timed out' }
         Get-ChildItem "$dir/qa/results" | Where-Object Name -ne 'result.txt' | Copy-Item -Destination $results -Force
         if (!(Test-Path "$dir/qa/results/result.txt")) { throw 'Missing result from standard desktop' }

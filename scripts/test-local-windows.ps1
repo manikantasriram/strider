@@ -122,7 +122,8 @@ function Wait-ForCondition([scriptblock]$Check, $failure) {
 function Confirm-ProbeHost {
     if (Get-Process powershell -ErrorAction SilentlyContinue | Where-Object {
         $_.SessionId -eq [Diagnostics.Process]::GetCurrentProcess().SessionId -and
-        $_.MainWindowHandle -ne [IntPtr]::Zero -and $_.Id -ne $probe.Id
+        $_.Id -ne $PID -and $_.Id -ne $probe.Id -and
+        $_.MainWindowHandle -and [StriderProbeWindow]::IsWindowVisible($_.MainWindowHandle)
     }) { throw 'Close other Windows PowerShell forms before testing.' }
 }
 Add-Type -TypeDefinition @'

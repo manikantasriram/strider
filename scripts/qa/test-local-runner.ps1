@@ -8,7 +8,7 @@ if (!$Interactive) {
     New-Item -Type Directory $log -Force | Out-Null
     'Hosted CI' | Set-Content "$log/hosted.txt"
     $task = "StriderLocalRunner-$PID"
-    $action = New-ScheduledTaskAction -Execute "$PSHOME/powershell.exe" -Argument ('-NoProfile -NonInteractive -File "' + $PSCommandPath + '" -Interactive')
+    $action = New-ScheduledTaskAction -Execute "$PSHOME/powershell.exe" -Argument ('-NoProfile -NonInteractive -WindowStyle Hidden -File "' + $PSCommandPath + '" -Interactive')
     $who = New-ScheduledTaskPrincipal -UserId $env:USERNAME -LogonType Interactive -RunLevel Limited
     try {
         Register-ScheduledTask -TaskName $task -Action $action -Principal $who | Out-Null
