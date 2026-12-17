@@ -1,0 +1,71 @@
+name: Prepare isolated Windows upgrade rehearsal
+on:
+  workflow_dispatch:
+  push:
+    branches: [develop]
+    paths: ['scripts/qa/prepare-fixture.py', '.github/workflows/validation-fixture.yml']
+permissions:
+  contents: read
+jobs:
+  fixture:
+    runs-on: windows-latest
+    timeout-minutes: 35
+    steps:
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+      - uses: actions/cache/restore@v5
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target/release/deps
+            target/release/.fingerprint
+            target/release/build
+          key: desktop-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}-v2
+          restore-keys: |
+            desktop-${{ runner.os }}-
+      - name: Generate one-use update metadata for the verified installer
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $file = Get-Item site/public/windows/*-setup.exe
+          $hash = (Get-FileHash $file.FullName).Hash.ToLowerInvariant()
+          if ($hash -ne ((Get-Content site/public/windows/SHA256SUMS.txt -Raw) -split '\s+')[0]) { throw 'Installer mismatch' }
+          $build = [int](Get-Content config/update-build.txt -Raw)
+          if ($build -lt 1) { throw 'Expected a published build' }
+          $params = [System.Security.Cryptography.CspParameters]::new(24)
+          $params.Flags = [System.Security.Cryptography.CspProviderFlags]::CreateEphemeralKey
+          $rsa = [System.Security.Cryptography.RSACryptoServiceProvider]::new(3072,$params)
+          New-Item -Type Directory qa | Out-Null
+          try {
+            [Convert]::ToBase64String($rsa.ExportParameters($false).Modulus) | Set-Content qa/modulus.txt -Encoding ascii
+            $oid = [System.Security.Cryptography.CryptoConfig]::MapNameToOID('SHA256')
+            $msg = [Text.Encoding]::UTF8.GetBytes("strider-windows-x64-v1|stable|$build|$($file.Length)|$hash")
+            $sig = [Convert]::ToBase64String($rsa.SignData($msg,$oid))
+            @{build=$build;channel='stable';size=$file.Length;sha256=$hash;signature=$sig} | ConvertTo-Json -Compress | Set-Content qa/stable.json -Encoding ascii
+          } finally { $rsa.Dispose() }
+          python scripts/qa/prepare-fixture.py
+      - run: npm ci
+        working-directory: app
+      - run: npm run tauri -- build --no-bundle
+        working-directory: app
+      - name: Package only the disposable predecessor
+        shell: pwsh
+        run: |
+          Copy-Item target/release/strider-app.exe qa/predecessor.exe
+          (Get-FileHash qa/predecessor.exe).Hash | Set-Content qa/sha256.txt
+          Write-Host "Rehearsal digest $((Get-FileHash qa/predecessor.exe).Hash)"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: validation-only-predecessor
+          retention-days: 1
+          path: |
+            qa/predecessor.exe
+            qa/sha256.txt
+            qa/stable.json
+          if-no-files-found: error
