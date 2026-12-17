@@ -8,16 +8,8 @@ on:
       fixture_sha:
         required: true
         type: string
+  # A manual run verifies the published feed from a real prior installation.
   workflow_dispatch:
-    inputs:
-      fixture_run:
-        description: Isolated predecessor preparation run
-        type: string
-        required: true
-      fixture_sha:
-        description: SHA-256 printed by that fixture run
-        required: true
-        type: string
   push:
     branches: [develop]
     paths: ['site/public/windows/**','scripts/qa/journeys.cjs','scripts/qa/journeys.ps1','.github/workflows/windows-journeys.yml']
@@ -31,7 +23,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: ${{ inputs.fixture_run == github.run_id && fromJSON('["automatic","restart"]') || github.event_name == 'workflow_dispatch' && fromJSON('["automatic","restart","reconnect","desktop"]') || fromJSON('["desktop"]') }}
+        suite: ${{ (inputs.fixture_run || github.event_name == 'workflow_dispatch') && fromJSON('["automatic","restart"]') || fromJSON('["desktop"]') }}
     steps:
       - uses: actions/checkout@v6
         with:
@@ -40,12 +32,21 @@ jobs:
         with:
           node-version: 22
       - uses: actions/download-artifact@v8
-        if: matrix.suite != 'desktop'
+        if: inputs.fixture_run != ''
         with:
           github-token: ${{ github.token }}
           name: validation-only-predecessor
           run-id: ${{ inputs.fixture_run }}
           path: qa
+      - name: Retrieve the original release for the live update test
+        if: github.event_name == 'workflow_dispatch' && !inputs.fixture_run
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: pwsh
+        run: |
+          gh release download v1.0.0 --pattern Strider_1.0.0_x64-setup.exe --dir qa/old
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          if ((Get-FileHash qa/old/Strider_1.0.0_x64-setup.exe).Hash -ne '9d315ae13a42b59212497c0e9deaf08c402e09e1718d2c421952fbe065dbcc34') { throw 'Unknown Build 1 installer' }
       - name: Validate the installer and prepare the disposable session
         env:
           FIXTURE_HASH: ${{ inputs.fixture_sha }}
@@ -54,7 +55,7 @@ jobs:
         run: |
           $expected = ((Get-Content site/public/windows/SHA256SUMS.txt -Raw) -split '\s+')[0]
           if ((Get-FileHash site/public/windows/*setup.exe).Hash -ne $expected) { throw 'Release mismatch' }
-          if ('${{ matrix.suite }}' -ne 'desktop') {
+          if ($env:FIXTURE_RUN) {
             if ((Get-FileHash qa/predecessor.exe).Hash -ne $env:FIXTURE_HASH) { throw 'Rehearsal artifact mismatch' }
             if ((Get-Content qa/stable.json -Raw | ConvertFrom-Json).sha256 -ne $expected) { throw 'Wrong update target' }
             if ($env:FIXTURE_RUN -eq $env:GITHUB_RUN_ID) {

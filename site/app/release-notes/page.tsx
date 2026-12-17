@@ -14,8 +14,9 @@ export const metadata: Metadata = {
 export default function ReleaseNotes() {
   return <LegalPage title="What’s new in Strider" intro="Windows 10 and 11 · x64">
     <h2 id="v1-0-0">Strider 1.0.0 · Build 2</h2>
-    <p><time dateTime="2026-12-17">17 December 2026</time> · Desktop controls</p>
+    <p><time dateTime="2026-12-17">17 December 2026</time> · Dual displays and desktop controls</p>
     <ul>
+      <li>Home now shows empty displays. Select a window and choose <a href="/guide/#two-displays">Next display</a> to move it to a second monitor without opening another app there first.</li>
       <li>Watch the Quick Pair preview resize as you adjust the split. Use the arrow keys to fine-tune the divider.</li>
       <li>See more of your window map in compact Settings. Updated tabs and controls follow Windows motion and contrast preferences.</li>
     </ul>

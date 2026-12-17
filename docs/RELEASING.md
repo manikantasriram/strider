@@ -28,3 +28,10 @@ The publisher writes a manifest and numbered installer under `target/update-feed
 - Run `node --experimental-strip-types site/scripts/verify-release.mjs --source`. Review the [website checks](../site/README.md) and Windows recovery and stability results. Promote the reviewed commit to main. Verify the Vercel deployment with `node --experimental-strip-types site/scripts/verify-release.mjs --live`.
 - From an older installation on the chosen channel, run Check for updates. Confirm restart, preserved layouts and trial state, then confirm another check offers no duplicate. Also test automatic installation on tray quit.
 - To pause distribution, restore the affected channel's current-only JSON and remove its staged EXE. This cannot recall a download already installed. Deliver any corrective update with a higher counter.
+
+
+## Verify the published Build 2 upgrade
+
+The [rehearsal workflow](../.github/workflows/validation-fixture.yml) runs both staged update paths with a disposable predecessor and test key. After the live download and channel checks pass, dispatch [Windows journeys](../.github/workflows/windows-journeys.yml) on main. It installs the pinned Build 1 release on two clean desktops. The normal production updater must fetch the signed upgrade, install the expected executable and preserve existing settings and trial time. Update the prior installer and target executable pins when advancing this test to a new release.
+
+For Dodo sandbox coverage, configure the Actions secrets `STRIDER_DODO_TEST_LICENSE` and `STRIDER_DODO_TEST_PRODUCT` for a dedicated one-device test licence. The publisher job reports a skip when neither is configured. A rejected invalid key alone does not establish paid activation.

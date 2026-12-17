@@ -71,15 +71,23 @@ try {
     $env:STRIDER_QA_CASE = $Suite
     New-Item -ItemType Directory -Path $env:STRIDER_HOME | Out-Null
     '{"tourDone":true,"hintShown":true,"innerGap":13,"previewReconnect":true}' | Set-Content "$env:STRIDER_HOME/settings.json" -Encoding ascii
-    Invoke-Setup $installer initial
-    $digest = (Get-FileHash $exe).Hash
+    $previous = Join-Path $root 'qa/old/Strider_1.0.0_x64-setup.exe'
+    $live = $Suite -in 'automatic','restart' -and (Test-Path $previous)
+    if ($live) {
+        Invoke-Setup $previous initial
+        $digest = '2616C4B75034B6CF3C4D4A1BA9D6B7B0DB57B32E86585EE2F71268875B7A7B58'
+        if ((Get-FileHash $exe).Hash -eq $digest) { throw 'Expected the prior executable' }
+    } else {
+        Invoke-Setup $installer initial
+        $digest = (Get-FileHash $exe).Hash
+    }
     $start = TrialStart
     if (!$start) { throw 'Missing trial' }
     $socket = [Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback,0)
     $socket.Start()
     try { $port = $socket.LocalEndpoint.Port } finally { $socket.Stop() }
     $browserArgs = "--remote-debugging-address=127.0.0.1 --remote-debugging-port=$port"
-    if ($Suite -ne 'desktop') {
+    if ($Suite -ne 'desktop' -and !$live) {
         Copy-Item qa/predecessor.exe $exe -Force
         if ($Suite -eq 'reconnect') { New-Item -Type File qa/docked | Out-Null }
     }

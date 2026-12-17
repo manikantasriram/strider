@@ -13,6 +13,8 @@ export default function Support() {
     <p>Check that tiling is active and the display is enabled in Automation. Try another resizable window. Photoshop, Premiere Pro and After Effects have reported tiling problems. <a href="/install/#compatibility">Review known limitations</a>.</p>
     <h2>A shortcut doesn’t work</h2>
     <p>Open Shortcuts, search for the action and check for a conflict. Select a different combination if Windows or another app has reserved it. Shift+CapsLock still toggles capitalization.</p>
+    <h2 id="displays">The second screen is empty</h2>
+    <p>Press <strong>Win+P</strong> and choose <strong>Extend</strong>. Open Automation → Displays and check that both screens are enabled. In Home, select a tiled window and choose <strong>Next display</strong>. If the empty screen is missing, check Settings → About for Build 2 or <a href="/install/">update Strider</a>.</p>
     <h2>Recover a missing window</h2>
     <p>Choose Bring back off-screen windows from the tray menu. Choose Pause tiling to restore the original positions. Save any open work before removing the app.</p>
     <h2 id="uninstall">Uninstall Strider</h2>

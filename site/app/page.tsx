@@ -34,7 +34,7 @@ export default function Home() {
           <div className="art"><ProductMark /></div>
           <div className="pitch">
             <h1>A scrolling window manager <em>for Windows.</em></h1>
-            <p>Keep your editor wide, your browser beside it and every other app one swipe away. Strider gives your desktop room to grow.</p>
+            <p>Open a terminal without shrinking your editor. Scroll to your browser or send it to a second screen with one shortcut.</p>
             <div className="purchase-row">
               <DownloadButtons />
               <a href={CHECKOUT_URL || "#pricing"} className="btn buy-link">{CHECKOUT_URL ? `Buy for $${PRICE}` : "Pricing"}</a>
@@ -84,7 +84,7 @@ export default function Home() {
         <section className="wrap launch-wrap launch-section launch-features" id="features" aria-labelledby="features-title">
           <div className="launch-heading">
             <h2 id="features-title">Back at your desk in one shortcut.</h2>
-            <p>Save the apps you use together as a workspace. Strider can bring them back into place when you start work or plug in a monitor.</p>
+            <p>Save the apps you use together as a workspace. Working across two screens? Press <Keys combo="CapsLock+M" /> to move a window to the other display, even when it’s empty.</p>
           </div>
           <div className="launch-bento">
             <a className="launch-tile launch-tile-pair" href="/guides/split-screen-windows/">

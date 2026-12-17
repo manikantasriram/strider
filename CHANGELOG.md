@@ -2,6 +2,7 @@
 
 **17 December 2026** · Windows 10 and 11 x64
 
+- Send a window to an empty monitor from Home. Connected displays now appear before their first window arrives.
 - Adjust Quick Pair with a live split preview and keyboard controls.
 - Navigate a more compact desktop map and Settings panels. Motion respects reduced-motion preferences.
 - [Install over your current copy](https://striderwm.vercel.app/install/) using the same Windows account and folder. Keep your settings, workspaces and licence or remaining trial time.

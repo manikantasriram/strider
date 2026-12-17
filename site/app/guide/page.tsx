@@ -53,6 +53,9 @@ export default function Guide() {
       <p>Start can launch up to eight supported apps in standard install locations, including VS Code, Chrome, Edge, Firefox and desktop Office. Check the list before confirming. Open any other apps yourself. If a window opens slowly, select Apply again. Files, tabs and command arguments are not restored by Strider.</p>
       <p>Press <code>CapsLock+K</code> or <code>Ctrl+Alt+Shift+K</code> for the floating command bar. Press Escape to close it. On Home, use Timeline to restore recent arrangements on a display. The eye button masks titles inside Home, templates and search only. Share a single app if you need to keep your desktop private.</p>
       <p>In Workspaces, star a saved layout to keep it at the top. Under General, try Compact, Deep work or Present. Restore previous look brings back your original appearance during the same session.</p>
+      <h3 id="two-displays">Move a window between screens</h3>
+      <p>Press <code>Win+P</code> and choose <strong>Extend</strong>. In Strider Home, select a window and choose <strong>Next display</strong>. An empty screen appears in Home before you send the first window there.</p>
+      <p>With two screens, press <code>CapsLock+M</code> or <code>Ctrl+Alt+N</code> again to bring the focused window back. To remember where apps belong when you dock, <a href="#automation">link a display profile</a>. Profiles are in beta.</p>
       <h2 id="widths">3. Widths</h2>
       <p>
         <code>CapsLock+R</code> cycles a window through width presets (25, 33, 50, 66 and 75% by default; edit them in Settings → General).{' '}

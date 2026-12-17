@@ -25,6 +25,8 @@ export default function Install() {
     <p>Quick Pair resized <strong>Notepad, Paint, Chrome, Microsoft Edge, Firefox, Visual Studio Code and PowerShell ISE</strong> across automated Windows Server 2025 desktop tests. We measured each window at two different widths. Results vary with the app version, startup state and display. PowerShell ISE didn’t appear in every run.</p>
     <p><strong>Firefox stayed full width in one first-run test.</strong> Its main window resized after startup in a repeat test. If this happens, finish the welcome screens, restore the window and try Pair windows again.</p>
     <p>For a resizable window that stays outside the strip, try <strong>Automation → Rules → Always tile</strong> for that app. Remove the rule if tool panels move unexpectedly. It cannot control administrator windows.</p>
+    <h2>Using two screens</h2>
+    <p>On Windows 11, we moved a test window to an empty second display and back with both screens connected. <a href="/guide/#two-displays">Try it on your desk</a>. Automatic layout recovery after disconnecting a dock is still in beta.</p>
     <h2>What you need</h2>
     <p>Windows 10 version 2004 (build 19041) or later, or Windows 11, on an x64 PC. Strider uses Microsoft Edge WebView2 Runtime for Settings. Multi-monitor profiles are in beta. Windows in S mode does not support this standalone installer.</p>
     <h2>Activate a licence</h2>

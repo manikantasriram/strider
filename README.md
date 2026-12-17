@@ -15,6 +15,12 @@
 
 [User guide and shortcuts](docs/user-guide.md) · [Troubleshooting and removal](https://striderwm.vercel.app/support/) · [Privacy](https://striderwm.vercel.app/privacy/)
 
+## Working across two displays
+
+Press **Win + P → Extend**. In Home, select a tiled window and choose **Next display**. Build 2 lists empty monitors, so you can move your first window straight onto the second screen. Press **CapsLock + M** or **Ctrl + Alt + N** to send the focused window back.
+
+[Set up two displays](https://striderwm.vercel.app/guide/#two-displays) · [Troubleshoot a missing monitor](https://striderwm.vercel.app/support/#displays)
+
 ## Strider 1.0.0 · Build 2
 
 | | Details |
@@ -24,6 +30,12 @@
 | Requirements | Windows 10 build 19041 or later, or Windows 11, x64 with Edge WebView2. S mode is unsupported. |
 | Updates | Automatic checks at startup and every six hours. Review pending updates in Settings → About. Choose Quit Strider from the tray to install a downloaded update. |
 | Compatibility | Display profiles are in beta. Elevated or fixed-size windows and some Adobe apps may resist tiling. [Known limitations](https://striderwm.vercel.app/install/#compatibility) |
+
+### Updating an existing installation
+
+Open **Settings → About → Check for updates**. Choose **Update and restart** or quit from the tray after the download finishes. If your version has no updater, run [Setup](https://striderwm.vercel.app/install/) in the same Windows account and folder. Reinstalling preserves your trial start date.
+
+The updater verifies a signed manifest and the installer checksum. Windows can still show an unknown-publisher warning for the standalone installer. [Verify the download](https://striderwm.vercel.app/install/#updates) before running it.
 
 ## How it works
 
