@@ -13,7 +13,7 @@ async function main() {
   let session
   for (let i=0; i<60 && !session; i++) {
     try { session=await chromium.connectOverCDP('http://127.0.0.1:'+port,{timeout:2000}) }
-    catch { await delay(500) }
+    catch(e) { if(i===59) throw e; await delay(500) }
   }
   assert(session,'Missing WebView2 host')
   for (let i=0;i<60 && !page;i++) {
@@ -132,7 +132,7 @@ async function main() {
   await tile(/notepad/i).waitFor()
   console.log('PASS workspace rejected seven links, reopened Notepad and accepted a local folder and HTTPS guide')
 }
-main().then(()=>process.exit(0)).catch(async e=>{
+main().then(()=>{ console.log('COMPLETE '+run); process.exit(0) }).catch(async e=>{
   console.error(e.stack)
   if (page && !page.isClosed()) {
     console.error((await page.locator('.page').innerText().catch(()=>'' )).slice(0,1500))

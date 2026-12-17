@@ -67,7 +67,9 @@ try {
     $digest = (Get-FileHash $exe).Hash
     $start = TrialStart
     if (!$start) { throw 'Missing trial' }
-    $port = Get-Random -Minimum 32000 -Maximum 47000
+    $socket = [Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback,0)
+    $socket.Start()
+    try { $port = $socket.LocalEndpoint.Port } finally { $socket.Stop() }
     $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = "--remote-debugging-address=127.0.0.1 --remote-debugging-port=$port"
     if ($Suite -ne 'desktop') {
         Copy-Item qa/predecessor.exe $exe -Force
@@ -78,10 +80,34 @@ try {
         Start-Process mspaint.exe
         Start-Sleep -Seconds 3
     }
-    $app = Start-Process $exe -ArgumentList '--settings --page windows' -PassThru
-    $node = Start-Process "$root/qa/node.exe" -WorkingDirectory "$root/qa" -ArgumentList "journeys.cjs $port" -WindowStyle Hidden -PassThru -RedirectStandardOutput $summary -RedirectStandardError "$log/errors.txt"
+    $app = New-Object System.Diagnostics.Process
+    $app.StartInfo.FileName = $exe
+    $app.StartInfo.UseShellExecute = $false
+    $app.StartInfo.WorkingDirectory = $folder
+    $app.StartInfo.Arguments = '--settings --page windows'
+    $app.StartInfo.EnvironmentVariables['WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS'] = $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS
+    if (!$app.Start()) { throw 'Could not start Settings' }
+    Start-Sleep -Seconds 5
+    if ($app.HasExited) { throw "Unexpected exit: $($app.ExitCode)" }
+    $views = Get-CimInstance Win32_Process -Filter "Name='msedgewebview2.exe'"
+    "WebView2 port $port active: $([bool]($views.CommandLine -match "remote-debugging-port=$port")), window $($app.MainWindowTitle)" | Set-Content "$log/host.txt"
+    $node = New-Object System.Diagnostics.Process
+    $node.StartInfo.FileName = "$root/qa/node.exe"
+    $node.StartInfo.WorkingDirectory = "$root/qa"
+    $node.StartInfo.Arguments = "journeys.cjs $port"
+    $node.StartInfo.UseShellExecute = $false
+    $node.StartInfo.CreateNoWindow = $true
+    $node.StartInfo.RedirectStandardOutput = $true
+    $node.StartInfo.RedirectStandardError = $true
+    if (!$node.Start()) { throw 'Unable to start test process' }
+    $stdout = $node.StandardOutput.ReadToEndAsync()
+    $stderr = $node.StandardError.ReadToEndAsync()
     if (!$node.WaitForExit(230000)) { throw "UI timeout for $Suite" }
-    if ($node.ExitCode) { throw (Get-Content "$log/errors.txt" -Raw) }
+    $stdout.Result | Set-Content $summary -Encoding utf8
+    $stderr.Result | Set-Content "$log/errors.txt" -Encoding utf8
+    if ($node.ExitCode -ne 0 -or $stdout.Result -notmatch 'COMPLETE') {
+        throw "UI suite incomplete. $(Get-Content "$log/host.txt") $($stderr.Result)"
+    }
     if ($Suite -in 'automatic','restart') {
         if (!$app.WaitForExit(40000)) { throw 'Update did not close the existing app' }
         for ($i=0; $i -lt 80; $i++) {
