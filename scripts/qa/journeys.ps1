@@ -1,0 +1,109 @@
+param([Parameter(Mandatory)][ValidateSet('automatic','restart','reconnect','desktop')][string]$Suite, [switch]$Interactive)
+$ErrorActionPreference = 'Stop'
+$root = Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
+$log = Join-Path $root 'qa/results'
+$installer = Join-Path $root 'site/public/windows/Strider_1.0.0_x64-setup.exe'
+$result = Join-Path $log 'result.txt'
+$summary = Join-Path $log 'summary.txt'
+if (!$Interactive) {
+    if ($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_ENVIRONMENT -ne 'github-hosted') {
+        throw 'Only run on a disposable hosted Windows desktop.'
+    }
+    New-Item -ItemType Directory -Path $log | Out-Null
+    $task = "StriderQA-$PID"
+    $taskArgs = '-NoProfile -NonInteractive -File "' + $PSCommandPath + '" -Suite ' + $Suite + ' -Interactive'
+    $action = New-ScheduledTaskAction -Execute (Join-Path $env:SystemRoot 'System32/WindowsPowerShell/v1.0/powershell.exe') -Argument $taskArgs
+    $principal = New-ScheduledTaskPrincipal -UserId $env:USERNAME -LogonType Interactive -RunLevel Limited
+    try {
+        Register-ScheduledTask -TaskName $task -Action $action -Principal $principal | Out-Null
+        Start-ScheduledTask -TaskName $task
+        $limit = (Get-Date).AddMinutes(14)
+        while (!(Test-Path $result) -and (Get-Date) -lt $limit) {
+            Start-Sleep -Seconds 3
+            if ((Get-ScheduledTask -TaskName $task).State -eq 'Ready' -and !(Test-Path $result)) {
+                throw "Desktop stopped early, task result $((Get-ScheduledTaskInfo -TaskName $task).LastTaskResult)"
+            }
+        }
+        if (Test-Path $summary) {
+            Get-Content $summary | Write-Host
+            Get-Content $summary | Out-File $env:GITHUB_STEP_SUMMARY -Encoding utf8 -Append
+        }
+        if (!(Test-Path $result)) { throw 'Runtime test timed out.' }
+        $status = (Get-Content $result -Raw).Trim()
+        if ($status -ne 'PASS') { throw $status }
+    } finally {
+        Unregister-ScheduledTask -TaskName $task -Confirm:$false -ErrorAction SilentlyContinue
+    }
+    return
+}
+
+if (!(Test-Path $log) -or (Test-Path $result)) { throw 'Expected a clean hosted test directory.' }
+$folder = Join-Path $env:LOCALAPPDATA 'Programs/Strider'
+$exe = Join-Path $folder 'strider-app.exe'
+$entry = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\app.strider.wm_is1'
+$env:STRIDER_HOME = Join-Path $env:TEMP "strider-runtime-$PID"
+$license = Join-Path $env:STRIDER_HOME 'license.json'
+function TrialStart { ((Get-Content $license -Raw | ConvertFrom-Json).data | ConvertFrom-Json).trial_start }
+function Invoke-Setup([string]$file, [string]$phase, [string]$options='') {
+    $trace = Join-Path $log "$phase.log"
+    $arguments = '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /LOG="' + $trace + '" ' + $options
+    $setup = Start-Process $file -ArgumentList $arguments -PassThru
+    if (!$setup.WaitForExit(100000)) { throw "Timeout during $phase" }
+    if ($phase -ne 'broken' -and $setup.ExitCode -ne 0) { throw "$phase exit $($setup.ExitCode)" }
+    if ($phase -eq 'broken' -and !(Select-String -Path $trace -SimpleMatch 'Restored the previous executable after a failed startup.' -Quiet)) {
+        throw 'Missing rollback evidence.'
+    }
+    if ($phase -eq 'reopen' -and !(Select-String -Path $trace -SimpleMatch 'Strider update health check passed.' -Quiet)) {
+        throw 'Missing startup signal.'
+    }
+}
+try {
+    Set-Location $root
+    $env:STRIDER_QA_FIXTURE = Join-Path $root 'qa'
+    $env:STRIDER_QA_CASE = $Suite
+    New-Item -ItemType Directory -Path $env:STRIDER_HOME | Out-Null
+    '{"tourDone":true,"hintShown":true,"innerGap":13,"previewReconnect":true}' | Set-Content "$env:STRIDER_HOME/settings.json" -Encoding ascii
+    Invoke-Setup $installer initial
+    $digest = (Get-FileHash $exe).Hash
+    $start = TrialStart
+    if (!$start) { throw 'Missing trial' }
+    $port = Get-Random -Minimum 32000 -Maximum 47000
+    $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = "--remote-debugging-address=127.0.0.1 --remote-debugging-port=$port"
+    if ($Suite -ne 'desktop') {
+        Copy-Item qa/predecessor.exe $exe -Force
+        if ($Suite -eq 'reconnect') { New-Item -Type File qa/docked | Out-Null }
+    }
+    if ($Suite -in 'desktop','reconnect') {
+        Start-Process notepad.exe
+        Start-Process mspaint.exe
+        Start-Sleep -Seconds 3
+    }
+    $app = Start-Process $exe -ArgumentList '--settings --page windows' -PassThru
+    $node = Start-Process "$root/qa/node.exe" -WorkingDirectory "$root/qa" -ArgumentList "journeys.cjs $port" -WindowStyle Hidden -PassThru -RedirectStandardOutput $summary -RedirectStandardError "$log/errors.txt"
+    if (!$node.WaitForExit(230000)) { throw "UI timeout for $Suite" }
+    if ($node.ExitCode) { throw (Get-Content "$log/errors.txt" -Raw) }
+    if ($Suite -in 'automatic','restart') {
+        if (!$app.WaitForExit(40000)) { throw 'Update did not close the existing app' }
+        for ($i=0; $i -lt 80; $i++) {
+            Start-Sleep -Milliseconds 500
+            if ((Test-Path $exe) -and (Get-FileHash $exe).Hash -eq $digest) { break }
+        }
+        if ((Get-FileHash $exe).Hash -ne $digest) { throw 'Upgrade did not replace the predecessor with the exact release' }
+        Start-Sleep -Seconds 8
+        $running = @(Get-Process strider-app -ErrorAction SilentlyContinue | Where-Object Path -eq $exe)
+        if ($Suite -eq 'restart' -and $running.Count -ne 1) { throw 'Manual restart did not keep a single instance' }
+        if ($Suite -eq 'automatic' -and $running.Count) { throw 'Install-on-quit left an app running' }
+        if ((Get-Content "$env:STRIDER_HOME/settings.json" -Raw | ConvertFrom-Json).innerGap -ne 13) { throw 'Settings changed' }
+        'PASS executable restored to the exact published digest. Restart policy and preferences preserved.' | Add-Content $summary
+    }
+    if ((TrialStart) -ne $start) { throw 'Trial reset' }
+    $uninstaller = (Get-ItemProperty $entry).UninstallString.Trim('"')
+    if ((Split-Path $uninstaller -Parent) -ne $folder) { throw 'Unexpected uninstall location' }
+    Invoke-Setup $uninstaller uninstall
+    if ((Test-Path $exe) -or (Test-Path $entry)) { throw 'Incomplete removal' }
+    'PASS original trial timestamp and clean uninstall' | Add-Content $summary
+    'PASS' | Set-Content $result
+} catch {
+    "$($_.Exception.Message) at line $($_.InvocationInfo.ScriptLineNumber)" | Set-Content $result
+    throw
+}

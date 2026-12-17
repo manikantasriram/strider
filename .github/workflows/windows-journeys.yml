@@ -1,0 +1,65 @@
+name: Verify Windows update and desktop journeys
+on:
+  workflow_dispatch:
+    inputs:
+      fixture_run:
+        description: Isolated predecessor preparation run
+        type: string
+        required: true
+      fixture_sha:
+        description: SHA-256 printed by that fixture run
+        required: true
+        type: string
+  push:
+    branches: [develop]
+    paths: ['.github/workflows/windows-journeys.yml','scripts/qa/journeys.cjs','scripts/qa/journeys.ps1']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  exercise:
+    runs-on: windows-latest
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [automatic, restart, reconnect, desktop]
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v8
+        if: matrix.suite != 'desktop'
+        with:
+          github-token: ${{ github.token }}
+          name: validation-only-predecessor
+          run-id: ${{ inputs.fixture_run || '49996105708' }}
+          path: qa
+      - name: Validate the installer and prepare the disposable session
+        env:
+          FIXTURE_HASH: ${{ inputs.fixture_sha || '5ECD4B181B2AE8D92CA272A9F9C8ED89814E2CF1D70A90E8D16D973019795237' }}
+        shell: pwsh
+        run: |
+          $expected = ((Get-Content site/public/windows/SHA256SUMS.txt -Raw) -split '\s+')[0]
+          if ((Get-FileHash site/public/windows/*setup.exe).Hash -ne $expected) { throw 'Release mismatch' }
+          if ('${{ matrix.suite }}' -ne 'desktop') {
+            if ((Get-FileHash qa/predecessor.exe).Hash -ne $env:FIXTURE_HASH) { throw 'Rehearsal artifact mismatch' }
+            if ((Get-Content qa/stable.json -Raw | ConvertFrom-Json).sha256 -ne $expected) { throw 'Wrong update target' }
+          }
+          New-Item -ItemType Directory -Force -Path qa | Out-Null
+          npm install --prefix qa --no-save --ignore-scripts --no-audit --no-fund playwright-core@1.56.1
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          Copy-Item (Get-Command node.exe).Source qa/node.exe
+          Copy-Item scripts/qa/journeys.cjs qa/
+      - name: Run on an interactive Windows desktop
+        shell: powershell
+        run: ./scripts/qa/journeys.ps1 -Suite ${{ matrix.suite }}
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: journey-${{ matrix.suite }}
+          path: qa/results/
+          retention-days: 3
