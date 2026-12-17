@@ -70,7 +70,7 @@ try {
     $socket = [Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback,0)
     $socket.Start()
     try { $port = $socket.LocalEndpoint.Port } finally { $socket.Stop() }
-    $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = "--remote-debugging-address=127.0.0.1 --remote-debugging-port=$port"
+    $browserArgs = "--remote-debugging-address=127.0.0.1 --remote-debugging-port=$port"
     if ($Suite -ne 'desktop') {
         Copy-Item qa/predecessor.exe $exe -Force
         if ($Suite -eq 'reconnect') { New-Item -Type File qa/docked | Out-Null }
@@ -85,12 +85,16 @@ try {
     $app.StartInfo.UseShellExecute = $false
     $app.StartInfo.WorkingDirectory = $folder
     $app.StartInfo.Arguments = '--settings --page windows'
-    $app.StartInfo.EnvironmentVariables['WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS'] = $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS
+    $app.StartInfo.EnvironmentVariables['WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS'] = $browserArgs
+    $app.StartInfo.EnvironmentVariables['WEBVIEW2_USER_DATA_FOLDER'] = "$env:STRIDER_HOME/Webview"
+    $app.StartInfo.EnvironmentVariables['STRIDER_QA_FIXTURE'] = $env:STRIDER_QA_FIXTURE
+    $app.StartInfo.EnvironmentVariables['STRIDER_HOME'] = $env:STRIDER_HOME
     if (!$app.Start()) { throw 'Could not start Settings' }
     Start-Sleep -Seconds 5
     if ($app.HasExited) { throw "Unexpected exit: $($app.ExitCode)" }
     $views = Get-CimInstance Win32_Process -Filter "Name='msedgewebview2.exe'"
     "WebView2 port $port active: $([bool]($views.CommandLine -match "remote-debugging-port=$port")), window $($app.MainWindowTitle)" | Set-Content "$log/host.txt"
+    $views | Where-Object { $_.CommandLine -match 'strider' } | Select-Object ParentProcessId,CommandLine | Format-List | Out-File "$log/webview.txt"
     $node = New-Object System.Diagnostics.Process
     $node.StartInfo.FileName = "$root/qa/node.exe"
     $node.StartInfo.WorkingDirectory = "$root/qa"
@@ -99,6 +103,7 @@ try {
     $node.StartInfo.CreateNoWindow = $true
     $node.StartInfo.RedirectStandardOutput = $true
     $node.StartInfo.RedirectStandardError = $true
+    $node.StartInfo.EnvironmentVariables['STRIDER_QA_CASE'] = $Suite
     if (!$node.Start()) { throw 'Unable to start test process' }
     $stdout = $node.StandardOutput.ReadToEndAsync()
     $stderr = $node.StandardError.ReadToEndAsync()
@@ -106,7 +111,7 @@ try {
     $stdout.Result | Set-Content $summary -Encoding utf8
     $stderr.Result | Set-Content "$log/errors.txt" -Encoding utf8
     if ($node.ExitCode -ne 0 -or $stdout.Result -notmatch 'COMPLETE') {
-        throw "UI suite incomplete. $(Get-Content "$log/host.txt") $($stderr.Result)"
+        throw "UI suite incomplete. $(Get-Content "$log/host.txt") $($stdout.Result) $($stderr.Result)"
     }
     if ($Suite -in 'automatic','restart') {
         if (!$app.WaitForExit(40000)) { throw 'Update did not close the existing app' }
