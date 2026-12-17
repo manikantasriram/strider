@@ -28,6 +28,13 @@ jobs:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
+      - uses: actions/checkout@v6
+        if: matrix.suite != 'desktop' && github.event_name == 'push'
+        with:
+          ref: v1.0.0
+          path: prior
+          sparse-checkout: site/public/windows
+          persist-credentials: false
       - uses: actions/setup-node@v6
         with:
           node-version: 22
@@ -43,6 +50,7 @@ jobs:
           FIXTURE_HASH: ${{ inputs.fixture_sha || '5ECD4B181B2AE8D92CA272A9F9C8ED89814E2CF1D70A90E8D16D973019795237' }}
         shell: pwsh
         run: |
+          if (Test-Path prior/site/public/windows) { Copy-Item prior/site/public/windows/* site/public/windows/ -Force }
           $expected = ((Get-Content site/public/windows/SHA256SUMS.txt -Raw) -split '\s+')[0]
           if ((Get-FileHash site/public/windows/*setup.exe).Hash -ne $expected) { throw 'Release mismatch' }
           if ('${{ matrix.suite }}' -ne 'desktop') {

@@ -85,12 +85,16 @@ try {
     $app.StartInfo.UseShellExecute = $false
     $app.StartInfo.WorkingDirectory = $folder
     $app.StartInfo.Arguments = '--settings --page windows'
-    $app.StartInfo.EnvironmentVariables['WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS'] = $browserArgs
+    # Use the documented per-executable WebView2 setting on this disposable VM.
+    $argsKey = 'HKCU:\Software\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments'
+    New-Item $argsKey -Force | Out-Null
+    New-ItemProperty $argsKey -Name 'strider-app.exe' -Value $browserArgs -PropertyType String -Force | Out-Null
     $app.StartInfo.EnvironmentVariables['WEBVIEW2_USER_DATA_FOLDER'] = "$env:STRIDER_HOME/Webview"
     $app.StartInfo.EnvironmentVariables['STRIDER_QA_FIXTURE'] = $env:STRIDER_QA_FIXTURE
     $app.StartInfo.EnvironmentVariables['STRIDER_HOME'] = $env:STRIDER_HOME
     if (!$app.Start()) { throw 'Could not start Settings' }
     Start-Sleep -Seconds 5
+    Remove-ItemProperty $argsKey -Name 'strider-app.exe'
     if ($app.HasExited) { throw "Unexpected exit: $($app.ExitCode)" }
     $views = Get-CimInstance Win32_Process -Filter "Name='msedgewebview2.exe'"
     "WebView2 port $port active: $([bool]($views.CommandLine -match "remote-debugging-port=$port")), window $($app.MainWindowTitle)" | Set-Content "$log/host.txt"
