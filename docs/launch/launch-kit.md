@@ -1,15 +1,9 @@
-# Strider release communications
+# Strider 1.0.0 launch copy
 
-Use [the Store launch guide](../store-launch.md) for product text and checks. Link to [the website](https://striderwm.vercel.app/) until the actual listing has passed a clean-account purchase and install.
+Keep your editor wide when you open a browser, terminal or chat. Strider gives Windows a scrolling desktop, adjustable split screen and saved layouts. Try the interactive demo or download the seven-day trial for Windows 10 and 11 on x64. A one-time USD 12 licence covers one PC.
 
-## Before publication
+[Demo](https://striderwm.vercel.app/#demo) · [Requirements and download](https://striderwm.vercel.app/install/) · [Pricing](https://striderwm.vercel.app/#pricing) · [Engineering case study](https://striderwm.vercel.app/engineering/)
 
-I built Strider for the moment you finish a call and need your editor, terminal and browser back in place. Save that layout once, then apply it from Home or link it to an app. Try the browser demo and check the compatibility notes while we prepare the Microsoft Store edition.
+## Before sharing
 
-## After publication
-
-Strider 1.0 is on Microsoft Store. Pair two apps, slide between windows and restore your working layout when you reconnect your monitor. Buy once for Windows x64. Check your apps first, especially if you use Photoshop, Premiere Pro or After Effects.
-
-## Launch checks
-
-Use the published Microsoft Store URL and actual regional price. Do not claim universal compatibility. Measure demo engagement, clicks to the listing and acquisitions in Partner Center separately. Route earlier buyers to support before they pay again.
+Check the live download, checksum and Dodo product. Verify activation on a clean account. Disclose the unsigned installer, beta display profiles and reported Adobe compatibility issues. Direct existing customers to [support](https://striderwm.vercel.app/support/#previous) before another purchase.

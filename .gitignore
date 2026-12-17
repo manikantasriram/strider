@@ -7,3 +7,20 @@ node_modules/
 
 # Local tooling
 /.claude/
+
+# Local settings, credentials and signing material
+.env
+.env.*
+!.env.example
+*.key
+*.pfx
+*.p12
+*.pem
+.vercel/
+
+# Generated site and local test reports
+/site/.next/
+/site/out/
+/evidence/
+/qa/
+__pycache__/

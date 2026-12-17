@@ -1,7 +1,28 @@
 # Strider website
 
-Use Node 22, `npm ci` and `npm run build`. Next exports static pages into `out`. Vercel deploys main.
+Next.js exports static pages into `site/out`. Vercel deploys `main` at [striderwm.vercel.app](https://striderwm.vercel.app/). Use Node.js 22 and Python 3. From the repository root run the following commands.
 
-The Windows trial is a versioned static asset under `public/windows`. Use only the direct installer from the matching passing Windows workflow, copy its SHA256SUMS.txt and update INSTALLER_SHA256 in app/site.ts. Dodo Payments supplies the one-PC key. No merchant secret belongs on the site. Setting NEXT_PUBLIC_DODO_SALES_LIVE=false and redeploying disables purchase links while keeping the trial available.
+```sh
+npm --prefix site ci
+npm --prefix site run dev
+```
 
-Run `node --experimental-strip-types --test site/scripts/checkout-check.mjs` and `python scripts/check-checkout-site.py` from the repository root after building. Test both checkout modes. Check an anonymous HTTP download and Dodo test checkout before marketing.
+## Verify a release
+
+```sh
+node --experimental-strip-types --test site/scripts/checkout-check.mjs
+npm --prefix site run build
+node --experimental-strip-types site/scripts/verify-release.mjs
+python scripts/check-checkout-site.py
+```
+
+The [website workflow](../.github/workflows/stage-desktop-release.yml) checks both checkout configurations. On develop it also runs Chrome across phone, tablet and desktop widths. On main it checks the live download, checksum, release pages, sitemap and both update channels.
+
+## Configuration
+
+- `app/site.ts` defines the public product identifier, version, price, download path and checksum. Keep it aligned with the Windows build and Dodo product.
+- `NEXT_PUBLIC_DODO_SALES_LIVE=false` disables paid checkout after a rebuild. The trial stays available. A checkout redirect never grants a licence.
+- `NEXT_PUBLIC_SITE_URL` sets the canonical origin. Review Dodo redirects and updater URLs before changing domains.
+- All public variables are visible to visitors. Keep private keys, API credentials and customer data outside the static site.
+
+See the [release procedure](../docs/RELEASING.md) before replacing an installer or publishing an update.
