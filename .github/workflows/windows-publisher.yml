@@ -1,0 +1,46 @@
+name: Windows publisher checks
+on:
+  push:
+    branches: [develop]
+    paths: ['scripts/new-signed-installer.ps1', 'scripts/test-dodo-sandbox.ps1', '.github/workflows/windows-publisher.yml']
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: Windows build run ID
+        type: string
+        required: true
+      app_digest:
+        description: SHA256 of the tested strider-app.exe
+        type: string
+        required: true
+permissions:
+  contents: read
+  actions: read
+jobs:
+  publisher:
+    runs-on: windows-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: strider-validation-only
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.run_id || '49901224740' }}
+          path: qa
+      - name: Check Windows code signing with a disposable certificate
+        shell: pwsh
+        env:
+          EXPECTED: ${{ inputs.app_digest || '7962E7FD33DA7960BB800980E2D7F9CB732A8530982777797759FA2A59AE7C4F' }}
+        run: |
+          $package = (Get-ChildItem qa/*VALIDATION-ONLY.msix -File).FullName
+          [IO.Compression.ZipFile]::ExtractToDirectory($package, "$PWD/qa/unpacked")
+          $file = 'qa/unpacked/strider-app.exe'
+          ./scripts/new-signed-installer.ps1 -Executable $file -ExpectedSHA256 $env:EXPECTED -SelfTest
+          if ((Get-FileHash $file).Hash -ne $env:EXPECTED -or (Test-Path target/signed)) { throw 'Self-test leaked staging output.' }
+      - name: Check Dodo sandbox response without making a payment
+        if: always()
+        shell: pwsh
+        run: ./scripts/test-dodo-sandbox.ps1
