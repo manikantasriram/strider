@@ -1,0 +1,69 @@
+name: Retire superseded distribution
+on:
+  push:
+    branches: [develop]
+    paths: ['.github/workflows/retire-distribution.yml']
+permissions:
+  contents: write
+jobs:
+  retire:
+    if: github.repository == 'manikantasriram/strider' && github.event.repository.private
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_REPO: ${{ github.repository }}
+      TAG: v2.0.9
+      EXPECTED: 982e3282b5da343c052cb170bad80ff569f5feb7
+    steps:
+      - name: Check exact tag and preserve a private recovery copy
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir archive
+          gh api "repos/$GH_REPO/git/ref/tags/$TAG" > archive/ref.json
+          [[ "$(jq -r '.ref' archive/ref.json)" == "refs/tags/$TAG" ]]
+          [[ "$(gh api "repos/$GH_REPO/commits/$TAG" --jq .sha)" == "$EXPECTED" ]]
+          [[ "$(gh api "repos/$GH_REPO/compare/$EXPECTED...main" --jq .merge_base_commit.sha)" == "$EXPECTED" ]]
+          gh api "repos/$GH_REPO/releases?per_page=100" --paginate --jq '.[].tag_name'
+          gh api "repos/$GH_REPO/tags?per_page=100" --paginate --jq '.[].name'
+          if gh api "repos/$GH_REPO/releases/tags/$TAG" > archive/release.json 2> lookup.err; then
+            [[ "$(jq -r .tag_name archive/release.json)" == "$TAG" ]]
+            if jq -e '.assets | length > 0' archive/release.json; then
+              gh release download "$TAG" --dir archive/assets
+              python - <<'PY'
+          import json, hashlib, pathlib
+          for asset in json.load(open('archive/release.json'))['assets']:
+              data = (pathlib.Path('archive/assets') / asset['name']).read_bytes()
+              assert len(data) == asset['size']
+              if asset.get('digest'):
+                  assert 'sha256:' + hashlib.sha256(data).hexdigest() == asset['digest']
+          PY
+            fi
+          else
+            grep -q 'HTTP 404' lookup.err
+            rm archive/release.json
+            echo 'Only a tag was found.'
+          fi
+      - uses: actions/upload-artifact@v7
+        with:
+          name: private-recovery
+          retention-days: 7
+          path: archive/
+          if-no-files-found: error
+      - name: Remove only the verified distribution and tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [[ "$(gh api "repos/$GH_REPO/git/ref/tags/$TAG" --jq .object.sha)" == "$(jq -r .object.sha archive/ref.json)" ]]
+          if test -f archive/release.json; then
+            id=$(jq -er '.id | numbers' archive/release.json)
+            [[ "$(gh api "repos/$GH_REPO/releases/$id" --jq .tag_name)" == "$TAG" ]]
+            gh api --method DELETE "repos/$GH_REPO/releases/$id"
+          fi
+          gh api --method DELETE "repos/$GH_REPO/git/refs/tags/$TAG"
+          gh api "repos/$GH_REPO/tags?per_page=100" --paginate --jq '.[].name' > tags.txt
+          gh api "repos/$GH_REPO/releases?per_page=100" --paginate --jq '.[].tag_name' > releases.txt
+          if grep -Fxq "$TAG" tags.txt releases.txt; then exit 1; fi
+          echo 'PASS verified removal from releases and tags.'
