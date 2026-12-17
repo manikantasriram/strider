@@ -1,0 +1,24 @@
+name: Verify the local Windows test script
+on:
+  workflow_dispatch:
+  push:
+    branches: [develop]
+    paths: ['scripts/test-local-windows.ps1','scripts/qa/test-local-runner.ps1','.github/workflows/windows-local-runner.yml']
+permissions:
+  contents: read
+jobs:
+  rehearse:
+    runs-on: windows-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Exercise local maintenance in a disposable standard desktop
+        shell: powershell
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download v1.0.0 --pattern Strider_1.0.0_x64-setup.exe --dir qa/old
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          ./scripts/qa/test-local-runner.ps1

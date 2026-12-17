@@ -20,7 +20,8 @@ function Invoke-StandardDesktop([string]$Root, [string]$Script, [string]$Suite) 
         Copy-Item $Script $copy
         Copy-Item "$Root/scripts/qa/standard-user.ps1" "$dir/scripts/qa/standard-user.ps1"
         Copy-Item "$Root/qa" "$dir/qa" -Recurse
-        if ($relative -like '*journeys.ps1') {
+        if ($Suite -eq 'local') { Copy-Item "$Root/scripts/test-local-windows.ps1" "$dir/scripts/" }
+        if ($relative -like '*journeys.ps1' -or $Suite -eq 'local') {
             New-Item -Type Directory "$dir/site/public" -Force | Out-Null
             Copy-Item "$Root/site/public/windows" "$dir/site/public/windows" -Recurse
         }
