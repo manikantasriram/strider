@@ -69,3 +69,18 @@ jobs:
             qa/sha256.txt
             qa/stable.json
           if-no-files-found: error
+
+      - name: Test an empty second display and selective reconnect
+        shell: powershell
+        run: |
+          npm install --prefix qa --no-save --ignore-scripts --no-audit --no-fund playwright-core@1.56.1
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          Copy-Item (Get-Command node.exe).Source qa/node.exe
+          Copy-Item scripts/qa/journeys.cjs qa/
+          ./scripts/qa/journeys.ps1 -Suite reconnect
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: reconnect-evidence
+          path: qa/results/
+          retention-days: 3

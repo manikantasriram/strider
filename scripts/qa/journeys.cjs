@@ -23,6 +23,15 @@ async function main() {
   assert(page,'Missing Settings')
   page.setDefaultTimeout(16000)
   const button=name=>page.getByRole('button',{name,exact:true})
+  async function setToggle(control, value) {
+    if (await control.isChecked() !== value) await control.click()
+    // Native settings are committed asynchronously and then echoed by Rust.
+    for (let i=0; i<50; i++) {
+      if (await control.isChecked() === value) return
+      await delay(100)
+    }
+    assert.equal(await control.isChecked(), value)
+  }
   const waitText=text=>page.getByText(text,{exact:true}).first().waitFor()
   const visit=async name=>button(name).click()
   await button('Home').waitFor()
@@ -47,6 +56,7 @@ async function main() {
   await tile(/paint/i).waitFor()
   if (run==='reconnect') {
     const dock = page.locator('.display-section').filter({hasText:'QA-Dock'})
+    await dock.getByText('No windows here yet.').waitFor()
     await tile(/notepad/i).click()
     await visit('Next display')
     await dock.locator('.tile-view').filter({hasText:/notepad/i}).first().waitFor()
@@ -76,15 +86,15 @@ async function main() {
   await visit('Check for updates')
   await waitText('You’re up to date.')
   const beta=page.getByLabel('Include preview builds',{exact:true})
-  await beta.check()
+  await setToggle(beta,true)
   await waitText('Channel changed. Check for updates.')
   await visit('Check for updates')
   await waitText('You’re up to date.')
-  await beta.uncheck()
+  await setToggle(beta,false)
   console.log('PASS released Windows app checked the actual stable and beta HTTPS feeds')
   await visit('General')
   const meeting = page.getByLabel('Pause during calls and slides',{exact:true})
-  await meeting.check()
+  await setToggle(meeting,true)
   const paused = page.getByLabel('Pause tiling',{exact:true})
   const chrome=await chromium.launch({channel:'chrome',headless:false})
   try {
@@ -95,12 +105,12 @@ async function main() {
     await page.waitForFunction(()=>!document.querySelector('[aria-label="Pause tiling"]').checked)
     await call.evaluate(()=>document.title='Meet - second-qa')
     await page.waitForFunction(()=>document.querySelector('[aria-label="Pause tiling"]').checked)
-    await paused.uncheck()
+    await setToggle(paused,false)
     await delay(6200)
     assert(!await paused.isChecked())
     console.log('PASS Chrome meeting titles paused and resumed tiling. Manual override persisted during a call')
   } finally { await chrome.close() }
-  await meeting.uncheck()
+  await setToggle(meeting,false)
   await visit('Home')
   await tile(/notepad/i).click()
   await visit('Mini window')

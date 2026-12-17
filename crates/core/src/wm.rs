@@ -3467,10 +3467,24 @@ impl Wm {
 
     /// Every strip on the current desktop, for the settings Windows page.
     fn strip_views(&self) -> Vec<StripView> {
-        self.visible_screens()
-            .into_iter()
-            .map(|si| {
-                let s = &self.screens[si];
+        // Strips are created lazily. An empty enabled monitor is still a valid
+        // destination for Next display. Reporting it must not change saved layouts.
+        let visible = self.visible_screens();
+        self.monitors.iter().enumerate()
+            .filter(|(mi, _)| self.enabled(*mi))
+            .map(|(_, monitor)| {
+                let Some(s) = visible.iter().map(|&si| &self.screens[si])
+                    .find(|s| s.monitor.name == monitor.name) else {
+                    return StripView {
+                        history: Vec::new(),
+                        focusing: false,
+                        display: monitor.name.clone(),
+                        primary: monitor.primary,
+                        mode: "strip",
+                        focused: None,
+                        columns: Vec::new(),
+                    };
+                };
                 let usable_w = usable(&s.area.work, &s.cfg).w.max(1);
                 let columns = s
                     .strip

@@ -12,7 +12,7 @@ on:
         type: string
   push:
     branches: [develop]
-    paths: ['.github/workflows/windows-journeys.yml','scripts/qa/journeys.cjs','scripts/qa/journeys.ps1']
+    paths: ['site/public/windows/**','scripts/qa/journeys.cjs','scripts/qa/journeys.ps1','.github/workflows/windows-journeys.yml']
 permissions:
   contents: read
   actions: read
@@ -23,17 +23,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: [automatic, restart, reconnect, desktop]
+        suite: ${{ github.event_name == 'workflow_dispatch' && fromJSON('["automatic","restart","reconnect","desktop"]') || fromJSON('["desktop"]') }}
     steps:
       - uses: actions/checkout@v6
         with:
-          persist-credentials: false
-      - uses: actions/checkout@v6
-        if: matrix.suite != 'desktop' && github.event_name == 'push'
-        with:
-          ref: v1.0.0
-          path: prior
-          sparse-checkout: site/public/windows
           persist-credentials: false
       - uses: actions/setup-node@v6
         with:
@@ -43,14 +36,13 @@ jobs:
         with:
           github-token: ${{ github.token }}
           name: validation-only-predecessor
-          run-id: ${{ inputs.fixture_run || '49996105708' }}
+          run-id: ${{ inputs.fixture_run }}
           path: qa
       - name: Validate the installer and prepare the disposable session
         env:
-          FIXTURE_HASH: ${{ inputs.fixture_sha || '5ECD4B181B2AE8D92CA272A9F9C8ED89814E2CF1D70A90E8D16D973019795237' }}
+          FIXTURE_HASH: ${{ inputs.fixture_sha }}
         shell: pwsh
         run: |
-          if (Test-Path prior/site/public/windows) { Copy-Item prior/site/public/windows/* site/public/windows/ -Force }
           $expected = ((Get-Content site/public/windows/SHA256SUMS.txt -Raw) -split '\s+')[0]
           if ((Get-FileHash site/public/windows/*setup.exe).Hash -ne $expected) { throw 'Release mismatch' }
           if ('${{ matrix.suite }}' -ne 'desktop') {
