@@ -1,1 +1,1 @@
-1cf6ac8171c79da59d27afcac860ad5ba9ed4d3d7bdb2a9862851c5d01547dc6  Strider_1.0.0_x64-setup.exe
+9d315ae13a42b59212497c0e9deaf08c402e09e1718d2c421952fbe065dbcc34  Strider_1.0.0_x64-setup.exe

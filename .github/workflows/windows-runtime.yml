@@ -2,7 +2,7 @@ name: Strider Windows recovery and stability
 on:
   push:
     branches: [develop]
-    paths: ['.github/workflows/windows-runtime.yml', 'scripts/test-runtime.ps1']
+    paths: ['site/public/windows/**', '.github/workflows/windows-runtime.yml', 'scripts/test-runtime.ps1']
   workflow_dispatch:
     inputs:
       run_id:
@@ -28,19 +28,30 @@ jobs:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
+      - name: Stage the tested installer from the website
+        if: github.event_name == 'push'
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Path qa/installer -Force | Out-Null
+          Copy-Item site/public/windows/*.exe qa/installer/
       - uses: actions/download-artifact@v8
+        if: github.event_name == 'workflow_dispatch'
         with:
           name: strider-windows-x64
           github-token: ${{ github.token }}
-          run-id: ${{ inputs.run_id || '49901224740' }}
+          run-id: ${{ inputs.run_id }}
           path: qa/installer
       - name: Check release bytes and prepare failure fixture
         env:
-          EXPECTED: ${{ inputs.sha256 || '1cf6ac8171c79da59d27afcac860ad5ba9ed4d3d7bdb2a9862851c5d01547dc6' }}
+          EXPECTED: ${{ inputs.sha256 }}
         shell: powershell
         run: |
           $file = 'qa/installer/Strider_1.0.0_x64-setup.exe'
-          if ((Get-FileHash $file).Hash -ne $env:EXPECTED) { throw 'Installer digest mismatch.' }
+          $expectedHash = $env:EXPECTED
+          if ($env:GITHUB_EVENT_NAME -eq 'push') {
+            $expectedHash = ((Get-Content site/public/windows/SHA256SUMS.txt -Raw) -split '\s+')[0]
+          }
+          if ($expectedHash -notmatch '^[a-f0-9]{64}$' -or (Get-FileHash $file).Hash -ne $expectedHash) { throw 'Installer digest mismatch.' }
           Write-Host "Installer Authenticode status $((Get-AuthenticodeSignature $file).Status)"
           if ('${{ matrix.suite }}' -eq 'recovery') {
             New-Item -ItemType Directory -Path target/release -Force | Out-Null
