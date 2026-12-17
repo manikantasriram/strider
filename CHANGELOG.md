@@ -1,3 +1,13 @@
+# Strider 1.0.0 · Build 2
+
+**17 December 2026** · Windows 10 and 11 x64
+
+- Adjust Quick Pair with a live split preview and keyboard controls.
+- Navigate a more compact desktop map and Settings panels. Motion respects reduced-motion preferences.
+- [Install over your current copy](https://striderwm.vercel.app/install/) using the same Windows account and folder. Keep your settings, workspaces and licence or remaining trial time.
+
+Windows can warn about the unsigned installer. Display profiles remain in beta.
+
 # Strider 1.0.0 · Build 1
 
 **17 December 2026** · Initial release for Windows 10 and 11 on x64.

@@ -29,7 +29,7 @@ export default function Home() {
         <div className="product-rail">
           <header>
             <a href="/" className="brand"><Logo />Strider</a>
-            <a className="version" href="/release-notes/">1.0.0 · Build 1 <ArrowUpRight size={14} aria-hidden /></a>
+            <a className="version" href="/release-notes/">1.0.0 · Build 2 <ArrowUpRight size={14} aria-hidden /></a>
           </header>
           <div className="art"><ProductMark /></div>
           <div className="pitch">

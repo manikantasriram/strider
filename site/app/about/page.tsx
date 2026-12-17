@@ -45,7 +45,7 @@ export default function About() {
           <strong>Fast and light.</strong> The settings window releases its web view when closed. Windows glide in time with your display.
         </li>
         <li>
-          <strong>Tested on real windows.</strong> See the <a href="/engineering/">Build 1 engineering notes</a> for test coverage and limitations.
+          <strong>Tested on real windows.</strong> See the <a href="/engineering/">engineering notes</a> for test coverage and limitations.
         </li>
       </ul>
 

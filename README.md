@@ -15,7 +15,7 @@
 
 [User guide and shortcuts](docs/user-guide.md) · [Troubleshooting and removal](https://striderwm.vercel.app/support/) · [Privacy](https://striderwm.vercel.app/privacy/)
 
-## Strider 1.0.0 · Build 1
+## Strider 1.0.0 · Build 2
 
 | | Details |
 |---|---|

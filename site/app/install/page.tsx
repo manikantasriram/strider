@@ -12,7 +12,7 @@ export const metadata: Metadata = {
 };
 
 export default function Install() {
-  return <LegalPage title="Install Strider for Windows" intro="Strider 1.0.0 · Build 1 · Windows x64">
+  return <LegalPage title="Install Strider for Windows" intro="Strider 1.0.0 · Build 2 · Windows x64">
     <p>Download Strider without a card. The seven-day trial starts at download. Setup uses the creation time of the installer on this PC. Reinstalling keeps the original trial date. A licence costs ${PRICE} USD once for one PC.</p>
     <div className="cta-row"><DownloadButtons /><a className="btn" href="/#demo">Try the browser demo</a></div>
     <p>Run Setup and open Strider from Start. If your copy of 1.0.0 has no Updates section, run this installer once over the existing copy. Use the same Windows account and installation folder to keep your layouts.</p>

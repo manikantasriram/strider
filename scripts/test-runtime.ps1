@@ -1,4 +1,4 @@
-param([Parameter(Mandatory)][ValidateSet('recovery','stability')][string]$Suite, [switch]$Interactive)
+param([Parameter(Mandatory)][ValidateSet('recovery','stability','upgrade')][string]$Suite, [switch]$Interactive)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
 $log = Join-Path $root 'qa/results'
@@ -122,13 +122,35 @@ public static class SettingsWindow {
     New-Item -ItemType Directory -Path $env:STRIDER_HOME | Out-Null
     $settings = Join-Path $env:STRIDER_HOME 'settings.json'
     '{"tourDone":true,"hintShown":true}' | Set-Content $settings -Encoding ascii
-    Invoke-Setup $installer initial
+    if ($Suite -eq 'upgrade') {
+        Invoke-Setup (Join-Path $root 'qa/old/Strider_1.0.0_x64-setup.exe') previous
+        Start-Process notepad.exe
+        Start-Sleep -Seconds 2
+    } else {
+        Invoke-Setup $installer initial
+    }
     $digest = (Get-FileHash $exe).Hash
     $start = TrialStart
     if (!$start) { throw 'No registered trial.' }
     $app = Start-Process $exe -ArgumentList '--settings' -PassThru
     Close-Settings $app
-    if ($Suite -eq 'recovery') {
+    if ($Suite -eq 'upgrade') {
+        $layout = Join-Path $env:STRIDER_HOME 'layouts/upgradeqa.json'
+        $save = Start-Process $exe -ArgumentList '--layout-save UpgradeQA' -PassThru
+        if (!$save.WaitForExit(15000)) { throw 'Could not save a workspace in the original version' }
+        for ($i=0; $i -lt 40 -and !(Test-Path $layout); $i++) { Start-Sleep -Milliseconds 250 }
+        if (!(Test-Path $layout) -or !(Select-String -Path $layout -Pattern 'notepad.exe' -Quiet)) { throw 'Original workspace missing Notepad' }
+        $before = (Get-FileHash $layout).Hash
+        $prefs = Join-Path $env:STRIDER_HOME 'update-options.json'
+        '{"check":false,"download":false,"onQuit":false,"beta":false}' | Set-Content $prefs -Encoding ascii
+        $prefsDigest = (Get-FileHash $prefs).Hash
+        Invoke-Setup $installer inplace
+        if (!$app.WaitForExit(8000) -or $digest -eq (Get-FileHash $exe).Hash) { throw 'Existing tray or executable survived upgrade' }
+        $app = Start-Process $exe -ArgumentList '--settings' -PassThru
+        Close-Settings $app
+        if ((Get-FileHash $layout).Hash -ne $before -or (Get-FileHash $prefs).Hash -ne $prefsDigest) { throw 'User workspace or update preference changed' }
+        'PASS in-place replacement over the running Build 1 tray, Notepad layout and update choices preserved byte for byte.' | Add-Content $summary
+    } elseif ($Suite -eq 'recovery') {
         $broken = Join-Path $root 'target/installer/Strider_1.0.0_x64-setup.exe'
         Invoke-Setup $broken broken '/STRIDERUPDATE=1'
         if (!$app.WaitForExit(5000) -or (Get-FileHash $exe).Hash -ne $digest -or (Test-Path (Join-Path $folder 'Strider-recovery.bak'))) {

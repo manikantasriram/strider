@@ -61,7 +61,7 @@ jobs:
           done
           exit 1
 
-  initial-release:
+  desktop-release:
     name: Archive verified Windows 1.0.0 in the private repository
     needs: verify
     if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.repository.private
@@ -76,23 +76,23 @@ jobs:
           sparse-checkout: |
             config
             site/public/windows
-      - name: Create the initial release once and verify the uploaded bytes
+      - name: Archive the tested installer and verify the uploaded bytes
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
           set -euo pipefail
-          tag=v1.0.0
+          tag=v1.0.0-build.2
           file=Strider_1.0.0_x64-setup.exe
-          digest=9d315ae13a42b59212497c0e9deaf08c402e09e1718d2c421952fbe065dbcc34
-          if [[ "$(cat config/update-build.txt)" != 1 ]] || gh release view "$tag" >/dev/null 2>&1; then
-            echo "Initial publication already complete or superseded."
+          digest=411569e41180d1d47a00149a86702adff0e38bd64b9ff3e5380b3a1ba533dd69
+          if [[ "$(cat config/update-build.txt)" != 2 ]] || gh release view "$tag" >/dev/null 2>&1; then
+            echo "Publication already complete or superseded."
             exit 0
           fi
           [[ "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" == "$GITHUB_SHA" ]]
           [[ "$(sha256sum "site/public/windows/$file" | cut -d' ' -f1)" == "$digest" ]]
-          tail -n +3 CHANGELOG.md > "$RUNNER_TEMP/notes.md"
-          gh release create "$tag" --target "$GITHUB_SHA" --title 'Strider 1.0.0 · Build 1' \
+          awk 'NR>1 && /^# / {exit} NR>=3' CHANGELOG.md > "$RUNNER_TEMP/notes.md"
+          gh release create "$tag" --latest --target "$GITHUB_SHA" --title 'Strider 1.0.0 · Build 2' \
             --notes-file "$RUNNER_TEMP/notes.md" "site/public/windows/$file" site/public/windows/SHA256SUMS.txt
           gh release download "$tag" --dir "$RUNNER_TEMP/release"
           cmp "site/public/windows/$file" "$RUNNER_TEMP/release/$file"

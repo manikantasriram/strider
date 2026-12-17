@@ -23,7 +23,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: [recovery, stability]
+        suite: [recovery, stability, upgrade]
     steps:
       - uses: actions/checkout@v6
         with:
@@ -41,6 +41,14 @@ jobs:
           github-token: ${{ github.token }}
           run-id: ${{ inputs.run_id }}
           path: qa/installer
+      - name: Retrieve immutable Build 1 for in-place upgrade
+        if: matrix.suite == 'upgrade'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: pwsh
+        run: |
+          gh release download v1.0.0 --pattern Strider_1.0.0_x64-setup.exe --dir qa/old
+          if ((Get-FileHash qa/old/Strider_1.0.0_x64-setup.exe).Hash -ne '9d315ae13a42b59212497c0e9deaf08c402e09e1718d2c421952fbe065dbcc34') { throw 'Unexpected Build 1 bytes' }
       - name: Check release bytes and prepare failure fixture
         env:
           EXPECTED: ${{ inputs.sha256 }}
