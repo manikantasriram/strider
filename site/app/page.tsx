@@ -10,7 +10,7 @@ import ProductMark from './components/ProductMark';
 import LaunchStage from './components/LaunchStage';
 import StripDemo from './components/StripDemo';
 import StriderPricing from './components/StriderPricing';
-import { PRICE, SUPPORT_EMAIL } from './site';
+import { CHECKOUT_URL, PRICE, SUPPORT_EMAIL } from './site';
 import SectionNav from './components/SectionNav';
 import './direct.css';
 import './product.css';
@@ -29,7 +29,7 @@ export default function Home() {
         <div className="product-rail">
           <header>
             <a href="/" className="brand"><Logo />Strider</a>
-            <a className="version" href="/release-notes/">1.0 · Build 1 <ArrowUpRight size={14} aria-hidden /></a>
+            <a className="version" href="/release-notes/">1.0.0 · Build 1 <ArrowUpRight size={14} aria-hidden /></a>
           </header>
           <div className="art"><ProductMark /></div>
           <div className="pitch">
@@ -37,7 +37,7 @@ export default function Home() {
             <p>Keep your editor wide, your browser beside it and every other app one swipe away. Strider gives your desktop room to grow.</p>
             <div className="purchase-row">
               <DownloadButtons />
-              <a href="#pricing" className="btn buy-link">Buy for ${PRICE}</a>
+              <a href={CHECKOUT_URL || "#pricing"} className="btn buy-link">{CHECKOUT_URL ? `Buy for $${PRICE}` : "Pricing"}</a>
             </div>
             <p className="fine-print">Free for 7 days from download · No card required</p>
           </div>

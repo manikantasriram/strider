@@ -43,6 +43,7 @@ parsed = {p: Links(p.read_text(encoding="utf-8")) for p in pages}
 for path in pages:
     html = path.read_text(encoding="utf-8")
     assert not re.search(r"apps\.microsoft\.com/detail/|href=[\x22\x27]/downloads/|14.day trial", html, re.I), path
+    assert not re.search(r"\bStrider[ _-]+(?:v)?2[.]|\b2[.]0[.]9\b", html, re.I), path
     links = [urlsplit(href) for href in parsed[path].hrefs]
     for link in links:
         if link.scheme or link.netloc:
@@ -77,7 +78,9 @@ install = (out / "install" / "index.html").read_text(encoding="utf-8")
 assert sha in install
 assert all(x in install for x in ("Photoshop", "Premiere Pro", "After Effects", "Firefox", "S mode", "Windows Terminal", 'id="compatibility"'))
 support = (out / "support" / "index.html").read_text(encoding="utf-8")
-assert "Control Panel" in support and 'id="uninstall"' in support and "2.0.9" in support
+assert "Control Panel" in support and 'id="uninstall"' in support and "Release PC" in support
+notes = (out / "release-notes" / "index.html").read_text(encoding="utf-8")
+assert "1.0.0" in notes and "Build 1" in notes and "/install/" in parsed[out / "release-notes" / "index.html"].hrefs
 thanks = (out / "thanks" / "index.html").read_text(encoding="utf-8")
 assert "noindex" in thanks and "once your payment completes" in thanks
 urls = [urlsplit(e.text).path for e in ET.parse(out / "sitemap.xml").iterfind(".//{*}loc")]

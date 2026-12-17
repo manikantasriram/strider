@@ -72,5 +72,11 @@ if (live) {
   const page = (await read('/', 3000000)).toString();
   assert(page.includes('href="' + DOWNLOAD_URL + '"') && page.includes('href="/engineering/"'));
   assert((await read('/sitemap.xml', 500000)).toString().includes('/engineering/'));
+  const notes = (await read('/release-notes/', 2000000)).toString();
+  const support = (await read('/support/', 2000000)).toString();
+  assert(notes.includes('1.0.0') && notes.includes('Build 1'));
+  for (const content of [page, install, notes, support]) {
+    assert(!/\bStrider[ _-]+v?2[.]|\b2[.]0[.]9\b/i.test(content));
+  }
   console.log('PASS production page, installer instructions and sitemap');
 }

@@ -49,8 +49,8 @@ export default function About() {
         </li>
       </ul>
 
-      <h2>Strider 1.0</h2>
-      <p>Strider 1.0 is a one-time purchase through Dodo Payments. <a href="/install/">Check release status, requirements and compatibility</a> before buying.</p>
+      <h2>Strider 1.0.0</h2>
+      <p>Strider 1.0.0 is a one-time purchase through Dodo Payments. <a href="/install/">Check release status, requirements and compatibility</a> before buying.</p>
       <h2>Who makes it</h2>
       <p>
         Strider is designed and built by <a href={AUTHOR_URL}>{AUTHOR}</a>, an independent developer. Send questions, bug reports and ideas directly to <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>.

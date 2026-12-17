@@ -16,7 +16,7 @@ export default function StriderPricing() {
     <div className="direct-offer">
       <div>
         <p className="direct-kicker"><Monitor size={16} aria-hidden /> Windows 10 &amp; 11 · x64</p>
-        <h3>Strider 1.0</h3>
+        <h3>Strider 1.0.0</h3>
         <p className="direct-price"><strong>${PRICE}</strong><span>USD · one PC · pay once</span></p>
         <a className="btn btn-primary" href={PURCHASE_URL}>
           {CHECKOUT_URL ? 'Buy a licence' : 'Check availability'} <ArrowUpRight size={17} aria-hidden />

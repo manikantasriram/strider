@@ -7,15 +7,15 @@ import '../direct.css';
 
 export const metadata: Metadata = {
   title: 'Download Strider for Windows 11 and 10 (x64)',
-  description: 'Download the 7-day trial of Strider 1.0, verify the installer checksum and check compatibility with your Windows apps.',
+  description: 'Download the 7-day trial of Strider 1.0.0, verify the installer checksum and check compatibility with your Windows apps.',
   alternates: { canonical: '/install/' },
 };
 
 export default function Install() {
-  return <LegalPage title="Install Strider for Windows" intro="Strider 1.0 · Build 1 · Windows x64">
+  return <LegalPage title="Install Strider for Windows" intro="Strider 1.0.0 · Build 1 · Windows x64">
     <p>Download Strider without a card. The seven-day trial starts at download. Setup uses the creation time of the installer on this PC. Reinstalling keeps the original trial date. A licence costs ${PRICE} USD once for one PC.</p>
     <div className="cta-row"><DownloadButtons /><a className="btn" href="/#demo">Try the browser demo</a></div>
-    <p>Run Setup and open Strider from Start. If your copy of 1.0 has no Updates section, run this installer once over the existing copy. Use the same Windows account and installation folder to keep your layouts.</p>
+    <p>Run Setup and open Strider from Start. If your copy of 1.0.0 has no Updates section, run this installer once over the existing copy. Use the same Windows account and installation folder to keep your layouts.</p>
     <p><strong>Unsigned installer.</strong> Windows may warn you about an unknown publisher or block installation. Keep your security protections on. Check the file before running it.</p>
     <h2 id="updates">Automatic updates</h2>
     <p>Open Settings → About → Updates. By default, Strider checks at startup and every six hours, verifies the release signature and downloads new builds. Choose Quit Strider from the tray to install a pending update. Closing Settings leaves Strider running. You can also select Update and restart when an update is available.</p>

@@ -189,11 +189,6 @@ body:has(.launch-home) .top-actions > .btn-primary { background:var(--ink); colo
 }
 @media(max-width:365px) { .demo-start strong { font-size:0; gap:0; } }
 @media(prefers-reduced-motion:no-preference) {
-  @keyframes arrive { from { opacity:0; transform:translateY(8px); } }
-  .launch-intro h1,.launch-subtitle,.launch-buttons,.launch-demo-frame { animation:arrive .35s cubic-bezier(.2,.75,.22,1) backwards; }
-  .launch-subtitle { animation-delay:45ms; }
-  .launch-buttons { animation-delay:85ms; }
-  .launch-demo-frame { animation-delay:125ms; }
   .launch-grid-visual span,.look-samples i { transition:transform .25s cubic-bezier(.2,.75,.22,1); }
   @media(hover:hover) {
     .launch-tile-grid:hover .launch-grid-visual span:first-child { transform:scaleX(.92); }
@@ -271,7 +266,7 @@ body:has(.launch-home) .top-actions > .btn-primary { background:var(--ink); colo
   .lesson .key-controls button:last-child { padding-inline:8px; min-width:84px; }
 }
 @media(prefers-reduced-motion:no-preference) {
-  @keyframes pop-key { from { scale:.82; opacity:0; } 65% { scale:1.05; } to { scale:1; opacity:1; } }
+  @keyframes pop-key { from { scale:.9; opacity:.85; } 65% { scale:1.05; } to { scale:1; opacity:1; } }
   .mark-3d i { animation:pop-key .54s cubic-bezier(.12,.75,.24,1) backwards; }
   .mark-3d i:nth-child(2) { animation-delay:55ms; }
   .mark-3d i:last-child { animation-delay:110ms; }

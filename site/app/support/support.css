@@ -1,4 +1,0 @@
-.older-installer { margin: .5rem 0 1.5rem; border-bottom:1px solid var(--line-2); }
-.older-installer summary { color:var(--sub); cursor:pointer; font-size:.94rem; line-height:1.5; padding: .85rem .25rem .85rem 0; }
-.older-installer summary:hover,.older-installer summary:focus-visible { color:var(--ink); }
-.older-installer code { overflow-wrap:anywhere; }

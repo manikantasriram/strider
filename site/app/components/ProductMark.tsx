@@ -49,7 +49,7 @@ export default function ProductMark() {
       el.removeEventListener('pointerleave', reset);
     };
   }, []);
-  return <a ref={node} className="mark-3d" href="/release-notes/" aria-label="What’s new in Strider 1.0">
+  return <a ref={node} className="mark-3d" href="/release-notes/" aria-label="What’s new in Strider 1.0.0">
     <span aria-hidden="true"><i/><i/><i/></span>
   </a>;
 }

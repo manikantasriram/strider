@@ -17,7 +17,7 @@ export default function Engineering() {
     image: new URL('/media/home.webp', SITE_URL).href,
     mainEntityOfPage: new URL('/engineering/', SITE_URL).href,
   };
-  return <LegalPage title={title} intro="Strider 1.0 · Engineering case study by Manikanta Sriram">
+  return <LegalPage title={title} intro="Strider 1.0.0 · Engineering case study by Manikanta Sriram">
     <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(article).replace(/</g, '\\u003c') }} />
     <p>A browser and an editor fit comfortably side by side. Open a terminal, a chat window and a document, and a fixed grid gives each app a narrow column. Strider keeps each window at a useful width and moves the visible part of the desktop.</p>
     <p><a href="/#demo">Try the interactive desktop</a> · <a href={AUTHOR_URL}>Developer portfolio</a> · <a href="/release-notes/">Release notes</a></p>

@@ -16,6 +16,10 @@ const { mkdirSync } = require('node:fs');
       await page.goto('http://127.0.0.1:4321/', { waitUntil:'domcontentloaded' });
       await page.locator('.stage.ready').waitFor();
       await page.evaluate(() => document.fonts.ready);
+      assert.equal(await page.locator('.launch-demo-frame').evaluate(el => getComputedStyle(el).opacity), '1');
+      if (width === 1440) {
+        await page.waitForFunction(() => getComputedStyle(document.querySelector('.stage .win.focused')).opacity === '1');
+      }
       const report = await page.evaluate(() => {
         const rect = selector => document.querySelector(selector).getBoundingClientRect();
         return {
@@ -43,6 +47,12 @@ const { mkdirSync } = require('node:fs');
         await page.getByRole('button',{name:'Open another',exact:true}).click();
         assert.match(await page.locator('.vs-foot').innerText(),/4 apps open/);
         await page.locator('.launch-stage-controls button').last().click();
+        if (width === 1440) {
+          await page.waitForFunction(() => getComputedStyle(document.querySelector('.reading-progress')).transform !== 'none'
+            && new DOMMatrix(getComputedStyle(document.querySelector('.reading-progress')).transform).a > .05);
+          await page.locator('.launch-stage').scrollIntoViewIfNeeded();
+          await page.screenshot({ path:'evidence/layouts.png' });
+        }
         assert.equal(await page.locator('.launch-stage').getAttribute('data-mode'),'bento');
         if (width === 390) assert.equal(await page.locator('.launch-stage').getAttribute('data-webgl'),'fallback');
         await page.locator('.chapter-nav .icon-btn').click();
