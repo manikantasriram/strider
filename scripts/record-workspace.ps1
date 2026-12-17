@@ -1,14 +1,20 @@
 param(
     [int]$Window = -1,
-    [string]$Installer,
-    [string]$Output = "workspace-recording",
-    [switch]$Interactive,
-    [string]$FFmpegPath
+    [switch]$Interactive
 )
 
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Windows.Forms
 Add-Type -AssemblyName System.Drawing
+
+function Show-DemoForm($windowForm) {
+    # A hidden console also hides the first WinForms ShowWindow call.
+    $timer = New-Object Windows.Forms.Timer
+    $timer.Add_Tick({ $timer.Stop(); $windowForm.Hide(); $windowForm.Show() })
+    $timer.Start()
+    [Windows.Forms.Application]::Run($windowForm)
+    $timer.Dispose()
+}
 
 if ($Window -eq -2) {
     $backdrop = [Windows.Forms.Form]::new()
@@ -18,7 +24,7 @@ if ($Window -eq -2) {
     $backdrop.ShowInTaskbar = $false
     $backdrop.Bounds = [Windows.Forms.Screen]::PrimaryScreen.WorkingArea
     $backdrop.BackColor = [Drawing.ColorTranslator]::FromHtml('#101c27')
-    [Windows.Forms.Application]::Run($backdrop)
+    Show-DemoForm $backdrop
     exit
 }
 
@@ -41,38 +47,19 @@ if ($Window -ge 0) {
     $label.Padding = [Windows.Forms.Padding]::new(28)
     $label.Font = [Drawing.Font]::new('Consolas', 18)
     $form.Controls.Add($label)
-    [Windows.Forms.Application]::Run($form)
+    Show-DemoForm $form
     exit
 }
 
-New-Item -ItemType Directory -Path $Output -Force | Out-Null
-$outDir = (Resolve-Path $Output).Path
-
-if (!$Interactive) {
-    $taskName = "StriderRecording-$PID"
-    $installerPath = (Resolve-Path $Installer).Path
-    $powershell = "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe"
-    $ffmpeg = (Get-Command ffmpeg -ErrorAction Stop).Source
-    $arguments = '-NoProfile -WindowStyle Hidden -File "' + $PSCommandPath + '" -Installer "' + $installerPath + '" -Output "' + $outDir + '" -FFmpegPath "' + $ffmpeg + '" -Interactive'
-    $action = New-ScheduledTaskAction -Execute $powershell -Argument $arguments -WorkingDirectory (Get-Location).Path
-    $principal = New-ScheduledTaskPrincipal -UserId $env:USERNAME -LogonType Interactive -RunLevel Limited
-    $marker = Join-Path $outDir 'recording-status.txt'
-    try {
-        Register-ScheduledTask -TaskName $taskName -Action $action -Principal $principal | Out-Null
-        Start-ScheduledTask -TaskName $taskName
-        $until = (Get-Date).AddMinutes(3)
-        while (!(Test-Path $marker) -and (Get-Date) -lt $until) {
-            Start-Sleep -Seconds 2
-        }
-        if (!(Test-Path $marker)) { throw 'The recording task did not report a result.' }
-        $status = Get-Content $marker -Raw
-        if ($status.Trim() -ne 'OK') { throw $status }
-    } finally {
-        Unregister-ScheduledTask -TaskName $taskName -Confirm:$false -ErrorAction SilentlyContinue
-    }
-    exit
-}
-
+# Only record on the throwaway test desktop, never on a contributor's PC.
+$root = Split-Path $PSScriptRoot -Parent
+$outDir = Join-Path $root 'qa/results'
+if (!$Interactive -or !(Test-Path "$outDir/hosted.txt")) { throw 'Use the hosted media job.' }
+$Installer = "$root/site/public/windows/Strider_1.0.0_x64-setup.exe"
+$FFmpegPath = (Get-Content "$root/qa/ffmpeg.txt" -Raw).Trim()
+$env:STRIDER_HOME = Join-Path $env:TEMP "StriderCapture-$PID"
+New-Item -ItemType Directory $env:STRIDER_HOME | Out-Null
+'{"tourDone":true,"hintShown":true}' | Set-Content "$env:STRIDER_HOME/settings.json" -Encoding ascii
 $marker = Join-Path $outDir 'recording-status.txt'
 try {
     $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
@@ -93,9 +80,11 @@ public static class DemoDesktop {
 }
 '@
     $installerPath = (Resolve-Path $Installer).Path
-    $install = Start-Process -FilePath $installerPath -ArgumentList '/S' -Wait -PassThru
-    if ($install.ExitCode -ne 0) { throw "NSIS install failed: $($install.ExitCode)" }
-    $exe = Join-Path $env:LOCALAPPDATA 'Strider\strider-app.exe'
+    $expected = ((Get-Content "$root/site/public/windows/SHA256SUMS.txt" -Raw) -split '\s+')[0]
+    if ((Get-FileHash $installerPath).Hash -ne $expected) { throw 'Installer mismatch' }
+    $install = Start-Process -FilePath $installerPath -ArgumentList '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART' -Wait -PassThru
+    if ($install.ExitCode -ne 0) { throw "Strider install failed: $($install.ExitCode)" }
+    $exe = Join-Path $env:LOCALAPPDATA 'Programs\Strider\strider-app.exe'
     if (!(Test-Path $exe)) { throw 'Strider was not installed at its expected path.' }
     $ffmpeg = (Resolve-Path $FFmpegPath).Path
     $area = [Windows.Forms.Screen]::PrimaryScreen.WorkingArea

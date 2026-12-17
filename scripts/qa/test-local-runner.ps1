@@ -1,4 +1,4 @@
-param([string]$Suite='local',[switch]$Interactive)
+param([ValidateSet('local','media')][string]$Suite='local',[switch]$Interactive)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
 $log = "$root/qa/results"
@@ -8,7 +8,7 @@ if (!$Interactive) {
     New-Item -Type Directory $log -Force | Out-Null
     'Hosted CI' | Set-Content "$log/hosted.txt"
     $task = "StriderLocalRunner-$PID"
-    $action = New-ScheduledTaskAction -Execute "$PSHOME/powershell.exe" -Argument ('-NoProfile -NonInteractive -WindowStyle Hidden -File "' + $PSCommandPath + '" -Interactive')
+    $action = New-ScheduledTaskAction -Execute "$PSHOME/powershell.exe" -Argument ('-NoProfile -NonInteractive -WindowStyle Hidden -File "' + $PSCommandPath + '" -Interactive -Suite ' + $Suite)
     $who = New-ScheduledTaskPrincipal -UserId $env:USERNAME -LogonType Interactive -RunLevel Limited
     try {
         Register-ScheduledTask -TaskName $task -Action $action -Principal $who | Out-Null
@@ -25,6 +25,12 @@ if (!$Interactive) {
 try {
     . "$root/scripts/qa/standard-user.ps1"
     if (Invoke-StandardDesktop $root $PSCommandPath $Suite) { return }
+    if ($Suite -eq 'media') {
+        & "$root/scripts/record-workspace.ps1" -Interactive
+        if ((Get-Content "$log/recording-status.txt" -Raw).Trim() -ne 'OK') { throw 'Incomplete capture' }
+        'PASS' | Set-Content $result
+        return
+    }
     $previous = "$root/qa/old/Strider_1.0.0_x64-setup.exe"
     if ((Get-FileHash $previous).Hash -ne '9d315ae13a42b59212497c0e9deaf08c402e09e1718d2c421952fbe065dbcc34') { throw 'Unknown previous build' }
     if (Test-Path "$env:LOCALAPPDATA/Programs/Strider") { throw 'Expected a fresh test desktop' }
