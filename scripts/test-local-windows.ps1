@@ -133,7 +133,7 @@ $upgraded = $false
 try {
     Invoke-Installer $installer upgrade ($opts + ' /STRIDERUPDATE=1')
     Confirm-Binary $exe $payload
-    if (!(Select-String "$work\upgrade.log" -SimpleMatch 'Strider update health check passed.' -Quiet)) { throw 'Missing health check' }
+    if (!(Select-String -LiteralPath "$work\upgrade.log" -SimpleMatch -Pattern 'Strider update health check passed.' -Quiet)) { throw 'Missing health check' }
     $upgraded = $true
     Wait-ForCondition { @(Get-StriderProcesses).Count -eq 0 } 'Background probe did not shut down'
     Confirm-Profile
@@ -150,14 +150,14 @@ try {
     Wait-ForCondition { [StriderProbeWindow]::Settings($tray.Id) -ne [IntPtr]::Zero } 'Settings did not open'
     Start-Sleep -Seconds 2
     $hwnd = [StriderProbeWindow]::Settings($tray.Id)
-    if (!$hwnd.ToInt64() -or ![StriderProbeWindow]::PostMessageW($hwnd,16,[IntPtr]::Zero,[IntPtr]::Zero)) { throw 'Could not close Settings' }
+    if ($hwnd -eq [IntPtr]::Zero -or ![StriderProbeWindow]::PostMessageW($hwnd,16,[IntPtr]::Zero,[IntPtr]::Zero)) { throw 'Could not close Settings' }
     Wait-ForCondition { [StriderProbeWindow]::Settings($tray.Id) -eq [IntPtr]::Zero } 'Settings still visible'
     Start-Sleep -Seconds 2
     if ($tray.HasExited -or @(Get-StriderProcesses).Count -ne 1) { throw 'Expected one background tray' }
     Write-Output 'PASS closed Settings with a single tray left running'
     $save = Start-Process $exe -ArgumentList '--layout-save MonitorProbe' -PassThru
     if (!$save.WaitForExit(15000)) { throw 'Layout handoff timeout' }
-    Wait-ForCondition { (Test-Path "$isolated\layouts\monitorprobe.json") -and (Select-String "$isolated\layouts\monitorprobe.json" -SimpleMatch 'StriderMonitorProbe.exe' -Quiet) } 'Probe not in layout. Check trial or activation and window eligibility.'
+    Wait-ForCondition { (Test-Path "$isolated\layouts\monitorprobe.json") -and (Select-String -LiteralPath "$isolated\layouts\monitorprobe.json" -SimpleMatch -Pattern 'StriderMonitorProbe.exe' -Quiet) } 'Probe not in layout. Check trial or activation and window eligibility.'
     Write-Output 'PASS Strider managed the test window'
     if ($displays.Count -gt 1) {
         $first = [Windows.Forms.Screen]::FromHandle($handle).DeviceName

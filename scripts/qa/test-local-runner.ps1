@@ -33,7 +33,7 @@ try {
     Start-Process "$env:LOCALAPPDATA/Programs/Strider/strider-app.exe" -ArgumentList '--settings'
     Start-Sleep 5
     & "$root/scripts/test-local-windows.ps1" -Exercise | Out-File "$log/local.txt" -Encoding utf8
-    if (!(Select-String "$log/local.txt" -SimpleMatch 'COMPLETE Strider' -Quiet)) { throw 'Incomplete local test' }
+    if (!(Select-String -LiteralPath "$log/local.txt" -SimpleMatch -Pattern 'COMPLETE Strider' -Quiet)) { throw 'Incomplete local test' }
     'PASS' | Set-Content $result
 } catch {
     "$($_.Exception.Message) $($_.ScriptStackTrace)" | Set-Content $result
