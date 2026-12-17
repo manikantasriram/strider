@@ -134,12 +134,19 @@ public static class DemoDesktop {
         if ($first.Left -eq $before.Left -and $first.Right -eq $before.Right) {
             throw 'Strider did not arrange the editor before recording.'
         }
-        $record = Start-Process -FilePath $ffmpeg -NoNewWindow -PassThru -ArgumentList @(
+        $record = New-Object Diagnostics.Process
+        $record.StartInfo.FileName = $ffmpeg
+        $record.StartInfo.UseShellExecute = $false
+        $record.StartInfo.CreateNoWindow = $true
+        $record.StartInfo.RedirectStandardError = $true
+        $record.StartInfo.Arguments = @(
             '-hide_banner','-loglevel','error','-y','-f','gdigrab','-draw_mouse','0','-framerate','24',
             '-offset_x', $area.X, '-offset_y', $area.Y, '-video_size', "$($area.Width)x$($area.Height)",
             '-i','desktop','-t','18','-vf','scale=960:540:force_original_aspect_ratio=decrease,pad=960:540:(ow-iw)/2:(oh-ih)/2:color=0x101c27',
             '-an','-c:v','libx264','-crf','23','-preset','fast','-pix_fmt','yuv420p','-movflags','+faststart', ('"' + $video + '"')
-        )
+        ) -join ' '
+        if (!$record.Start()) { throw 'Could not start the video encoder' }
+        $diagnostics = $record.StandardError.ReadToEndAsync()
         $children.Add($record)
         Start-Sleep -Seconds 4
         $terminal = Show-Sample 2
@@ -159,9 +166,11 @@ public static class DemoDesktop {
         if (($grid.Bottom - $grid.Top) -ge ($strip.Bottom - $strip.Top)) {
             throw 'The editor did not resize into the Bento Grid.'
         }
-        if (!$record.WaitForExit(30000) -or $record.ExitCode -ne 0) { throw 'Windows desktop recording failed.' }
+        if (!$record.WaitForExit(45000)) { throw 'Video encoder timed out' }
+        if ($record.ExitCode -ne 0) { throw "Encoder exit $($record.ExitCode). $($diagnostics.Result)" }
         if ((Get-Item $video).Length -lt 100000) { throw 'The recording was unexpectedly small.' }
         & $ffmpeg -hide_banner -loglevel error -y -ss 2 -i $video -frames:v 1 -quality 88 (Join-Path $outDir 'strider-workspace.webp')
+        if ($LASTEXITCODE -ne 0) { throw 'Could not extract the strip preview.' }
         & $ffmpeg -hide_banner -loglevel error -y -ss 15 -i $video -frames:v 1 (Join-Path $outDir 'bento-proof.png')
         if ($LASTEXITCODE -ne 0) { throw 'Could not extract preview frames.' }
     } finally {

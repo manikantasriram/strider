@@ -136,10 +136,26 @@ try {
             if ((Test-Path $exe) -and (Get-FileHash $exe).Hash -eq $digest) { break }
         }
         if ((Get-FileHash $exe).Hash -ne $digest) { throw 'Upgrade did not replace the predecessor with the exact release' }
-        Start-Sleep -Seconds 8
-        $running = @(Get-Process strider-app -ErrorAction SilentlyContinue | Where-Object Path -eq $exe)
-        if ($Suite -eq 'restart' -and $running.Count -ne 1) { throw 'Manual restart did not keep a single instance' }
-        if ($Suite -eq 'automatic' -and $running.Count) { throw 'Install-on-quit left an app running' }
+        # Setup replaces the file before its 30-second health check finishes.
+        # Require setup to exit and the requested restart policy to stay stable.
+        $stable = 0
+        $lastId = 0
+        for ($i=0; $i -lt 110; $i++) {
+            Start-Sleep -Milliseconds 500
+            $setup = @(Get-Process -Name 'Strider-*' -ErrorAction SilentlyContinue | Where-Object {
+                $_.ProcessName -match '^Strider-[a-f0-9]{64}$'
+            })
+            $running = @(Get-Process strider-app -ErrorAction SilentlyContinue | Where-Object Path -eq $exe)
+            $ok = if ($Suite -eq 'restart') {
+                $running.Count -eq 1 -and $running[0].Responding -and $running[0].MainWindowHandle -ne [IntPtr]::Zero
+            } else { $running.Count -eq 0 }
+            $currentId = if ($running.Count) { $running[0].Id } else { 0 }
+            if (!$setup.Count -and $ok -and $lastId -eq $currentId) { $stable++ } else { $stable = 0 }
+            $lastId = $currentId
+            if ($stable -ge 10) { break }
+        }
+        if ($stable -lt 10) { throw "$Suite did not settle. Setup count $($setup.Count), app count $($running.Count), last PID $lastId" }
+        if ((Get-FileHash $exe).Hash -ne $digest) { throw 'Installer rolled back after replacing the file' }
         if ((Get-Content "$env:STRIDER_HOME/settings.json" -Raw | ConvertFrom-Json).innerGap -ne 13) { throw 'Settings changed' }
         'PASS executable restored to the exact published digest. Restart policy and preferences preserved.' | Add-Content $summary
     }
