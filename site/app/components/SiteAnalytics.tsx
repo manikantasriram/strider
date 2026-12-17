@@ -4,7 +4,7 @@ import { useEffect } from 'react';
 import { Analytics, type BeforeSendEvent } from '@vercel/analytics/next';
 import { SpeedInsights } from '@vercel/speed-insights/next';
 import { track } from '@vercel/analytics';
-import { CHECKOUT_URL } from '../site';
+import { CHECKOUT_URL, DOWNLOAD_URL } from '../site';
 
 function withoutQuery<T extends { url: string }>(event: T): T {
   const url = new URL(event.url);
@@ -14,7 +14,7 @@ function withoutQuery<T extends { url: string }>(event: T): T {
 }
 
 // Optional for projects with custom events enabled. Never send URLs or user input.
-function event(name: 'checkout_click' | 'demo_interaction') {
+function event(name: 'checkout_click' | 'demo_interaction' | 'trial_download_click') {
   if (process.env.NEXT_PUBLIC_ANALYTICS_EVENTS === '1') {
     try { track(name); } catch { /* Analytics must never block the download. */ }
   }
@@ -32,6 +32,7 @@ export function SiteAnalytics() {
       const link = e.target.closest('a');
       if (!link) return;
       const href = link.getAttribute('href');
+      if (href === DOWNLOAD_URL) event('trial_download_click');
       if (CHECKOUT_URL && href === CHECKOUT_URL) event('checkout_click');
     }
     document.addEventListener('click', click);

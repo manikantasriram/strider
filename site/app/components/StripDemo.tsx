@@ -769,7 +769,7 @@ export default function StripDemo() {
           <button type="button" onClick={() => cmd('focusLeft')} aria-label="Previous window">←</button>
           <button type="button" onClick={() => cmd('focusRight')} aria-label="Next window">→</button>
           <button type="button" onClick={() => cmd('open')} aria-label="Open another window">+ Window</button>
-          <button type="button" onClick={() => cmd('bento')}>Grid</button>
+          <button type="button" onClick={() => cmd(s.mode === 'bento' ? 'escape' : 'bento')} aria-pressed={s.mode === 'bento'}>{s.mode === 'bento' ? 'Strip' : 'Grid'}</button>
         </div>
       </div>
       <div
@@ -886,6 +886,8 @@ export default function StripDemo() {
         {s.say || 'Pick an app above, drag a title bar to reorder, or swipe across the desktop.'}
       </p>
 
+      <details className="more-tools">
+      <summary>More controls and shortcuts</summary>
       <div className="tools" role="group" aria-label="Demo controls">
         {TOOLS.map((grp) => (
           <div className="tgroup" key={grp.group} role="group" aria-label={grp.group}>
@@ -906,6 +908,7 @@ export default function StripDemo() {
           </div>
         ))}
       </div>
+      </details>
     </div>
   );
 }

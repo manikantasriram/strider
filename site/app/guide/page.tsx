@@ -28,7 +28,7 @@ export default function Guide() {
       </nav>
 
       <h2 id="install">1. Install</h2>
-      <p>Check the <a href="/install/">download availability</a> first. You need Windows 10 version 2004 or newer, or Windows 11, on an x64 PC with Microsoft Edge WebView2 Runtime. Run Setup and launch Strider from Start to begin the seven-day trial.</p>
+      <p>Check the <a href="/install/">download availability</a> first. You need Windows 10 version 2004 or newer, or Windows 11, on an x64 PC with Microsoft Edge WebView2 Runtime. The seven-day trial starts when you download the installer. Run Setup and launch Strider from Start.</p>
       <p>Close the old tray app before switching editions. Photoshop, Premiere Pro and After Effects have reported issues. <a href="/install/#compatibility">Read compatibility notes</a>.</p>
       <h2 id="strip">2. The strip</h2>
       <p>
@@ -129,7 +129,7 @@ export default function Guide() {
       </ul>
 
       <h2 id="store">10. Purchases and updates</h2>
-      <p>After seven days, tiling pauses until you enter your key in Settings → Licence. Dodo Payments emails your key after a one-time $12 purchase. Use Settings → About → Release notes to check for updates. To remove Strider, open Windows Settings → Apps → Installed apps and choose Uninstall. For help with an older installation, see <a href="/support/#uninstall">removal help</a> or email <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>.</p>
+      <p>After seven days, tiling pauses until you enter your key in Settings → Licence. Dodo Payments emails your key after a one-time $12 purchase. Use Settings → About → Updates → Check for updates. To install a pending update, choose Update and restart or quit from the tray with automatic installation enabled. <a href="/install/#updates">Review update settings</a>. To remove Strider, open Windows Settings → Apps → Installed apps and choose Uninstall. For help with an older installation, see <a href="/support/#uninstall">removal help</a> or email <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>.</p>
     </LegalPage>
   );
 }

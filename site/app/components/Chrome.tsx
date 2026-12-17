@@ -57,7 +57,7 @@ const FOOT: { title: string; links: [string, string][] }[] = [
     title: 'Product',
     links: [
       ['Install Strider', '/install/'],
-          ['Features', '/#features'],
+      ['Features', '/#features'],
       ['Release notes', '/release-notes/'],
     ],
   },
@@ -66,7 +66,7 @@ const FOOT: { title: string; links: [string, string][] }[] = [
     links: [
       ['User guide', '/guide/'],
       ['Keyboard shortcuts', '/shortcuts/'],
-          ['Support', '/support/'],
+      ['Support', '/support/'],
       ['Uninstall', '/support/#uninstall'],
     ],
   },
@@ -74,6 +74,7 @@ const FOOT: { title: string; links: [string, string][] }[] = [
     title: 'Company',
     links: [
       ['About', '/about/'],
+      ['Engineering', '/engineering/'],
       ['Privacy policy', '/privacy/'],
       ['Terms and refunds', '/terms/'],
     ],

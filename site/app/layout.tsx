@@ -12,7 +12,7 @@ import './launch.css';
 const dmSans = DM_Sans({ subsets: ['latin'], display: 'swap', variable: '--font-sans' });
 const mono = JetBrains_Mono({ subsets: ['latin'], display: 'swap', variable: '--font-mono', weight: ['400', '500'] });
 
-const title = 'Strider for Windows 11 & 10 | Scrolling Window Manager';
+const title = 'Strider | Scrolling Window Manager for Windows 11 & 10';
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
@@ -22,8 +22,9 @@ export const metadata: Metadata = {
   verification: { google: process.env.NEXT_PUBLIC_GSC_VERIFICATION || "fUTZGYZEQnm_M990WsXkmx_NhukeEbEzxTjY2Hjwcmk" },
   authors: [{ name: 'Manikanta Sriram', url: 'https://manikantasriram.vercel.app/' }],
   alternates: { canonical: '/' },
-  openGraph: { type: 'website', url: '/', siteName: 'Strider', title, description: DESCRIPTION, locale: 'en_US' },
-  twitter: { card: 'summary_large_image', title, description: DESCRIPTION },
+  creator: 'Manikanta Sriram',
+  openGraph: { type: 'website', siteName: 'Strider', title, description: DESCRIPTION, locale: 'en_US', images: [{ url: '/opengraph-image', width: 1200, height: 630, alt: 'Strider scrolling window manager for Windows' }] },
+  twitter: { card: 'summary_large_image', images: ['/opengraph-image'] },
   robots: { index: true, follow: true },
   category: 'technology',
 };

@@ -21,16 +21,13 @@ export default function About() {
       <h2>Why it exists</h2>
       <p>
         Most tiling window managers give every window a slice of one screen, so each new app makes the others smaller. Scrolling window managers such
-        as PaperWM and niri on Linux solved that by laying windows out on a strip that never runs out of room. Windows had nothing like it that
-        behaved like a normal Windows app, with a settings window instead of a config file and nothing to set up before it is useful. Strider was
-        built to be that app.
+        as PaperWM and niri on Linux solved that by laying windows out on a strip that never runs out of room. Strider brings that idea to Windows with a visual settings panel and a keyboard-first workflow.
       </p>
 
       <h2>The principles it is built on</h2>
       <ul>
         <li>
-          <strong>Your windows always come back.</strong> Quitting, a crash or a force-quit all put every window back where it was. A window manager
-          should never leave you hunting for a window.
+          <strong>Recover your windows.</strong> Quit to restore positions or use the tray recovery command to bring off-screen windows back.
         </li>
         <li>
           <strong>Nothing hidden inside your apps.</strong> Strider is written in Rust and uses documented Windows APIs only. It injects nothing into
@@ -48,7 +45,7 @@ export default function About() {
           <strong>Fast and light.</strong> The settings window releases its web view when closed. Windows glide in time with your display.
         </li>
         <li>
-          <strong>Tested on real windows.</strong> Every release goes through a full test round on real apps before it ships.
+          <strong>Tested on real windows.</strong> See the <a href="/engineering/">Build 1 engineering notes</a> for test coverage and limitations.
         </li>
       </ul>
 
@@ -56,8 +53,7 @@ export default function About() {
       <p>Strider 1.0 is a one-time purchase through Dodo Payments. <a href="/install/">Check release status, requirements and compatibility</a> before buying.</p>
       <h2>Who makes it</h2>
       <p>
-        Strider is designed and built by <a href={AUTHOR_URL}>{AUTHOR}</a>, an independent developer. There is no team of support agents: questions,
-        bug reports and ideas go straight to the person who writes the code, at <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>.
+        Strider is designed and built by <a href={AUTHOR_URL}>{AUTHOR}</a>, an independent developer. Send questions, bug reports and ideas directly to <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>.
       </p>
       <p>Strider is not affiliated with Microsoft. Windows is a trademark of Microsoft Corporation.</p>
     </LegalPage>

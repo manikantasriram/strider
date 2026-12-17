@@ -20,7 +20,7 @@ export function resolveCheckoutUrl(enabled: string | undefined, siteUrl: string)
 
 // The static download and checkout are independent. Disable checkout explicitly for maintenance.
 export const DOWNLOAD_URL = '/windows/Strider_1.0.0_x64-setup.exe';
-export const INSTALLER_SHA256 = 'e988a2a80c3c22047a4a11d2ca51ec5dcc6620127ec57edb6e5f47d266455efb';
+export const INSTALLER_SHA256 = '1cf6ac8171c79da59d27afcac860ad5ba9ed4d3d7bdb2a9862851c5d01547dc6';
 export const CHECKOUT_URL = resolveCheckoutUrl(process.env.NEXT_PUBLIC_DODO_SALES_LIVE ?? "true", SITE_URL);
 export const PURCHASE_URL = CHECKOUT_URL || '/install/';
 
@@ -34,4 +34,4 @@ export const REPO_URL = 'https://github.com/manikantasriram/strider';
 
 export const TAGLINE = 'One screen. More room.';
 export const DESCRIPTION =
-  'Strider is a scrolling window manager for Windows 10 and 11. Pair apps, automate saved layouts and restore workspaces when you reconnect a display.';
+  'Arrange apps on a scrolling desktop for Windows 10 and 11. Split your screen, save window layouts and switch with shortcuts. Try Strider free for 7 days.';

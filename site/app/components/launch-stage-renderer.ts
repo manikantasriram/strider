@@ -1,4 +1,5 @@
 import { gsap } from 'gsap';
+import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
@@ -42,7 +43,9 @@ export async function createStage(node: HTMLElement, initial: Mode, onLost: () =
   camera.lookAt(0, .04, 0);
 
   const rig = new THREE.Group();
-  scene.add(rig, new THREE.AmbientLight(0xd7ccff, 2));
+  const dolly = new THREE.Group();
+  dolly.add(rig);
+  scene.add(dolly, new THREE.AmbientLight(0xd7ccff, 2));
   const key = new THREE.DirectionalLight(0xf3eaff, 3.1);
   key.position.set(-2, 3, 6);
   scene.add(key);
@@ -119,7 +122,27 @@ export async function createStage(node: HTMLElement, initial: Mode, onLost: () =
     renderer.setSize(width, height, false);
     render();
   }
+  // Scroll sets the camera-relative angle. Pointer tilt and layout transitions
+  // operate on separate child groups, so gestures never fight the scroll tween.
+  gsap.registerPlugin(ScrollTrigger);
+  const travel = { phase: 0 };
+  const entrance = gsap.to(travel, {
+    phase: 1, ease: 'none',
+    scrollTrigger: { trigger: node, start: 'top bottom', end: 'bottom top', scrub: .32 },
+    onUpdate() {
+      const distance = travel.phase - .5;
+      dolly.rotation.y = .68 * distance;
+      dolly.rotation.x = -.25 * distance;
+      dolly.position.z = -4 * distance * distance;
+      render();
+    },
+  });
+  function stopScroll() {
+    entrance.scrollTrigger?.kill();
+    entrance.kill();
+  }
   function lost(event: Event) {
+    stopScroll();
     event.preventDefault();
     transition?.kill();
     tiltX.tween.kill();
@@ -138,6 +161,7 @@ export async function createStage(node: HTMLElement, initial: Mode, onLost: () =
   return {
     show,
     dispose() {
+      stopScroll();
       transition?.kill();
       tiltX.tween.kill();
       tiltY.tween.kill();

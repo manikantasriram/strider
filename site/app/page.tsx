@@ -1,6 +1,6 @@
 import Image from 'next/image';
-import { Play, ArrowUpRight, Columns3, Grid2X2, Keyboard, Layers, ShieldCheck } from 'lucide-react';
-import { Footer, Header } from './components/Chrome';
+import { ArrowDown, ArrowUpRight, Columns3, Grid2X2, Keyboard, Layers, ShieldCheck } from 'lucide-react';
+import { Footer, Logo } from './components/Chrome';
 import { DownloadButtons } from './components/GetButtons';
 import ProductSchema, { productFaq } from './components/ProductSchema';
 import Keys from './components/Keys';
@@ -11,9 +11,9 @@ import LaunchStage from './components/LaunchStage';
 import StripDemo from './components/StripDemo';
 import StriderPricing from './components/StriderPricing';
 import { PRICE, SUPPORT_EMAIL } from './site';
+import SectionNav from './components/SectionNav';
 import './direct.css';
-
-const highlights = ['Scrolling strip', 'Quick Pair', 'Bento Grid', 'Focus mode', 'Custom zones', 'Keyboard shortcuts', 'Saved workspaces', 'Display profiles', 'Timed pauses', 'Appearance presets'];
+import './product.css';
 
 const shortcuts = [
   ['Move between windows', 'CapsLock+→'],
@@ -24,37 +24,48 @@ const shortcuts = [
 export default function Home() {
   return (
     <>
-      <Header />
-      <main id="main" className="launch-home">
+      <main id="main" className="launch-home product">
         <ProductSchema />
-        <section className="launch-hero" aria-labelledby="hero-title">
-          <div className="wrap launch-wrap launch-intro">
-            <ProductMark />
-            <h1 id="hero-title">More windows.<br /> <em>Less Alt+Tab.</em></h1>
-            <p className="launch-subtitle">Strider is a scrolling window manager for Windows. Keep your editor wide, your browser beside it and your notes one swipe away.</p>
-            <div className="launch-buttons">
+        <div className="product-rail">
+          <header>
+            <a href="/" className="brand"><Logo />Strider</a>
+            <a className="version" href="/release-notes/">1.0 · Build 1 <ArrowUpRight size={14} aria-hidden /></a>
+          </header>
+          <div className="art"><ProductMark /></div>
+          <div className="pitch">
+            <h1>A scrolling window manager <em>for Windows.</em></h1>
+            <p>Keep your editor wide, your browser beside it and every other app one swipe away. Strider gives your desktop room to grow.</p>
+            <div className="purchase-row">
               <DownloadButtons />
-              <a className="btn launch-secondary" href="#demo"><Play size={16} aria-hidden /> Try the demo</a>
+              <a href="#pricing" className="btn buy-link">Buy for ${PRICE}</a>
             </div>
-            <p className="launch-meta">Free for 7 days · No card · ${PRICE} once<span className="meta-divider"> · </span><a href="/install/#compatibility" aria-label="Check compatibility">Windows 10 &amp; 11 (x64)</a></p>
+            <p className="fine-print">Free for 7 days from download · No card required</p>
           </div>
-        </section>
-        <section className="wrap launch-wrap launch-demo" id="demo" aria-label="Try Strider in your browser">
-          <div className="launch-demo-frame"><StripDemo /></div>
-        </section>
-        <div className="feature-ribbon" aria-hidden="true">
-          <div>{[...highlights,...highlights].map((feature, i) => <span key={i}>{feature}</span>)}</div>
+          <div className="rail-links">
+            <a href="/install/">Windows 10 &amp; 11 · x64 · 4.58 MB</a>
+            <a href="#demo" className="mobile-demo">Try the demo <ArrowDown size={14} aria-hidden /></a>
+            <a href="/guide/" className="desk-guide">User guide <ArrowUpRight size={14} aria-hidden /></a>
+          </div>
         </div>
-        <section className="wrap launch-wrap launch-section compare-strip" aria-labelledby="compare-title">
+        <div className="chapters">
+          <SectionNav />
+          <section className="wrap launch-wrap launch-section launch-demo" id="demo" aria-labelledby="demo-heading">
+            <div className="chapter-label">Interactive demo</div>
+            <h2 id="demo-heading">Open more. Keep your space.</h2>
+            <p className="lead">Open a terminal next to your code. Your editor keeps its width. Move along the strip with the arrows, or choose Grid to see every window at once.</p>
+            <div className="launch-demo-frame"><StripDemo /></div>
+            <div className="demo-notes"><span>Built with Rust and Win32</span><a href="/engineering/">Inside Strider <ArrowUpRight size={15} aria-hidden /></a></div>
+          </section>
+        <section className="wrap launch-wrap launch-section compare-strip" id="compare" aria-labelledby="compare-title">
           <div className="launch-heading">
-            <h2 id="compare-title">Open one more app.</h2>
-            <p>Your browser and notes fit side by side. Now add email, a terminal and a chat. Watch what happens to the space you have left.</p>
+            <h2 id="compare-title">What happens to the fifth window?</h2>
+            <p>Add two more apps below. Watch how much of a document you can still read in each layout.</p>
           </div>
           <Versus />
         </section>
         <section className="wrap launch-wrap layout-preview launch-section lesson" id="keys" aria-labelledby="keys-title">
           <div>
-            <h2 id="keys-title">Find your place without the mouse.</h2>
+            <h2 id="keys-title">Switch apps without losing your place.</h2>
             <p>Writing with a browser open? Hold <Keys combo="CapsLock" /> and tap an arrow to check a source. Tap the opposite arrow to go straight back to your draft.</p>
             <p>Lost a window? Press <Keys combo="CapsLock+Space" /> and start typing its name.</p>
             <a href="/shortcuts/">Explore shortcuts <ArrowUpRight size={16} aria-hidden /></a>
@@ -63,7 +74,7 @@ export default function Home() {
         </section>
         <section className="wrap launch-wrap layout-preview launch-section modes" id="layouts" aria-labelledby="layouts-title">
           <div>
-            <h2 id="layouts-title">From a close-up to the big picture.</h2>
+            <h2 id="layouts-title">One desktop, three ways to work.</h2>
             <p>Scroll while you work. Pair a spreadsheet with a report to check the numbers. When it’s time to share your screen, switch to Bento Grid to see everything at once.</p>
             <a href="/guide/">Set up your first layout <ArrowUpRight size={16} aria-hidden /></a>
           </div>
@@ -72,7 +83,7 @@ export default function Home() {
 
         <section className="wrap launch-wrap launch-section launch-features" id="features" aria-labelledby="features-title">
           <div className="launch-heading">
-            <h2 id="features-title">Set up once. Pick up where you left off.</h2>
+            <h2 id="features-title">Back at your desk in one shortcut.</h2>
             <p>Save the apps you use together as a workspace. Strider can bring them back into place when you start work or plug in a monitor.</p>
           </div>
           <div className="launch-bento">
@@ -80,7 +91,7 @@ export default function Home() {
               <div className="launch-tile-copy">
                 <Grid2X2 size={23} aria-hidden />
                 <h3>Quick Pair</h3>
-                <p>Choose two windows and drag the divider. Give your code two thirds of the screen and keep the preview in the rest.</p>
+                <p>Choose two windows and adjust the split. Give your code two thirds of the screen and keep the preview in the rest.</p>
               </div>
               <div className="launch-tile-media">
                 <Image src="/media/home.webp" width={1440} height={900} alt="Strider Home showing two selected apps and the width control" />
@@ -137,12 +148,26 @@ export default function Home() {
           </div>
         </section>
 
+        <section className="wrap launch-wrap launch-section guides" aria-labelledby="guides-title">
+          <div className="chapter-label">Field guide</div>
+          <h2 id="guides-title">Start with your workday.</h2>
+          <div className="topics">
+            {[
+              ['Split screen on Windows', '/guides/split-screen-windows/'],
+              ['Save a layout for your second monitor', '/guides/save-window-layouts/'],
+              ['Compare Strider and FancyZones', '/vs/fancyzones-alternative/'],
+              ['Find a Windows alternative to niri', '/vs/niri-for-windows/'],
+              ['Check which Windows apps work', '/install/#compatibility'],
+              ['See the latest changes', '/release-notes/'],
+            ].map(([title, url]) => <a key={url} href={url}>{title}<ArrowUpRight size={17} aria-hidden /></a>)}
+          </div>
+        </section>
         <section id="pricing" className="launch-pricing" aria-labelledby="pricing-title">
           <div className="wrap launch-wrap launch-section">
             <div className="launch-heading">
               <div>
-                <h2 id="pricing-title">Try it for a week.</h2>
-                <p>Use every feature for seven days. If it fits the way you work, pay once for one PC.</p>
+                <h2 id="pricing-title">Seven days free. Then $12 once.</h2>
+                <p>Try Strider with the apps you rely on. Keep your setup on one PC with a single purchase. No subscription or automatic charge.</p>
               </div>
               <p className="launch-local"><ShieldCheck size={19} aria-hidden /> Layouts stay on your PC.</p>
             </div>
@@ -161,13 +186,14 @@ export default function Home() {
           </div>
         </section>
         <section className="wrap launch-wrap launch-section closing" aria-labelledby="closing-title">
-          <h2 id="closing-title">Try it with your own apps.</h2>
+          <h2 id="closing-title">Give your next window more room.</h2>
           <p>Open two windows you use every day. Pair them, adjust the split and save your first workspace.</p>
           <DownloadButtons />
           <a href="/install/">Installation guide and checksum</a>
         </section>
+        <Footer />
+        </div>
       </main>
-      <Footer />
     </>
   );
 }

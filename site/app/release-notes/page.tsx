@@ -1,9 +1,18 @@
 import { LegalPage } from '../components/Chrome';
-export const metadata = { title:'Strider 1.0 release notes', description:'Learn about direct Windows installer, app triggers, adaptive widths and linked monitors.', alternates:{canonical:'/release-notes/'} };
+export const metadata = { title:'Strider 1.0 release notes', description:'See Strider 1.0 Build 1 changes for Windows, including automatic updates, recovery after a failed upgrade, tray removal and trial timing.', alternates:{canonical:'/release-notes/'} };
 export default function ReleaseNotes() {
   return <LegalPage title="What’s new in Strider">
-    <h2>1.0 · Windows release</h2>
-    <p>Strider 1.0 includes the workspace features from earlier releases, a tighter settings layout for large displays and a per-user Windows installer. The seven-day trial starts at first launch. Dodo Payments supplies licence keys.</p>
+    <h2>1.0 · Build 1 · 17 December 2026</h2>
+    <p>The <a href="/install/">Windows x64 installer</a> includes automatic updates. Earlier direct installations without an Updates section need this installer once. The seven-day trial starts at download. Dodo Payments supplies licence keys.</p>
+    <h3>Updates and recovery</h3>
+    <ul>
+      <li>Check for updates from Settings → About. Automatic checks run at startup and every six hours.</li>
+      <li>Strider verifies each update signature and installer checksum. Setup keeps the previous executable and attempts to restore it if the new build fails its startup check.</li>
+      <li>Installed apps and Control Panel can ask the tray process to exit, even after Settings has closed.</li>
+    </ul>
+    <p>Build 1 has no Windows publisher certificate. <a href="/install/#updates">Read the installation and update guide</a>.</p>
+    <h3>Layouts and controls</h3>
+    <p>Build a workspace around the apps you use every day.</p>
     <ul>
       <li>Save up to 12 custom presets or pause tiling for a meeting with automatic resume after 15, 30 or 60 minutes.</li>
       <li>Settings cards flow independently on wide screens. Quit Strider from General to exit the tray as well.</li>

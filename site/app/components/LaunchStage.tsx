@@ -51,9 +51,17 @@ export default function LaunchStage() {
       });
     }
 
-    applyPreference();
-    preference.addEventListener('change', applyPreference);
+    // The 3D layout preview sits below the demo. Defer its GPU context until it is near view.
+    if (!('IntersectionObserver' in window) || (navigator as Navigator & {connection?: {saveData?: boolean}}).connection?.saveData) return;
+    const near = new IntersectionObserver(([entry]) => {
+      if (!entry.isIntersecting) return;
+      near.disconnect();
+      applyPreference();
+      preference.addEventListener('change', applyPreference);
+    }, { rootMargin: '360px' });
+    near.observe(node);
     return () => {
+      near.disconnect();
       generation++;
       preference.removeEventListener('change', applyPreference);
       stage.current?.dispose();
@@ -68,7 +76,7 @@ export default function LaunchStage() {
         <div className="launch-stage-fallback" aria-hidden="true">
           <Image className="launch-stage-back" src="/media/displays.webp" alt="" width={1440} height={900} />
           <Image className="launch-stage-side" src="/media/workspaces.webp" alt="" width={960} height={720} />
-          <Image className="launch-stage-main" src="/media/home.webp" alt="" width={1440} height={900} preload />
+          <Image className="launch-stage-main" src="/media/home.webp" alt="" width={1440} height={900} />
         </div>
         <div ref={view} className="launch-stage-canvas" aria-hidden="true" />
       </div>
