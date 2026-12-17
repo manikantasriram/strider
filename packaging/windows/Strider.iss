@@ -127,7 +127,7 @@ begin
     Result := 'No previous installation found.'
   else if RegKeyExists(HKCU, LegacyUninstall) or RegKeyExists(HKLM32, LegacyUninstall) or
      RegKeyExists(HKLM64, LegacyUninstall) then
-    Result := 'Remove your previous Strider from Installed apps before installing 1.0. Open striderwm.vercel.app/support/#uninstall for the 2.0.9 permissions fix.'
+    Result := 'Remove your previous Strider from Installed apps before installing 1.0. Open striderwm.vercel.app/support/#uninstall for removal help.'
   else if not StopInstalledStrider then
     Result := 'Windows cannot replace strider-app.exe. Check file permissions or close the program holding it, then retry.'
   else if Updating and not CopyFile(ExpandConstant('{app}\strider-app.exe'), ExpandConstant('{tmp}\previous.exe'), False) then
