@@ -1,0 +1,61 @@
+name: Strider Windows recovery and stability
+on:
+  push:
+    branches: [develop]
+    paths: ['.github/workflows/windows-runtime.yml', 'scripts/test-runtime.ps1']
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: Successful Windows build run ID
+        required: true
+        type: string
+      sha256:
+        description: Expected installer SHA256
+        required: true
+        type: string
+permissions:
+  contents: read
+  actions: read
+jobs:
+  runtime:
+    runs-on: windows-latest
+    timeout-minutes: 18
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [recovery, stability]
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: strider-windows-x64
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.run_id || '49901224740' }}
+          path: qa/installer
+      - name: Check release bytes and prepare failure fixture
+        env:
+          EXPECTED: ${{ inputs.sha256 || '1cf6ac8171c79da59d27afcac860ad5ba9ed4d3d7bdb2a9862851c5d01547dc6' }}
+        shell: powershell
+        run: |
+          $file = 'qa/installer/Strider_1.0.0_x64-setup.exe'
+          if ((Get-FileHash $file).Hash -ne $env:EXPECTED) { throw 'Installer digest mismatch.' }
+          Write-Host "Installer Authenticode status $((Get-AuthenticodeSignature $file).Status)"
+          if ('${{ matrix.suite }}' -eq 'recovery') {
+            New-Item -ItemType Directory -Path target/release -Force | Out-Null
+            # This disposable executable cannot send UpdateReady. Never publish it.
+            Add-Type -TypeDefinition 'public static class FailedStart { public static int Main() { return 17; } }' -OutputType WindowsApplication -OutputAssembly "$PWD/target/release/strider-app.exe"
+            $iscc = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6/ISCC.exe'
+            & $iscc 'packaging/windows/Strider.iss'
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+      - name: Exercise installed release on interactive desktop
+        shell: powershell
+        run: ./scripts/test-runtime.ps1 -Suite ${{ matrix.suite }}
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: windows-${{ matrix.suite }}-evidence
+          path: qa/results/
+          retention-days: 7
