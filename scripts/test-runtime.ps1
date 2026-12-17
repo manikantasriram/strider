@@ -10,6 +10,7 @@ if (!$Interactive) {
         throw 'Only run on a disposable hosted Windows desktop.'
     }
     New-Item -ItemType Directory -Path $log | Out-Null
+    "Disposable runner" | Set-Content "$log/hosted.txt"
     $task = "StriderQA-$PID"
     $taskArgs = '-NoProfile -NonInteractive -File "' + $PSCommandPath + '" -Suite ' + $Suite + ' -Interactive'
     $action = New-ScheduledTaskAction -Execute (Join-Path $env:SystemRoot 'System32/WindowsPowerShell/v1.0/powershell.exe') -Argument $taskArgs
@@ -38,6 +39,13 @@ if (!$Interactive) {
 }
 
 if (!(Test-Path $log) -or (Test-Path $result)) { throw 'Expected a clean hosted test directory.' }
+try {
+    . "$root/scripts/qa/standard-user.ps1"
+    if ($Suite -eq 'upgrade' -and (Invoke-StandardDesktop $root $PSCommandPath $Suite)) { return }
+} catch {
+    "$($_.Exception.Message) at $($_.InvocationInfo.ScriptLineNumber)" | Set-Content $result
+    throw
+}
 $folder = Join-Path $env:LOCALAPPDATA 'Programs/Strider'
 $exe = Join-Path $folder 'strider-app.exe'
 $entry = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\app.strider.wm_is1'

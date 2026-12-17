@@ -10,6 +10,7 @@ if (!$Interactive) {
         throw 'Only run on a disposable hosted Windows desktop.'
     }
     New-Item -ItemType Directory -Path $log | Out-Null
+    "Disposable runner" | Set-Content "$log/hosted.txt"
     $task = "StriderQA-$PID"
     $taskArgs = '-NoProfile -NonInteractive -File "' + $PSCommandPath + '" -Suite ' + $Suite + ' -Interactive'
     $action = New-ScheduledTaskAction -Execute (Join-Path $env:SystemRoot 'System32/WindowsPowerShell/v1.0/powershell.exe') -Argument $taskArgs
@@ -38,6 +39,13 @@ if (!$Interactive) {
 }
 
 if (!(Test-Path $log) -or (Test-Path $result)) { throw 'Expected a clean hosted test directory.' }
+try {
+    . "$root/scripts/qa/standard-user.ps1"
+    if ((Invoke-StandardDesktop $root $PSCommandPath $Suite)) { return }
+} catch {
+    "$($_.Exception.Message) at $($_.InvocationInfo.ScriptLineNumber)" | Set-Content $result
+    throw
+}
 $folder = Join-Path $env:LOCALAPPDATA 'Programs/Strider'
 $exe = Join-Path $folder 'strider-app.exe'
 $entry = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\app.strider.wm_is1'
@@ -85,16 +93,12 @@ try {
     $app.StartInfo.UseShellExecute = $false
     $app.StartInfo.WorkingDirectory = $folder
     $app.StartInfo.Arguments = '--settings --page windows'
-    # Use the documented per-executable WebView2 setting on this disposable VM.
-    $argsKey = 'HKCU:\Software\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments'
-    New-Item $argsKey -Force | Out-Null
-    New-ItemProperty $argsKey -Name 'strider-app.exe' -Value $browserArgs -PropertyType String -Force | Out-Null
+    $app.StartInfo.EnvironmentVariables['WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS'] = $browserArgs
     $app.StartInfo.EnvironmentVariables['WEBVIEW2_USER_DATA_FOLDER'] = "$env:STRIDER_HOME/Webview"
     $app.StartInfo.EnvironmentVariables['STRIDER_QA_FIXTURE'] = $env:STRIDER_QA_FIXTURE
     $app.StartInfo.EnvironmentVariables['STRIDER_HOME'] = $env:STRIDER_HOME
     if (!$app.Start()) { throw 'Could not start Settings' }
     Start-Sleep -Seconds 5
-    Remove-ItemProperty $argsKey -Name 'strider-app.exe'
     if ($app.HasExited) { throw "Unexpected exit: $($app.ExitCode)" }
     $views = Get-CimInstance Win32_Process -Filter "Name='msedgewebview2.exe'"
     "WebView2 port $port active: $([bool]($views.CommandLine -match "remote-debugging-port=$port")), window $($app.MainWindowTitle)" | Set-Content "$log/host.txt"
