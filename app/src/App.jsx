@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react'
-import { AnimatePresence, MotionConfig, motion } from 'motion/react'
+import { AnimatePresence, MotionConfig, motion, useReducedMotion } from 'motion/react'
 import {
   House, Layers, Settings2, Workflow, EyeOff, Focus, ArrowUpRight, AlignCenter, AppWindow, ArrowLeft, ArrowRight, Columns2, Info, KeyRound, Keyboard, LayoutDashboard, ListChecks,
   Mail, Maximize2, Monitor, MonitorUp, Palette, PanelLeft, PanelRight, PanelsTopLeft, Pin, RefreshCw, Search,
@@ -90,6 +90,7 @@ if (isTauri) document.documentElement.classList.add('mica')
 const MODS = ['Ctrl', 'Win', 'Alt', 'Shift']
 
 export default function App() {
+  const reduced = useReducedMotion()
   const [narrow, setNarrow] = useState(() => window.innerWidth < 760)
   const [expanded, setExpanded] = useState(false)
   const [collapsed, setCollapsed] = useState(false)
@@ -275,7 +276,7 @@ export default function App() {
             {(i === 0 || i === 3) && <div className="nav-group">{i === 0 ? 'Workspace' : 'Preferences'}</div>}
             <button disabled={locked && id !== "general"} aria-label={label} title={rail ? label : undefined} className={'nav ' + (section[0] === id ? 'on' : '')} onClick={() => setPage(id)} aria-current={section[0] === id ? 'page' : undefined}>
               {section[0] === id && <motion.span layoutId="nav-pill" className="nav-pill" aria-hidden />}
-              <span className="nav-tile"><Icon strokeWidth={1.8} aria-hidden /></span>
+              <span className="nav-tile" data-icon={id}><Icon strokeWidth={1.8} aria-hidden /></span>
               <span className="nav-label">{label}</span>
             </button>
           </div>
@@ -296,12 +297,13 @@ export default function App() {
         <motion.div
           key={page}
           className="page" data-view={page}
-          initial={{ opacity: 0, y: 8 }}
-          animate={{ opacity: 1, y: 0, transition: { type: 'spring', stiffness: 520, damping: 42, mass: 0.7 } }}
+          initial={reduced ? false : { opacity: .78, y: 5 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: .17, ease: [.2,.75,.25,1] }}
         >
         {section[3] && <div className="section-switch">
           <h1>{section[1]}</h1><div className="subnav" role="group" aria-label={section[1]}>
-          {section[3].map(id => <button key={id} disabled={locked && id === "general"} aria-pressed={page === id} onClick={() => setPage(id)}>{PAGES.find(p => p.id === id).label}</button>)}
+          {section[3].map(id => <button key={id} disabled={locked && id === "general"} aria-pressed={page === id} onClick={() => setPage(id)}>{page === id && <motion.span className="tab-surface" aria-hidden layoutId="settings-tab" />}<span>{PAGES.find(p => p.id === id).label}</span></button>)}
           </div>
         </div>}
         {locked && page !== 'license' && <div className="banner">Tiling paused. <button className="quiet" onClick={() => setPage('license')}>{licenseText(license)} · Open licence</button></div>}
@@ -508,9 +510,18 @@ function Segmented({ value, options, onChange }) {
   // The white "thumb" slides between options, like a macOS segmented control.
   const id = useId()
   return (
-    <div className="segmented" role="radiogroup">
+    <div className="segmented" role="radiogroup" onKeyDown={event => {
+      if (!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Home','End'].includes(event.key)) return
+      event.preventDefault()
+      const controls = [...event.currentTarget.querySelectorAll('[role="radio"]')]
+      const i = controls.indexOf(event.target)
+      const step = ['ArrowLeft','ArrowUp'].includes(event.key) ? -1 : 1
+      const next = event.key === 'Home' ? 0 : event.key === 'End' ? controls.length - 1 : (i + step + controls.length) % controls.length
+      controls[next]?.focus()
+      controls[next]?.click()
+    }}>
       {options.map(([v, label]) => (
-        <button key={v} role="radio" aria-checked={value === v} className={value === v ? 'on' : ''} onClick={() => onChange(v)}>
+        <button key={v} role="radio" tabIndex={value === v || (!options.some(([k]) => k === value) && v === options[0][0]) ? 0 : -1} aria-checked={value === v} className={value === v ? 'on' : ''} onClick={() => onChange(v)}>
           {value === v && <motion.span layoutId={`seg-${id}`} className="seg-thumb" aria-hidden />}
           {label}
         </button>
@@ -521,10 +532,11 @@ function Segmented({ value, options, onChange }) {
 
 const WIDTHS = [[25, '¼'], [33, '⅓'], [50, '½'], [66, '⅔'], [75, '¾'], [100, 'Full']]
 
-function QuickPair({ strip, refresh }) {
+function QuickPair({ strip, refresh, iconOf }) {
   const choices = strip.columns.filter(c => !c.pinned).flatMap(c => c.windows)
   const [pair, setPair] = useState(null)
   const [percent, setPercent] = useState(67)
+  const [preset, setPreset] = useState(false)
   const [busy, setBusy] = useState(false)
   const [note, setNote] = useState('')
   const [left, right] = pair ?? choices.slice(0, 2).map(w => w.id)
@@ -533,7 +545,7 @@ function QuickPair({ strip, refresh }) {
   const valid = a && b && left !== right
   const target = focusedId(strip)
   function select(a, b) { setPair([a, b]); setNote('') }
-  function resize(size) { setPercent(size); setNote('') }
+  function resize(size, viaPreset = false) { setPreset(viaPreset); setPercent(size); setNote('') }
 
   async function act(op) {
     if (busy || (op === 'pair' && !valid)) return
@@ -575,9 +587,15 @@ function QuickPair({ strip, refresh }) {
             {!b && <option value="" disabled>Choose a window</option>}{options(left)}
           </select></label>
         </div>
-        {valid && <label className="split-preview" style={{ gridTemplateColumns: percent + "fr " + (100 - percent) + "fr" }}>
-          <span className="split-pane"><span>{appName(a.exe)}</span><b>{percent}%</b></span>
-          <span className="split-pane"><span>{appName(b.exe)}</span><b>{100 - percent}%</b></span>
+        {valid && <label className={preset ? "split-preview preset-change" : "split-preview"} style={{ "--split": percent + "%" }}>
+          <span className="split-pane">
+            <span className="pair-app" key={a.id}><AppIcon exe={a.exe} src={iconOf(a.exe)} /><span>{appName(a.exe)}</span></span>
+            <b>{percent}%</b>
+          </span>
+          <span className="split-pane">
+            <span className="pair-app" key={b.id}><AppIcon exe={b.exe} src={iconOf(b.exe)} /><span>{appName(b.exe)}</span></span>
+            <b>{100 - percent}%</b>
+          </span>
           <input type="range" aria-label="Left window width" min="25" max="75" step="1" value={percent}
             aria-valuetext={percent + '% left, ' + (100 - percent) + '% right'} disabled={busy}
             onChange={e => resize(Number(e.target.value))}/>
@@ -586,7 +604,7 @@ function QuickPair({ strip, refresh }) {
           <div className="btn-row">
             {[[67, 'Wide left'], [50, 'Equal'], [33, 'Wide right']].map(([value, label]) => (
               <button key={value} className={'chip ' + (percent === value ? 'on' : '')} aria-pressed={percent === value} disabled={busy}
-                onClick={() => resize(value)}>{label}</button>
+                onClick={() => resize(value, true)}><i aria-hidden className="ratio-icon" style={{ "--ratio": value + "%" }}/>{label}</button>
             ))}
           </div>
           {valid ? <button className="btn primary" disabled={busy || strip.focusing} onClick={() => act('pair')}>{busy ? 'Pairing…' : 'Pair windows'}</button>
@@ -690,7 +708,7 @@ function Windows({ privacy, togglePrivacy, navigate, revision, paused, settings,
                 <span className="mode-pill">{s.mode}</span>
                 <span className="small" style={{ marginLeft: 'auto' }}>{s.columns.length} column{s.columns.length === 1 ? '' : 's'}</span>
               </div>
-              <QuickPair strip={s} refresh={refresh} />
+              <QuickPair strip={s} refresh={refresh} iconOf={iconOf} />
               {s.columns.length === 0 ? <div className="strip-empty">No windows here yet.</div> : (
                 <motion.div className={'strip-view' + (s.columns.length > 6 ? ' crowded' : '')} layout>
                   {s.columns.map((c, ci) => (
@@ -702,7 +720,7 @@ function Windows({ privacy, togglePrivacy, navigate, revision, paused, settings,
                       initial={{ opacity: 0, scale: 0.94 }}
                       animate={{ opacity: 1, scale: 1 }}
                     >
-                      <div className="col-meta">
+                      <div className="col-meta"><span className="col-index" aria-hidden>{ci + 1}</span>
                         {c.pinned && <Pin aria-label={`Pinned ${c.pinned}`} />}
                         {c.tabbed && <PanelsTopLeft aria-label="Tabs" />}
                         <span>{c.width}%</span>
@@ -711,6 +729,7 @@ function Windows({ privacy, togglePrivacy, navigate, revision, paused, settings,
                         <motion.button
                           layout
                           key={w.id}
+                          style={{ "--app-tint": appColor(w.exe) }}
                           className={`tile-view ${sel === w.id ? 'selected' : ''} ${!w.active && c.tabbed ? 'inactive' : ''}`}
                           aria-pressed={sel === w.id}
                           onClick={() => setSel(sel === w.id ? null : w.id)}
@@ -721,7 +740,7 @@ function Windows({ privacy, togglePrivacy, navigate, revision, paused, settings,
                           <AppIcon exe={w.exe} src={iconOf(w.exe)} />
                           {w.attention && <span className="attn-badge" title="Wants your attention" aria-label="Wants your attention" />}
                           <span className="tile-title">{w.title || '(untitled)'}</span>
-                          <span className="tile-exe">{w.exe}</span>
+                          <span className="tile-exe">{appName(w.exe)}</span>
                         </motion.button>
                       ))}
                     </motion.div>
@@ -1745,7 +1764,7 @@ function UpdateSettings() {
   const option = (key,label,sub) => <Row label={label} sub={sub}>
     <Toggle label={label} checked={Boolean(prefs[key])} onChange={v => run(() => api.updateOptions({...prefs,[key]:v}))}/>
   </Row>
-  return <Section title="Updates" hint={state ? 'Strider 1.0 · Build ' + state.build : 'Loading update options…'}>
+  return <Section title="Updates" hint={state ? 'Strider 1.0.0 · Build ' + state.build : 'Loading update options…'}>
     <Row label={error || state?.message || 'Checking settings'}>
       <div className="btn-row">
         <button className="btn" disabled={!state || state.busy} onClick={() => run(() => api.checkUpdates(false))}>Check for updates</button>

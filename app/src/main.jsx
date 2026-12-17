@@ -7,6 +7,7 @@ import './styles.css'
 import './workspace.css'
 import './studio.css'
 import './responsive.css'
+import './finish.css'
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>

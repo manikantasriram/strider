@@ -49,7 +49,7 @@
 .section{margin-bottom:23px}
 .section-switch .subnav {gap:2px;padding:3px;background:var(--fill);border-radius:10px}
 .subnav button{border:0;background:transparent;border-radius:8px;color:var(--sub);font-size:13px;min-height:30px;padding:5px 14px}
-.subnav [aria-pressed=true]{background:var(--card);color:var(--text);box-shadow:0 1px 3px #0002;font-weight:600}
+.subnav [aria-pressed=true]{color:var(--text);font-weight:600}
 .btn,.chip{font-weight:580;border-radius:9px}
 .btn[aria-pressed=true],.quiet[aria-pressed=true]{color:var(--violet);background:var(--accent-soft)}
 .section .row{padding:14px 17px}

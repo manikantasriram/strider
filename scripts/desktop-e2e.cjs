@@ -86,6 +86,11 @@ async function run() {
       await cdp.detach()
     }
     await capture('home')
+    await page.emulateMedia({ colorScheme:'dark', reducedMotion:'reduce' })
+    await capture('home-dark')
+    assert.equal(await page.locator('.split-preview').first().evaluate(el=>getComputedStyle(el).transitionDuration),'0s')
+    await page.emulateMedia({ colorScheme:'light', reducedMotion:'no-preference' })
+    console.log('PASS dark theme and reduced CSS motion')
     await button('Collapse sidebar').click()
     await button('Expand sidebar').click()
     console.log('PASS compact and wide WebView layouts and navigation')
@@ -116,7 +121,15 @@ async function run() {
       await sizing.detach()
     }
     const slider = page.getByRole('slider', { name: 'Left window width' })
-    await button('Wide left').click()
+    for (const [label,ratio] of [['Wide right',33],['Equal',50],['Wide left',67]]) {
+      await button(label).click()
+      await page.waitForFunction(n => {
+        const el=document.querySelector('.split-preview')
+        const divider=el.querySelector('.split-pane').getBoundingClientRect().width + 3
+        return Math.abs(divider - el.getBoundingClientRect().width*n/100) < 1
+      },ratio)
+    }
+    console.log('PASS preset transition settles at the correct split')
     await slider.press('ArrowLeft')
     await slider.press('ArrowLeft')
     await slider.press('ArrowLeft')

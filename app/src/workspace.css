@@ -25,7 +25,7 @@ html { font-variant-numeric:tabular-nums; }
 .side-foot { display:grid; }
 .nav-group { display:block; letter-spacing:.095em; text-transform:uppercase; font-size:10px; padding:15px 11px 5px; }
 .side .nav { padding:7px 9px; gap:9px; min-height:37px; color:var(--sub); font-weight:510; }
-.side .nav-tile { width:20px; height:20px; box-shadow:none; background:none !important; color:inherit; }
+.side .nav-tile { width:20px; height:20px; box-shadow:none; background:none; color:inherit; }
 .nav-tile svg { width:17px; height:17px; }
 .nav-pill { background:var(--accent-soft); border-radius:9px; }
 .side .nav.on { color:var(--text); font-weight:700; }
