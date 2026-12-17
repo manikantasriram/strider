@@ -22,7 +22,7 @@ export default function ProductSchema() {
       softwareHelp: new URL('/guide/', SITE_URL).href,
       releaseNotes: new URL('/release-notes/', SITE_URL).href,
       installUrl: new URL('/install/', SITE_URL).href,
-      fileSize: '4.58 MB',
+      fileSize: '4.59 MB',
       processorRequirements: 'x64',
       softwareRequirements: 'Microsoft Edge WebView2 Runtime',
       operatingSystem: 'Windows 10 version 2004 or later, Windows 11 (x64)',

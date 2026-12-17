@@ -3,10 +3,12 @@
 param(
     [Parameter(Mandatory)][string]$Installer,
     [ValidateSet('stable','beta')][string]$Channel = 'stable',
-    [string]$OutputRoot = (Join-Path $PSScriptRoot '../target/update-feed'),
+    [string]$OutputRoot,
     [switch]$SelfTest
 )
 $ErrorActionPreference = 'Stop'
+# Windows PowerShell 5.1 can bind parameters before -File sets PSScriptRoot.
+if (!$OutputRoot) { $OutputRoot = Join-Path $PSScriptRoot '../target/update-feed' }
 $Channel = $Channel.ToLowerInvariant()
 $build = [uint32](Get-Content (Join-Path $PSScriptRoot '../config/update-build.txt') -Raw).Trim()
 $owner = (Get-Content (Join-Path $PSScriptRoot '../config/update-key.txt') -Raw).Trim()

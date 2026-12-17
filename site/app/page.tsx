@@ -42,7 +42,7 @@ export default function Home() {
             <p className="fine-print">Free for 7 days from download · No card required</p>
           </div>
           <div className="rail-links">
-            <a href="/install/">Windows 10 &amp; 11 · x64 · 4.58 MB</a>
+            <a href="/install/">Windows 10 &amp; 11 · x64 · 4.59 MB</a>
             <a href="#demo" className="mobile-demo">Try the demo <ArrowDown size={14} aria-hidden /></a>
             <a href="/guide/" className="desk-guide">User guide <ArrowUpRight size={14} aria-hidden /></a>
           </div>

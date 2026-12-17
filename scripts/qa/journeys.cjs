@@ -44,7 +44,8 @@ async function main() {
     }
     if(run==='restart') await visit('Check for updates')
     await page.getByText(/Build \d+ will install when you quit Strider/).first().waitFor({timeout:62000})
-    console.log('PASS '+run+' verified the signed manifest, fetched and staged the production installer')
+    const source = fs.existsSync('candidate.exe') ? 'candidate' : 'production HTTPS'
+    console.log('PASS '+run+' verified the signed manifest and staged the '+source+' installer')
     if (run==='automatic') await visit('General')
     const action = button(run==='automatic'?'Quit Strider':'Update and restart')
     await action.waitFor()

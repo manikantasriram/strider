@@ -1,5 +1,13 @@
 name: Verify Windows update and desktop journeys
 on:
+  workflow_call:
+    inputs:
+      fixture_run:
+        required: true
+        type: string
+      fixture_sha:
+        required: true
+        type: string
   workflow_dispatch:
     inputs:
       fixture_run:
@@ -23,7 +31,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: ${{ github.event_name == 'workflow_dispatch' && fromJSON('["automatic","restart","reconnect","desktop"]') || fromJSON('["desktop"]') }}
+        suite: ${{ inputs.fixture_run == github.run_id && fromJSON('["automatic","restart"]') || github.event_name == 'workflow_dispatch' && fromJSON('["automatic","restart","reconnect","desktop"]') || fromJSON('["desktop"]') }}
     steps:
       - uses: actions/checkout@v6
         with:
@@ -41,6 +49,7 @@ jobs:
       - name: Validate the installer and prepare the disposable session
         env:
           FIXTURE_HASH: ${{ inputs.fixture_sha }}
+          FIXTURE_RUN: ${{ inputs.fixture_run }}
         shell: pwsh
         run: |
           $expected = ((Get-Content site/public/windows/SHA256SUMS.txt -Raw) -split '\s+')[0]
@@ -48,6 +57,9 @@ jobs:
           if ('${{ matrix.suite }}' -ne 'desktop') {
             if ((Get-FileHash qa/predecessor.exe).Hash -ne $env:FIXTURE_HASH) { throw 'Rehearsal artifact mismatch' }
             if ((Get-Content qa/stable.json -Raw | ConvertFrom-Json).sha256 -ne $expected) { throw 'Wrong update target' }
+            if ($env:FIXTURE_RUN -eq $env:GITHUB_RUN_ID) {
+              Copy-Item site/public/windows/*setup.exe qa/candidate.exe
+            }
           }
           New-Item -ItemType Directory -Force -Path qa | Out-Null
           npm install --prefix qa --no-save --ignore-scripts --no-audit --no-fund playwright-core@1.56.1

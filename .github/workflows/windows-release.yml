@@ -153,7 +153,8 @@ jobs:
         shell: powershell
         run: |
           foreach ($channel in 'stable','beta') {
-            ./scripts/create-update.ps1 -Installer target/installer/Strider_1.0.0_x64-setup.exe -Channel $channel -SelfTest
+            powershell.exe -NoProfile -File scripts/create-update.ps1 -Installer target/installer/Strider_1.0.0_x64-setup.exe -Channel $channel -SelfTest
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
           }
       - name: Test install, reinstall and uninstall
         shell: pwsh

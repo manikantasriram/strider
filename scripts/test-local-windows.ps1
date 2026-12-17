@@ -1,8 +1,28 @@
 # Run in a native, non-elevated Windows PowerShell 5.1 session.
 # Default is read-only. -Exercise replaces Strider, tests removal and reinstalls it.
 [CmdletBinding()]
-param([switch]$Exercise, [switch]$RequireDual)
+param([switch]$Exercise, [switch]$RequireDual, [switch]$ProbeWindow)
 $ErrorActionPreference = 'Stop'
+if ($ProbeWindow) {
+    Add-Type -AssemblyName System.Windows.Forms
+    $form = New-Object Windows.Forms.Form
+    $form.Text = "Strider monitor test $PID"
+    $form.SetBounds(80,80,620,480)
+    $form.StartPosition = 'Manual'
+    # The hidden console startup flag applies to the first ShowWindow call.
+    # Show the test form explicitly once its message loop starts.
+    $timer = New-Object Windows.Forms.Timer
+    $timer.Add_Tick({
+        $timer.Stop()
+        $form.Hide()
+        $form.Show()
+        $form.Activate()
+    })
+    $timer.Start()
+    [Windows.Forms.Application]::Run($form)
+    $timer.Dispose()
+    return
+}
 if ($env:OS -ne 'Windows_NT' -or $PSVersionTable.PSEdition -ne 'Desktop' -or ![Environment]::Is64BitProcess) {
     throw 'Use 64-bit Windows PowerShell 5.1 on the Windows desktop.'
 }
@@ -18,8 +38,8 @@ foreach ($screen in $displays) { Write-Output "$($screen.DeviceName) $($screen.B
 if ($RequireDual -and $displays.Count -lt 2) { throw 'Extend the Windows desktop to at least two monitors.' }
 
 $installer = (Resolve-Path "$PSScriptRoot/../site/public/windows/Strider_1.0.0_x64-setup.exe").Path
-$expected = '411569e41180d1d47a00149a86702adff0e38bd64b9ff3e5380b3a1ba533dd69'
-$payload = '211b94ef258bec9742646b0292f5968bc5014265dda9effc9cc57ba6cb4b7b6c'
+$expected = '196af824cf54212e80915df519d3a178a214377c26091bdf7d92272ae22a5ac3'
+$payload = '2616c4b75034b6cf3c4d4a1ba9d6b7b0db57b32e86585ee2f71268875b7a7b58'
 $folder = Join-Path $env:LOCALAPPDATA 'Programs\Strider'
 $exe = Join-Path $folder 'strider-app.exe'
 $entry = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\app.strider.wm_is1'
@@ -97,18 +117,14 @@ function Wait-ForCondition([scriptblock]$Check, $failure) {
     }
     throw $failure
 }
-# The probe owns its own window. Never close a user's existing Notepad or browser.
-$probePath = Join-Path $work 'StriderMonitorProbe.exe'
-Add-Type -OutputType WindowsApplication -OutputAssembly $probePath -ReferencedAssemblies System.Windows.Forms,System.Drawing -TypeDefinition @'
-using System;
-using System.Windows.Forms;
-class Probe {
-    [STAThread] public static void Main() {
-        Application.Run(new Form { Text="Strider monitor test", Width=620, Height=480,
-            StartPosition=FormStartPosition.CenterScreen });
-    }
+# Use an inbox host for the test form. Avoid creating an unsigned executable
+# on the user's desktop. Strider filters by process name, so require exclusivity.
+function Confirm-ProbeHost {
+    if (Get-Process powershell -ErrorAction SilentlyContinue | Where-Object {
+        $_.SessionId -eq [Diagnostics.Process]::GetCurrentProcess().SessionId -and
+        $_.MainWindowHandle -ne [IntPtr]::Zero -and $_.Id -ne $probe.Id
+    }) { throw 'Close other Windows PowerShell forms before testing.' }
 }
-'@
 Add-Type -TypeDefinition @'
 using System;
 using System.Runtime.InteropServices;
@@ -131,6 +147,7 @@ $tray = $null
 $removed = $false
 $upgraded = $false
 try {
+    Confirm-ProbeHost
     Invoke-Installer $installer upgrade ($opts + ' /STRIDERUPDATE=1')
     Confirm-Binary $exe $payload
     if (!(Select-String -LiteralPath "$work\upgrade.log" -SimpleMatch -Pattern 'Strider update health check passed.' -Quiet)) { throw 'Missing health check' }
@@ -140,13 +157,14 @@ try {
     if ($oldDigest -ne $payload) { Write-Output 'PASS replaced previous build in place' }
     else { Write-Output 'PASS reinstalled same build in place. No older build was present.' }
 
-    $probe = Start-Process $probePath -PassThru
-    Wait-ForCondition { $probe.Refresh(); $probe.MainWindowHandle -ne [IntPtr]::Zero } 'Test window did not appear'
+    $probe = Start-Process "$PSHOME\powershell.exe" -WindowStyle Hidden -ArgumentList ('-NoProfile -STA -ExecutionPolicy Bypass -File "' + $PSCommandPath + '" -ProbeWindow') -PassThru
+    Wait-ForCondition { $probe.Refresh(); $probe.MainWindowTitle -eq "Strider monitor test $($probe.Id)" } 'Test window did not appear'
+    Confirm-ProbeHost
     $handle = $probe.MainWindowHandle
     if (Test-Path "$profileDir\license.json") { Copy-Item "$profileDir\license.json" $isolated }
     '{"tourDone":true,"hintShown":true}' | Set-Content "$isolated\settings.json" -Encoding ascii
     $env:STRIDER_HOME = $isolated
-    $tray = Start-Process $exe -ArgumentList '--only StriderMonitorProbe.exe --settings --page windows' -PassThru
+    $tray = Start-Process $exe -ArgumentList '--only powershell.exe --settings --page windows' -PassThru
     Wait-ForCondition { [StriderProbeWindow]::Settings($tray.Id) -ne [IntPtr]::Zero } 'Settings did not open'
     Start-Sleep -Seconds 2
     $hwnd = [StriderProbeWindow]::Settings($tray.Id)
@@ -157,7 +175,7 @@ try {
     Write-Output 'PASS closed Settings with a single tray left running'
     $save = Start-Process $exe -ArgumentList '--layout-save MonitorProbe' -PassThru
     if (!$save.WaitForExit(15000)) { throw 'Layout handoff timeout' }
-    Wait-ForCondition { (Test-Path "$isolated\layouts\monitorprobe.json") -and (Select-String -LiteralPath "$isolated\layouts\monitorprobe.json" -SimpleMatch -Pattern 'StriderMonitorProbe.exe' -Quiet) } 'Probe not in layout. Check trial or activation and window eligibility.'
+    Wait-ForCondition { (Test-Path "$isolated\layouts\monitorprobe.json") -and (Select-String -LiteralPath "$isolated\layouts\monitorprobe.json" -SimpleMatch -Pattern 'powershell.exe' -Quiet) } 'Probe not in layout. Check trial or activation and window eligibility.'
     Write-Output 'PASS Strider managed the test window'
     if ($displays.Count -gt 1) {
         $first = [Windows.Forms.Screen]::FromHandle($handle).DeviceName
@@ -186,7 +204,9 @@ try {
     Write-Output 'PASS registered uninstall removed executable, tray and Installed apps entry'
 } finally {
     Remove-Item Env:STRIDER_HOME -ErrorAction SilentlyContinue
-    if ($probe -and !$probe.HasExited) { $null = $probe.CloseMainWindow() }
+    if ($probe -and !$probe.HasExited) {
+        if (!$probe.CloseMainWindow() -or !$probe.WaitForExit(5000)) { $probe.Kill() }
+    }
     if ($tray -and !$tray.HasExited) {
         $quit = Start-Process $exe -ArgumentList '--cmd quit' -PassThru
         $null = $tray.WaitForExit(15000)

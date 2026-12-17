@@ -14,7 +14,7 @@ def replace(path, before, after):
 
 
 # Leave the published key and binary untouched. The isolated app trusts only the
-# one-use public key. The final installer is fetched over normal production HTTPS.
+# one-use public key. Test staged bytes before publication and HTTPS after it.
 build = int(Path('config/update-build.txt').read_text().strip())
 Path('qa/previous.txt').write_text(str(build - 1))
 replace('crates/core/src/updates.rs', '../../../config/update-key.txt', '../../../qa/modulus.txt')
@@ -27,6 +27,12 @@ replace('crates/platform/src/net.rs', '    let (code, data) = request("striderwm
         return Ok(bytes);
     }
     let path = if path.starts_with("/updates/stable/") && path.ends_with(".exe") {
+        let staged = std::path::PathBuf::from(dir).join("candidate.exe");
+        if staged.exists() {
+            let bytes = std::fs::read(staged).map_err(|_|"Missing QA installer")?;
+            if bytes.len() > limit { return Err("Oversized installer".into()); }
+            return Ok(bytes);
+        }
         "/windows/Strider_1.0.0_x64-setup.exe"
     } else { path };
     let (code, data) = request("striderwm.vercel.app", path,''')

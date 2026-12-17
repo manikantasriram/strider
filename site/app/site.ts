@@ -20,7 +20,7 @@ export function resolveCheckoutUrl(enabled: string | undefined, siteUrl: string)
 
 // The static download and checkout are independent. Disable checkout explicitly for maintenance.
 export const DOWNLOAD_URL = '/windows/Strider_1.0.0_x64-setup.exe';
-export const INSTALLER_SHA256 = '411569e41180d1d47a00149a86702adff0e38bd64b9ff3e5380b3a1ba533dd69';
+export const INSTALLER_SHA256 = '196af824cf54212e80915df519d3a178a214377c26091bdf7d92272ae22a5ac3';
 export const CHECKOUT_URL = resolveCheckoutUrl(process.env.NEXT_PUBLIC_DODO_SALES_LIVE ?? "true", SITE_URL);
 export const PURCHASE_URL = CHECKOUT_URL || '/install/';
 

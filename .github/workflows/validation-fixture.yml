@@ -3,11 +3,14 @@ on:
   workflow_dispatch:
   push:
     branches: [develop]
-    paths: ['scripts/qa/prepare-fixture.py', '.github/workflows/validation-fixture.yml']
+    paths: ['scripts/qa/prepare-fixture.py', '.github/workflows/validation-fixture.yml', 'site/public/windows/**', 'scripts/qa/journeys.*', '.github/workflows/windows-journeys.yml']
 permissions:
   contents: read
+  actions: read
 jobs:
   fixture:
+    outputs:
+      digest: ${{ steps.predecessor.outputs.digest }}
     runs-on: windows-latest
     timeout-minutes: 35
     steps:
@@ -55,11 +58,13 @@ jobs:
       - run: npm run tauri -- build --no-bundle
         working-directory: app
       - name: Package only the disposable predecessor
+        id: predecessor
         shell: pwsh
         run: |
           Copy-Item target/release/strider-app.exe qa/predecessor.exe
           (Get-FileHash qa/predecessor.exe).Hash | Set-Content qa/sha256.txt
           Write-Host "Rehearsal digest $((Get-FileHash qa/predecessor.exe).Hash)"
+          "digest=$((Get-FileHash qa/predecessor.exe).Hash)" >> $env:GITHUB_OUTPUT
       - uses: actions/upload-artifact@v7
         with:
           name: validation-only-predecessor
@@ -84,3 +89,10 @@ jobs:
           name: reconnect-evidence
           path: qa/results/
           retention-days: 3
+
+  staged-updates:
+    needs: fixture
+    uses: ./.github/workflows/windows-journeys.yml
+    with:
+      fixture_run: ${{ github.run_id }}
+      fixture_sha: ${{ needs.fixture.outputs.digest }}

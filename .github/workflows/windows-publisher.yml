@@ -28,12 +28,12 @@ jobs:
         with:
           name: strider-validation-only
           github-token: ${{ github.token }}
-          run-id: ${{ inputs.run_id || '49901224740' }}
+          run-id: ${{ inputs.run_id || '49999291372' }}
           path: qa
       - name: Check Windows code signing with a disposable certificate
         shell: pwsh
         env:
-          EXPECTED: ${{ inputs.app_digest || '7962E7FD33DA7960BB800980E2D7F9CB732A8530982777797759FA2A59AE7C4F' }}
+          EXPECTED: ${{ inputs.app_digest || '2616C4B75034B6CF3C4D4A1BA9D6B7B0DB57B32E86585EE2F71268875B7A7B58' }}
         run: |
           $package = (Get-ChildItem qa/*VALIDATION-ONLY.msix -File).FullName
           [IO.Compression.ZipFile]::ExtractToDirectory($package, "$PWD/qa/unpacked")
@@ -43,4 +43,7 @@ jobs:
       - name: Check Dodo sandbox response without making a payment
         if: always()
         shell: pwsh
+        env:
+          STRIDER_DODO_TEST_LICENSE: ${{ secrets.STRIDER_DODO_TEST_LICENSE }}
+          STRIDER_DODO_TEST_PRODUCT: ${{ secrets.STRIDER_DODO_TEST_PRODUCT }}
         run: ./scripts/test-dodo-sandbox.ps1
