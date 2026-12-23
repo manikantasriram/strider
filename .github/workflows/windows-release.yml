@@ -159,7 +159,7 @@ jobs:
       - name: Test install, reinstall and uninstall
         shell: pwsh
         run: ./scripts/test-direct-installer.ps1 -Installer target/installer/Strider_1.0.0_x64-setup.exe
-      - name: Package the trial installer and checksum
+      - name: Package the Windows installer and checksum
         shell: pwsh
         run: |
           $setup = Get-Item target/installer/Strider_1.0.0_x64-setup.exe
