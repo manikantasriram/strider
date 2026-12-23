@@ -1,6 +1,6 @@
 # Developing Strider
 
-This private repository is for authorised contributors. Read the [licence](LICENSE) and [security policy](SECURITY.md) before sharing code, logs or screenshots.
+Strider is preparing for an open-source release. Contributions will be welcome after the security audit and license transition are complete. Read the [licence](LICENSE) and [security policy](SECURITY.md) before sharing code, logs or screenshots.
 
 ## Run the desktop app
 
@@ -15,7 +15,7 @@ npm run build
 npm run tauri -- dev
 ```
 
-Quit the tray app before switching builds. Use a disposable Windows account for installer, trial and recovery tests. These tests change local installation and licence state.
+Quit the tray app before switching builds. Use a disposable Windows account for installer and recovery tests. These tests change local installation state.
 
 ## Review a change
 
@@ -23,5 +23,5 @@ Quit the tray app before switching builds. Use a disposable Windows account for 
 - Add a regression test for a bug. Include the conditions that caused it, what should happen and what you verified.
 - For Settings, compare compact and maximised windows at different scaling levels. Check keyboard focus, high contrast and long labels.
 - For desktop changes, run `cargo test --locked -p strider-app --release` after building the frontend. Review the hosted Windows jobs and their evidence. Record physical display checks separately.
-- For [website changes](site/README.md), test checkout enabled and disabled, reduced motion and narrow screens. Keep the trial accessible when payments are disabled.
+- For [website changes](site/README.md), test the free download, source-code links, reduced motion and narrow screens.
 - Follow the [release procedure](docs/RELEASING.md) before promoting to `main`. Exclude credentials, private exports and temporary installers.
