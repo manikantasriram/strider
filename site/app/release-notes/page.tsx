@@ -13,7 +13,7 @@ export const metadata: Metadata = {
 
 export default function ReleaseNotes() {
   return <LegalPage title="What’s new in Strider" intro="Windows 10 and 11 · x64">
-    <h2 id="v1-0-0">Strider 1.0.0 · Build 2</h2>
+    <h2 id="v1-0-0">Strider 1.0.0</h2>
     <p><time dateTime="2026-12-17">17 December 2026</time> · Dual displays and desktop controls</p>
     <ul>
       <li>Home now shows empty displays. Select a window and choose <a href="/guide/#two-displays">Next display</a> to move it to a second monitor without opening another app there first.</li>
@@ -21,7 +21,7 @@ export default function ReleaseNotes() {
       <li>See more of your window map in compact Settings. Updated tabs and controls follow Windows motion and contrast preferences.</li>
     </ul>
     <p><a href="/install/">Run Setup over your existing copy</a> in the same Windows account and folder. You can keep your saved layouts. The currently downloadable installer is the legacy trial edition. Windows may warn about the unsigned installer.</p>
-    <h2 id="build-1">Strider 1.0.0 · Build 1</h2>
+    <h2 id="release-history">Strider 1.0.0</h2>
     <p><time dateTime="2026-12-17">17 December 2026</time> · Initial release</p>
     <p>Keep your editor wide as you open more apps. Strider arranges windows on a strip that moves with your focus. Switch to a grid to see the whole desktop or put two apps side by side.</p>
     <p><a href="/install/">Download for Windows and verify the installer</a> · <a href="/#demo">Try the interactive demo</a></p>
