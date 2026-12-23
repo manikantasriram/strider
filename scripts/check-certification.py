@@ -143,11 +143,11 @@ def review_tokens(root, executable):
             pe_offset, = struct.unpack_from("<I", executable, 0x3c)
             signature, _, section_count = struct.unpack_from("<4sHH", executable, pe_offset)
             optional_size, = struct.unpack_from("<H", executable, pe_offset + 20)
-            if signature == b"PE\\0\\0" and 0 < section_count < 128:
+            if signature == b"PE\0\0" and 0 < section_count < 128:
                 section_table = pe_offset + 24 + optional_size
                 for index in range(section_count):
                     header = section_table + index * 40
-                    name = executable[header:header+8].rstrip(b"\\0").decode("ascii", "replace")
+                    name = executable[header:header+8].rstrip(b"\0").decode("ascii", "replace")
                     raw_size, raw_offset = struct.unpack_from("<II", executable, header + 16)
                     if raw_offset + raw_size <= len(executable):
                         section_ranges.append((raw_offset, raw_offset + raw_size, name))
