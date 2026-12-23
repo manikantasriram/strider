@@ -68,7 +68,8 @@ for (const channel of ['stable','beta']) {
 }
 if (live) {
   const install = (await read('/install/', 2000000)).toString();
-  assert(install.includes(INSTALLER_SHA256) && install.includes(DOWNLOAD_URL));
+  assert(install.includes(INSTALLER_SHA256), 'Live install page is missing the expected installer checksum');
+  // Next.js can render the download link in a shared client component; verify its href on the homepage below.
   const page = (await read('/', 3000000)).toString();
   assert(page.includes('href="' + DOWNLOAD_URL + '"') && page.includes('href="/engineering/"'));
   assert((await read('/sitemap.xml', 500000)).toString().includes('/engineering/'));
