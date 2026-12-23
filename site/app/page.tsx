@@ -1,5 +1,5 @@
 import Image from 'next/image';
-import { ArrowDown, ArrowUpRight, Columns3, Grid2X2, Keyboard, Layers, ShieldCheck } from 'lucide-react';
+import { ArrowDown, ArrowUpRight, Columns3, Grid2X2, Keyboard, Layers } from 'lucide-react';
 import { Footer, Logo } from './components/Chrome';
 import { DownloadButtons } from './components/GetButtons';
 import ProductSchema, { productFaq } from './components/ProductSchema';
@@ -28,7 +28,7 @@ export default function Home() {
         <div className="product-rail">
           <header>
             <a href="/" className="brand"><Logo />Strider</a>
-            <a className="version" href="/release-notes/">1.0.0 <ArrowUpRight size={14} aria-hidden /></a>
+            <span className="version">1.0.0</span>
           </header>
           <div className="art"><ProductMark /></div>
           <div className="pitch">
@@ -36,7 +36,7 @@ export default function Home() {
             <p>Open a terminal without shrinking your editor. Scroll to your browser or send it to a second screen with one shortcut.</p>
             <div className="purchase-row">
               <DownloadButtons />
-              <a href={REPO_URL} className="btn buy-link" rel="noopener noreferrer">Source repository (public after release)</a>
+              <a href={REPO_URL} className="btn buy-link" rel="noopener noreferrer">Source code</a>
             </div>
             <p className="fine-print">Free, MIT-licensed edition in preparation · No payments, trials or activation</p>
           </div>
@@ -161,19 +161,6 @@ export default function Home() {
             ].map(([title, url]) => <a key={url} href={url}>{title}<ArrowUpRight size={17} aria-hidden /></a>)}
           </div>
         </section>
-        <section id="pricing" className="launch-pricing" aria-labelledby="pricing-title">
-          <div className="wrap launch-wrap launch-section">
-            <div className="launch-heading">
-              <div>
-                <h2 id="pricing-title">Free and open source.</h2>
-                <p>No payments, activation keys or subscriptions. Explore the source code, report issues and contribute on GitHub.</p>
-                <a href={REPO_URL} rel="noopener noreferrer">Explore the source code on GitHub</a>
-              </div>
-              <p className="launch-local"><ShieldCheck size={19} aria-hidden /> Layouts stay on your PC.</p>
-            </div>
-          </div>
-        </section>
-
         <section id="faq" className="wrap launch-wrap launch-section launch-faq" aria-labelledby="faq-title">
           <h2 id="faq-title">Before you download</h2>
           <div className="faq">
