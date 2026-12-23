@@ -97,8 +97,11 @@ pub fn watch(app: AppHandle) {
         lock(&s.access.meeting).observe(active);
         std::thread::sleep(Duration::from_secs(5));
     });
-    // No recurring activation or online licence checks in the open-source edition.
-    sync(&app);
+    // Reconcile meeting state and timed pauses continuously without any network checks.
+    std::thread::spawn(move || loop {
+        sync(&app);
+        std::thread::sleep(Duration::from_millis(500));
+    });
 }
 
 #[tauri::command]
