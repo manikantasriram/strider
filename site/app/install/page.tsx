@@ -12,7 +12,7 @@ export const metadata: Metadata = {
 };
 
 export default function Install() {
-  return <LegalPage title="Install Strider for Windows" intro="Strider 1.0.0 · Build 2 · Windows x64">
+  return <LegalPage title="Install Strider for Windows" intro="Strider 1.0.0 · Windows x64">
     <p>Strider is transitioning to a free and open-source release. The existing downloadable installer is an older paid/trial build until the new Windows release is verified and published. Do not expect the current installer to have the new free-edition behavior.</p>
     <div className="cta-row"><DownloadButtons /><a className="btn" href="/#demo">Try the browser demo</a></div>
     <p>Run Setup and open Strider from Start. If your copy of 1.0.0 has no Updates section, run this installer once over the existing copy. Use the same Windows account and installation folder to keep your layouts.</p>
