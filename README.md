@@ -17,11 +17,11 @@
 
 ## Working across two displays
 
-Press **Win + P → Extend**. In Home, select a tiled window and choose **Next display**. Build 2 lists empty monitors, so you can move your first window straight onto the second screen. Press **CapsLock + M** or **Ctrl + Alt + N** to send the focused window back.
+Press **Win + P → Extend**. In Home, select a tiled window and choose **Next display**. Strider lists empty monitors, so you can move your first window straight onto the second screen. Press **CapsLock + M** or **Ctrl + Alt + N** to send the focused window back.
 
 [Set up two displays](https://striderwm.vercel.app/guide/#two-displays) · [Troubleshoot a missing monitor](https://striderwm.vercel.app/support/#displays)
 
-## Strider 1.0.0 · Build 2
+## Strider 1.0.0
 
 | | Details |
 |---|---|
