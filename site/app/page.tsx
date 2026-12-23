@@ -9,8 +9,7 @@ import Versus from './components/Versus';
 import ProductMark from './components/ProductMark';
 import LaunchStage from './components/LaunchStage';
 import StripDemo from './components/StripDemo';
-import StriderPricing from './components/StriderPricing';
-import { CHECKOUT_URL, PRICE, SUPPORT_EMAIL } from './site';
+import { REPO_URL } from './site';
 import SectionNav from './components/SectionNav';
 import './direct.css';
 import './product.css';
@@ -37,9 +36,9 @@ export default function Home() {
             <p>Open a terminal without shrinking your editor. Scroll to your browser or send it to a second screen with one shortcut.</p>
             <div className="purchase-row">
               <DownloadButtons />
-              <a href={CHECKOUT_URL || "#pricing"} className="btn buy-link">{CHECKOUT_URL ? `Buy for $${PRICE}` : "Pricing"}</a>
+              <a href={REPO_URL} className="btn buy-link" rel="noopener noreferrer">View source on GitHub</a>
             </div>
-            <p className="fine-print">Free for 7 days from download · No card required</p>
+            <p className="fine-print">Free &amp; open source · No trial · No activation</p>
           </div>
           <div className="rail-links">
             <a href="/install/">Windows 10 &amp; 11 · x64 · 4.59 MB</a>
@@ -166,12 +165,12 @@ export default function Home() {
           <div className="wrap launch-wrap launch-section">
             <div className="launch-heading">
               <div>
-                <h2 id="pricing-title">Seven days free. Then $12 once.</h2>
-                <p>Try Strider with the apps you rely on. Keep your setup on one PC with a single purchase. No subscription or automatic charge.</p>
+                <h2 id="pricing-title">Free and open source.</h2>
+                <p>No payments, activation keys or subscriptions. Explore the source code, report issues and contribute on GitHub.</p>
+                <a href={REPO_URL} rel="noopener noreferrer">Explore the source code on GitHub</a>
               </div>
               <p className="launch-local"><ShieldCheck size={19} aria-hidden /> Layouts stay on your PC.</p>
             </div>
-            <StriderPricing />
           </div>
         </section>
 
@@ -182,7 +181,7 @@ export default function Home() {
               <details key={question}><summary>{question}</summary><div className="answer"><p>{answer}</p></div></details>
             ))}
             <details><summary>I bought an earlier version. How do I get help?</summary><div className="answer"><p>Keep your receipt and <a href="/support/#previous">contact support with your order reference</a> before buying again.</p></div></details>
-            <details><summary>Where can I ask about a refund?</summary><div className="answer"><p>Start with your Dodo Payments receipt or email <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>. See the <a href="/terms/">purchase terms</a>.</p></div></details>
+
           </div>
         </section>
         <section className="wrap launch-wrap launch-section closing" aria-labelledby="closing-title">
