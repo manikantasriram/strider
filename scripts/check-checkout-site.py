@@ -22,7 +22,7 @@ class Links(HTMLParser):
 
 
 out = Path(__file__).resolve().parents[1] / "site" / "out"
-live = os.environ.get("NEXT_PUBLIC_DODO_SALES_LIVE", "true") == "true"
+live = False  # Checkout is permanently disabled for the free edition.
 download = "/windows/Strider_1.0.0_x64-setup.exe"
 binary = out / download.lstrip("/")
 # verify-release.mjs authenticates the payloads. Only explicitly declared builds may ship.
@@ -56,7 +56,7 @@ for path in pages:
             assert link.fragment in parsed[target].ids, (path, link)
     checkouts = [url for url in links if url.hostname == "checkout.dodopayments.com"]
     if path.name not in {"404.html", "google9d715ed03759a179.html"} and path.parent.name != "_not-found":
-        assert bool(checkouts) == live, path
+        assert not checkouts, path
     if not live:
         assert not checkouts, path
     for url in checkouts:
@@ -67,7 +67,7 @@ for path in pages:
     assert all(url.geturl() == download or not url.path.lower().endswith((".exe", ".msix", ".zip")) for url in links), path
     if path in [out / "index.html", out / "install/index.html"]:
         assert download in Links(html).hrefs and "Download for Windows" in html
-        assert "7 days" in html or "seven-day" in html
+        assert "free" in html.lower() or "open source" in html.lower() or "open-source" in html.lower()
 
 home = (out / "index.html").read_text(encoding="utf-8")
 assert all(f'id="{section}"' in home for section in ("demo", "keys", "layouts", "features", "shortcuts", "pricing"))
