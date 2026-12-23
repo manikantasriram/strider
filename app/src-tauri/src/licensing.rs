@@ -2,7 +2,6 @@
 // Network operations run off the Tauri loop. The clock never waits on WinHTTP.
 use super::*;
 use std::time::{Duration, Instant};
-use strider_core::{License, LicenseState};
 
 #[derive(Default)]
 pub struct Pause {
@@ -11,24 +10,24 @@ pub struct Pause {
 }
 
 impl Pause {
-    fn effective(&mut self, now: Instant, allowed: bool) -> bool {
+    fn effective(&mut self, now: Instant) -> bool {
         if self.until.is_some_and(|t| t <= now) {
             *self = Self::default();
         }
-        self.manual || !allowed
+        self.manual
     }
 }
 
 #[test]
-fn timed_pause_cannot_resume_an_expired_trial_or_reset_manual_pause() {
+fn timed_pause_respects_manual_pause() {
     let end = Instant::now() + Duration::from_secs(900);
     let mut pause = Pause { manual: true, until: Some(end) };
-    assert!(pause.effective(Instant::now(), true));
-    assert!(pause.effective(end, false));
-    assert!(!pause.effective(end, true));
+    assert!(pause.effective(Instant::now()));
+    assert!(pause.effective(end));
+    assert!(!pause.effective(end));
     pause.manual = true;
-    assert!(pause.effective(end, true));
-    assert!(pause.effective(end, false));
+    assert!(pause.effective(end));
+    assert!(pause.effective(end));
 }
 
 #[derive(Default)]
@@ -59,55 +58,34 @@ fn manual_resume_only_skips_current_meeting() {
 
 pub struct Access {
     pub meeting: Mutex<Meeting>,
-    record: Mutex<License>,
-    snapshot: Mutex<License>,
-    pub status: Mutex<LicenseState>,
     pub pause: Mutex<Pause>,
 }
 
 impl Access {
     pub fn load() -> Self {
-        let record = License::load();
         Self {
-            status: Mutex::new(record.state()),
-            snapshot: Mutex::new(record.clone()),
-            record: Mutex::new(record),
             pause: Mutex::default(),
             meeting: Mutex::default(),
         }
     }
-    pub fn allowed(&self) -> bool { lock(&self.status).allows_tiling() }
+    pub fn allowed(&self) -> bool { true }
 }
 
 pub fn sync(app: &AppHandle) -> bool {
     let s = app.state::<StriderApp>();
     let mut paused = lock(&s.paused);
     let mut choice = lock(&s.access.pause);
-    let status = lock(&s.access.snapshot).state();
-    let mut previous = lock(&s.access.status);
-    let changed = status != *previous;
-    let allowed = status.allows_tiling();
-    let was_allowed = previous.allows_tiling();
-    *previous = status.clone();
-    let next = choice.effective(Instant::now(), allowed) || lock(&s.access.meeting).active();
+    let next = choice.effective(Instant::now()) || lock(&s.access.meeting).active();
     let toggled = *paused != next;
     if toggled {
         *paused = next;
         s.core.send(if next { Command::Pause } else { Command::Resume });
     }
-    drop(previous);
     drop(choice);
     drop(paused);
-    if toggled || changed {
-        let _ = s.pause_item.set_text(if !allowed { "Activate Strider…" } else if next { "Resume tiling" } else { "Pause tiling" });
+    if toggled {
+        let _ = s.pause_item.set_text(if next { "Resume tiling" } else { "Pause tiling" });
         let _ = app.emit("paused-changed", next);
-    }
-    if changed {
-        let _ = app.emit("license-changed", status);
-        if was_allowed && !allowed {
-            let _ = app.emit("open-page", "license");
-            s.core.send(Command::Notify("Open Settings → Licence to continue tiling.".into()));
-        }
     }
     next
 }
