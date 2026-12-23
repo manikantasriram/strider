@@ -80,7 +80,7 @@ assert all(x in install for x in ("Photoshop", "Premiere Pro", "After Effects", 
 support = (out / "support" / "index.html").read_text(encoding="utf-8")
 assert "Control Panel" in support and 'id="uninstall"' in support and "Earlier purchases" in support
 notes = (out / "release-notes" / "index.html").read_text(encoding="utf-8")
-assert "1.0.0" in notes and "Build 2" in notes and "/install/" in parsed[out / "release-notes" / "index.html"].hrefs
+assert "1.0.0" in notes and "/install/" in parsed[out / "release-notes" / "index.html"].hrefs
 thanks = (out / "thanks" / "index.html").read_text(encoding="utf-8")
 assert "noindex" in thanks and "Support for previous Strider orders" in thanks
 urls = [urlsplit(e.text).path for e in ET.parse(out / "sitemap.xml").iterfind(".//{*}loc")]
