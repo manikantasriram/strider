@@ -10,7 +10,7 @@ export const metadata: Metadata = {
 
 export default function About() {
   return (
-    <LegalPage title="About Strider" intro="Strider grew out of a simple need. More open apps should still leave enough room to work in each one.">
+    <LegalPage title="About Strider" intro="Strider is a Windows window manager designed around scrolling layouts, predictable controls, and user-configurable workspaces.">
       <h2>What Strider is</h2>
       <p>
         Strider puts every window on one horizontal strip, side by side, each at a width you can work in. Instead of shrinking your windows to fit
@@ -24,7 +24,7 @@ export default function About() {
         as PaperWM and niri on Linux solved that by laying windows out on a strip that never runs out of room. Strider brings that idea to Windows with a visual settings panel and a keyboard-first workflow.
       </p>
 
-      <h2>The principles it is built on</h2>
+      <h2>Design principles</h2>
       <ul>
         <li>
           <strong>Recover your windows.</strong> Quit to restore positions or use the tray recovery command to bring off-screen windows back.
@@ -42,7 +42,7 @@ export default function About() {
           change applies at once.
         </li>
         <li>
-          <strong>Fast and light.</strong> The settings window releases its web view when closed. Windows glide in time with your display.
+          <strong>Resource-conscious design.</strong> The settings window releases its web view when closed. Windows glide in time with your display.
         </li>
         <li>
           <strong>Tested on real windows.</strong> See the <a href="/engineering/">engineering notes</a> for test coverage and limitations.
@@ -66,13 +66,13 @@ export default function About() {
           Strider combines a Rust-based layout engine and Windows integration with a React-powered settings interface.
         </p>
         <p>
-          Strider is moving toward a free, MIT-licensed open-source edition so developers can inspect the
+          Strider is preparing an MIT-licensed open-source release so developers can inspect the
           implementation, report issues and contribute improvements. The new release is still undergoing validation.
         </p>
         <p>
           <a href={AUTHOR_URL}>Explore my portfolio and other projects</a>
           {' · '}
-          <a href="https://github.com/manikantasriram/strider">Strider on GitHub (public after release)</a>
+          <a href="https://github.com/manikantasriram/strider">Strider source repository</a>
           {' · '}
           <a href={`mailto:${SUPPORT_EMAIL}`}>Contact Strider support</a>
           {' · '}
