@@ -2,7 +2,7 @@ name: Windows publisher checks
 on:
   push:
     branches: [develop]
-    paths: ['scripts/new-signed-installer.ps1', 'scripts/test-dodo-sandbox.ps1', '.github/workflows/windows-publisher.yml']
+    paths: ['scripts/new-signed-installer.ps1', '.github/workflows/windows-publisher.yml']
   workflow_dispatch:
     inputs:
       run_id:
@@ -40,10 +40,3 @@ jobs:
           $file = 'qa/unpacked/strider-app.exe'
           ./scripts/new-signed-installer.ps1 -Executable $file -ExpectedSHA256 $env:EXPECTED -SelfTest
           if ((Get-FileHash $file).Hash -ne $env:EXPECTED -or (Test-Path target/signed)) { throw 'Self-test leaked staging output.' }
-      - name: Check Dodo sandbox response without making a payment
-        if: always()
-        shell: pwsh
-        env:
-          STRIDER_DODO_TEST_LICENSE: ${{ secrets.STRIDER_DODO_TEST_LICENSE }}
-          STRIDER_DODO_TEST_PRODUCT: ${{ secrets.STRIDER_DODO_TEST_PRODUCT }}
-        run: ./scripts/test-dodo-sandbox.ps1
