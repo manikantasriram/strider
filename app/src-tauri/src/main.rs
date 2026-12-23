@@ -48,7 +48,6 @@ fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
 #[tauri::command]
 fn open_release_help(page: String) -> Result<(), String> {
     match page.as_str() {
-        "purchase" => Destination::Purchase.open(),
         "updates" => Destination::ReleaseNotes.open(),
         "privacy" => Destination::Privacy.open(),
         _ => Err("Unknown destination.".into()),
@@ -68,7 +67,6 @@ fn open_support(topic: String) -> Result<(), String> {
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct StatePayload {
-    license: strider_core::LicenseState,
     settings: Settings,
     report: Report,
     /// Key names the hotkey editor offers ("Left", "A", "F1", ...).
@@ -111,7 +109,6 @@ fn get_state(app: AppHandle, state: State<StriderApp>) -> Result<StatePayload, S
         s.clone()
     };
     Ok(StatePayload {
-        license: lock(&state.access.status).clone(),
         settings,
         report,
         keys: key_names().into_iter().map(|(n, _)| n).collect(),
@@ -542,7 +539,6 @@ fn main() {
         ))
         .invoke_handler(tauri::generate_handler![
             get_state,
-            licensing::license_action,
             licensing::pause_for,
             updater::update_options,
             updater::check_updates,
@@ -653,7 +649,6 @@ fn main() {
                             core.send(Command::Notify(message));
                         });
                     }
-                    "pause" if !app.state::<StriderApp>().access.allowed() => open_settings_at(app, Some("license")),
                     "pause" => {
                         let paused = *app
                             .state::<StriderApp>()
@@ -713,9 +708,7 @@ fn main() {
                     let _ = s.save();
                 }
             }
-            if locked {
-                open_settings_at(app.handle(), Some("license"));
-            } else if first_run {
+            if first_run {
                 open_settings_at(app.handle(), Some("general"));
             }
             let args: Vec<String> = std::env::args().collect();
