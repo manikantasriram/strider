@@ -66,12 +66,12 @@ for path in pages:
         assert urlsplit(query["redirect_url"][0]).path == "/thanks/"
     assert all(url.geturl() == download or not url.path.lower().endswith((".exe", ".msix", ".zip")) for url in links), path
     if path in [out / "index.html", out / "install/index.html"]:
-        assert download in Links(html).hrefs and "Download for Windows" in html
+        assert "/install/" in Links(html).hrefs and "Free release status" in html
         assert "free" in html.lower() or "open source" in html.lower() or "open-source" in html.lower()
 
 home = (out / "index.html").read_text(encoding="utf-8")
 assert all(f'id="{section}"' in home for section in ("demo", "keys", "layouts", "features", "shortcuts", "pricing"))
-assert parsed[out / "index.html"].hrefs.count(download) == 2
+assert parsed[out / "index.html"].hrefs.count(download) == 0
 assert all(label in home for label in ("Open another", "Interactive shortcut preview", "Switch demo window", "Workspace preview layout"))
 assert (out / "strider-settings-preview.webp").is_file()
 install = (out / "install" / "index.html").read_text(encoding="utf-8")
