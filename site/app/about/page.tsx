@@ -75,6 +75,8 @@ export default function About() {
           <a href="https://github.com/manikantasriram/strider">Strider on GitHub (public after release)</a>
           {' · '}
           <a href={`mailto:${SUPPORT_EMAIL}`}>Contact Strider support</a>
+          {' · '}
+          <a href="https://buymeacoffee.com/manikantasriram" target="_blank" rel="noopener noreferrer">Buy me a coffee (optional)</a>
         </p>
       </section>
       <p>Strider is not affiliated with Microsoft. Windows is a trademark of Microsoft Corporation.</p>
