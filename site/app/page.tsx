@@ -36,9 +36,9 @@ export default function Home() {
             <p>Open a terminal without shrinking your editor. Scroll to your browser or send it to a second screen with one shortcut.</p>
             <div className="purchase-row">
               <DownloadButtons />
-              <a href={REPO_URL} className="btn buy-link" rel="noopener noreferrer">View source on GitHub</a>
+              <a href={REPO_URL} className="btn buy-link" rel="noopener noreferrer">Source repository (public after release)</a>
             </div>
-            <p className="fine-print">Free &amp; open source · No trial · No activation</p>
+            <p className="fine-print">Free MIT edition coming soon · Current download is the legacy trial build</p>
           </div>
           <div className="rail-links">
             <a href="/install/">Windows 10 &amp; 11 · x64 · 4.59 MB</a>
