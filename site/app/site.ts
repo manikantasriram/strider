@@ -29,4 +29,4 @@ export const REPO_URL = 'https://github.com/manikantasriram/strider';
 
 export const TAGLINE = 'One screen. More room.';
 export const DESCRIPTION =
-  'Arrange apps on a scrolling desktop for Windows 10 and 11. Split your screen, save window layouts and switch with shortcuts. Free and open-source, with no trial or activation.';
+  'Arrange apps on a scrolling desktop for Windows 10 and 11. Split your screen, save window layouts and switch with shortcuts. An MIT-licensed free edition is in development; the current installer remains a legacy trial build.';
