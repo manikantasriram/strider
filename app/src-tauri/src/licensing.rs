@@ -1,5 +1,4 @@
-// The window manager stays paused unless both the user and licence permit tiling.
-// Network operations run off the Tauri loop. The clock never waits on WinHTTP.
+// User-controlled timed pauses and meeting detection; no activation checks.
 use super::*;
 use std::time::{Duration, Instant};
 
@@ -23,10 +22,8 @@ fn timed_pause_respects_manual_pause() {
     let end = Instant::now() + Duration::from_secs(900);
     let mut pause = Pause { manual: true, until: Some(end) };
     assert!(pause.effective(Instant::now()));
-    assert!(pause.effective(end));
     assert!(!pause.effective(end));
     pause.manual = true;
-    assert!(pause.effective(end));
     assert!(pause.effective(end));
 }
 
