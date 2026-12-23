@@ -8,7 +8,7 @@ export const metadata: Metadata = {
   alternates: { canonical: '/support/' },
 };
 export default function Support() {
-  return <LegalPage title="Strider support" intro="Start with the symptom you see.">
+  return <LegalPage title="Strider support" intro="Troubleshooting, recovery, and assistance for Strider on Windows.">
     <h2>One app won’t move</h2>
     <p>Check that tiling is active and the display is enabled in Automation. Try another resizable window. Photoshop, Premiere Pro and After Effects have reported tiling problems. <a href="/install/#compatibility">Review known limitations</a>.</p>
     <h2>A shortcut doesn’t work</h2>
@@ -23,8 +23,8 @@ export default function Support() {
     <p>For an earlier direct installation, close the uninstall dialog, then <a href="/install/">run the current installer</a> using the same Windows account and installation folder. This replaces the previous uninstaller. Retry removal from Installed apps. Back up your layouts first. If the file remains locked, restart Windows and retry before opening Strider.</p>
     <p>If Windows still reports a permissions error, send support the version shown under Installed apps and a screenshot of the error. Hide private details first.</p>
     <h2 id="previous">Earlier purchases</h2>
-    <p>Keep your receipt. If your receipt links to an older build, ask support for help getting the current installer. The upcoming free edition does not require another purchase. Include the order reference only. Never send a full key, password or card details.</p>
-    <h2>Talk to the developer</h2>
+    <p>Keep your receipt. If your receipt links to an older build, ask support for help getting the current installer. The free edition will not require a purchase once published. Include the order reference only. Never send a full key, password or card details.</p>
+    <h2>Contact support</h2>
     <p>Email <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a> with your Windows and Strider versions, display scaling and steps to reproduce. Blur window titles, account details and private files in screenshots.</p>
   </LegalPage>;
 }
