@@ -74,7 +74,7 @@ pub fn download(r:&Release, channel:&str)->Result<(),String> {
     if !valid(&data,r) {return Err("Download was damaged or incomplete.".into());}
     let dir=directory()?;
     fs::create_dir_all(&dir).map_err(|_|"Cannot create the update folder.")?;
-    let tmp=dir.join(format!("{}-{}.part",std::process::id(),crate::license_now()));
+    let tmp=dir.join(format!("{}-{}.part",std::process::id(),crate::unix_now()));
     let mut f=fs::OpenOptions::new().write(true).create_new(true).open(&tmp).map_err(|_|"Cannot stage the update.")?;
     let result=f.write_all(&data).and_then(|_| f.sync_all());
     drop(f);
