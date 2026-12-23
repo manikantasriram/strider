@@ -20,7 +20,7 @@ export default function ReleaseNotes() {
       <li>Watch the Quick Pair preview resize as you adjust the split. Use the arrow keys to fine-tune the divider.</li>
       <li>See more of your window map in compact Settings. Updated tabs and controls follow Windows motion and contrast preferences.</li>
     </ul>
-    <p><a href="/install/">Run Setup over your existing copy</a> in the same Windows account and folder. You can keep your saved layouts and trial or licence. Windows may warn about the unsigned installer.</p>
+    <p><a href="/install/">Run Setup over your existing copy</a> in the same Windows account and folder. You can keep your saved layouts. The currently downloadable installer is the legacy trial edition. Windows may warn about the unsigned installer.</p>
     <h2 id="build-1">Strider 1.0.0 · Build 1</h2>
     <p><time dateTime="2026-12-17">17 December 2026</time> · Initial release</p>
     <p>Keep your editor wide as you open more apps. Strider arranges windows on a strip that moves with your focus. Switch to a grid to see the whole desktop or put two apps side by side.</p>
@@ -38,11 +38,11 @@ export default function ReleaseNotes() {
       <li>Pause tiling for 15, 30 or 60 minutes. Start at sign-in is optional and off by default.</li>
     </ul>
     <h3>Installation and updates</h3>
-    <p>The seven-day trial starts at download. After the trial, activate a $12 one-time licence for one PC to resume tiling. Dodo Payments emails your key.</p>
+    <p>This page documents the older published installer, which still uses a trial. A free, open-source replacement is being validated and will not require activation.</p>
     <p>Strider checks for updates at startup and every six hours. It verifies the release signature and installer checksum before installation. If the new app fails its startup check, Setup attempts to restore the previous executable.</p>
     <p>Closing Settings leaves the tray app running. Uninstalling from Installed apps or Control Panel asks it to quit automatically.</p>
     <h3>Known limitations</h3>
-    <p>Build 1 has no Windows publisher certificate. Windows may show a warning. Some Adobe apps and elevated windows may stay outside the layout. <a href="/install/#compatibility">Check compatibility</a> before buying.</p>
+    <p>Build 1 has no Windows publisher certificate. Windows may show a warning. Some Adobe apps and elevated windows may stay outside the layout. <a href="/install/#compatibility">Check compatibility</a> before installing.</p>
     <p><a href="/guide/">User guide</a> · <a href="/install/#updates">Update settings</a> · <a href="/support/#uninstall">Removal help</a></p>
   </LegalPage>;
 }
