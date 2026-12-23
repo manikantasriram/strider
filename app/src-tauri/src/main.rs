@@ -514,11 +514,7 @@ fn list_windows(state: State<StriderApp>) -> Result<Vec<strider_core::AppWindow>
 }
 
 fn main() {
-    if let [_,flag,source] = std::env::args_os().collect::<Vec<_>>().as_slice()
-        && flag == "--register-install" {
-        strider_core::License::register_install(std::path::Path::new(source));
-        return;
-    }
+    // Installer registration is no longer needed: Strider is free and open source.
     // `--rescue`: only bring back stranded windows, then exit (never start
     // a window manager).
     if std::env::args().any(|a| a == "--rescue") {
