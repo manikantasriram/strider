@@ -2,13 +2,13 @@
 
 **A scrolling window manager for Windows 10 and 11.** Keep your editor wide, put a browser beside it and open a terminal without squeezing the other two windows. Move along the strip with the keyboard, a mouse or a precision touchpad.
 
-[Download 1.0.0 for Windows x64](https://striderwm.vercel.app/windows/Strider_1.0.0_x64-setup.exe) · [Try the interactive demo](https://striderwm.vercel.app/#demo) · [Release notes](CHANGELOG.md) · [Engineering case study](https://striderwm.vercel.app/engineering/)
+[Legacy 1.0.0 installer (paid/trial build)](https://striderwm.vercel.app/install/) · [Try the interactive demo](https://striderwm.vercel.app/#demo) · [Release notes](CHANGELOG.md) · [Engineering case study](https://striderwm.vercel.app/engineering/)
 
 ![Strider Home showing Quick Pair and saved window layouts](site/public/media/home.webp)
 
 ## Start in a minute
 
-1. [Check compatibility and the installer checksum](https://striderwm.vercel.app/install/). Run Setup and open Strider from Start. Windows may warn about the unsigned installer.
+1. **The current installer is the legacy trial build, not the upcoming MIT-licensed free edition.** [Check compatibility and the installer checksum](https://striderwm.vercel.app/install/). Run Setup and open Strider from Start. Windows may warn about the unsigned installer.
 2. Open two resizable apps. In **Home → Quick Pair**, choose the windows and drag the divider.
 3. Open another app. Hold **CapsLock** and press **←** or **→** to move between windows. Press **CapsLock + B** for Bento Grid.
 4. Select **Workspaces → Save current layout** to bring it back later.
