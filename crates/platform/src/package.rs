@@ -13,11 +13,10 @@ use windows::Win32::Foundation::{ERROR_INSUFFICIENT_BUFFER, ERROR_SUCCESS};
 use windows::core::{PCWSTR, PWSTR};
 use windows::core::HSTRING;
 
-/// Fixed help, support and purchase links.
+/// Fixed help and support links.
 #[derive(Clone, Copy)]
 pub enum Destination {
     ReleaseNotes,
-    Purchase,
     Privacy,
     Touchpad,
     ReportBug,
@@ -28,7 +27,6 @@ pub const SUPPORT_EMAIL: &str = "strider.support@gmail.com";
 impl Destination {
     fn url(self) -> String {
         match self {
-            Self::Purchase => "https://striderwm.vercel.app/#pricing".into(),
             Self::ReleaseNotes => "https://striderwm.vercel.app/release-notes/".into(),
             Self::Privacy => "https://striderwm.vercel.app/privacy/".into(),
             Self::Touchpad => "ms-settings:devices-touchpad".into(),
@@ -84,7 +82,6 @@ fn open_link(target: &str) -> Result<(), String> {
 #[test]
 fn destinations_are_fixed_windows_links() {
     use Destination::*;
-    assert_eq!(Purchase.url(), "https://striderwm.vercel.app/#pricing");
     assert_eq!(Privacy.url(), "https://striderwm.vercel.app/privacy/");
     assert_eq!(ReleaseNotes.url(), "https://striderwm.vercel.app/release-notes/");
     assert_eq!(Touchpad.url(), "ms-settings:devices-touchpad");
