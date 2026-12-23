@@ -45,7 +45,7 @@ The Rust engine tracks windows and computes a layout for each display. Win32 app
 |---|---|
 | [Layout](crates/layout/) and [core](crates/core/) | Geometry, focus and workspace state |
 | [Platform](crates/platform/) | Windows integration and window operations |
-| [Desktop host](app/src-tauri/) and [Settings](app/src/) | Tray, commands, licensing, updates and UI |
+| [Desktop host](app/src-tauri/) and [Settings](app/src/) | Tray, commands, updates and UI |
 | [Installer](packaging/windows/) | Per-user setup, upgrade recovery and removal |
 | [Website](site/) | Next.js static export, Three.js previews, GSAP motion and downloads |
 
@@ -55,4 +55,4 @@ Start with the [development guide](CONTRIBUTING.md). Work on `develop` and promo
 
 [Release procedure](docs/RELEASING.md) · [Windows validation](docs/store-launch.md) · [Website setup](site/README.md) · [Security reports](SECURITY.md)
 
-Copyright © 2026 Manikanta Sriram. Open-source migration in progress; see [LICENSE](LICENSE) for current terms.
+Copyright © 2026 Manikanta Sriram. Licensed under [MIT](LICENSE). The public release remains pending validation.
