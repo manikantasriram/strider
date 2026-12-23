@@ -34,7 +34,7 @@ export default function About() {
           other programs and never waits on a frozen app.
         </li>
         <li>
-          <strong>Your data stays on your PC.</strong> Strider uses no desktop analytics. Dodo Payments processes purchases and licence checks. See the{' '}
+          <strong>Your data stays on your PC.</strong> Strider uses no desktop analytics. The upcoming free edition does not perform licence checks. See the{' '}
           <a href="/privacy/">privacy policy</a>.
         </li>
         <li>
@@ -50,7 +50,7 @@ export default function About() {
       </ul>
 
       <h2>Strider 1.0.0</h2>
-      <p>Strider 1.0.0 is a one-time purchase through Dodo Payments. <a href="/install/">Check release status, requirements and compatibility</a> before buying.</p>
+      <p>Strider is transitioning to a free and open-source edition; the currently available installer is still the older trial build. <a href="/install/">Check release status, requirements and compatibility</a> before installing.</p>
       <h2>Who makes it</h2>
       <p>
         Strider is designed and built by <a href={AUTHOR_URL}>{AUTHOR}</a>, an independent developer. Send questions, bug reports and ideas directly to <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>.
