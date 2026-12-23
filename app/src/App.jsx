@@ -102,7 +102,7 @@ export default function App() {
     return () => size.removeEventListener('change', resize)
   }, [])
   const [license,setLicense] = useState(null)
-  const locked = ['expired','checkOverdue'].includes(license?.state)
+  const locked = false // Open-source edition: no paid activation gate
   const [boot, setBoot] = useState(null) // keys, defaults, path, version
   const [settings, setSettings] = useState(null)
   const [report, setReport] = useState(null)
