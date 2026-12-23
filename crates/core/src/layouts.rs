@@ -222,7 +222,7 @@ pub fn import(name:&str, text:&str, monitors:&[String]) -> Result<(),String> {
     let session = decode(text,monitors)?;
     let path = file_for(name)?;
     std::fs::create_dir_all(dir()).map_err(|_|"Cannot create the layouts folder.")?;
-    let layout = SavedLayout {name:name.trim().into(), saved_at:crate::license_now(), session};
+    let layout = SavedLayout {name:name.trim().into(), saved_at:crate::unix_now(), session};
     let bytes = serde_json::to_vec_pretty(&layout).map_err(|e|e.to_string())?;
     let mut file = std::fs::File::create_new(&path).map_err(|_|"Choose an unused workspace name.")?;
     if file.write_all(&bytes).and_then(|_|file.sync_all()).is_err() {
