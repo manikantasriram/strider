@@ -33,12 +33,12 @@ export default function Home() {
           <div className="art"><ProductMark /></div>
           <div className="pitch">
             <h1>A scrolling window manager <em>for Windows.</em></h1>
-            <p>Open a terminal without shrinking your editor. Scroll to your browser or send it to a second screen with one shortcut.</p>
+            <p>Arrange windows in a continuous horizontal workspace, navigate with keyboard shortcuts, and keep each application at a practical width.</p>
             <div className="purchase-row">
               <DownloadButtons />
               <a href={REPO_URL} className="btn buy-link" rel="noopener noreferrer">Source code</a>
             </div>
-            <p className="fine-print">Free, MIT-licensed edition in preparation · No payments, trials or activation</p>
+            <p className="fine-print">MIT-licensed free edition in validation · Current download is a legacy trial build</p>
           </div>
           <div className="rail-links">
             <a href="/install/">Windows 10 &amp; 11 · x64 · 4.59 MB</a>
@@ -50,15 +50,15 @@ export default function Home() {
           <SectionNav />
           <section className="wrap launch-wrap launch-section launch-demo" id="demo" aria-labelledby="demo-heading">
             <div className="chapter-label">Interactive demo</div>
-            <h2 id="demo-heading">Open more. Keep your space.</h2>
-            <p className="lead">Open a terminal next to your code. Your editor keeps its width. Move along the strip with the arrows, or choose Grid to see every window at once.</p>
+            <h2 id="demo-heading">Keep your workspace in view.</h2>
+            <p className="lead">Arrange applications along a scrolling strip without forcing every window to fit on one screen. Switch to Bento Grid for an overview.</p>
             <div className="launch-demo-frame"><StripDemo /></div>
             <div className="demo-notes"><span>Built with Rust and Win32</span><a href="/engineering/">Inside Strider <ArrowUpRight size={15} aria-hidden /></a></div>
           </section>
         <section className="wrap launch-wrap launch-section compare-strip" id="compare" aria-labelledby="compare-title">
           <div className="launch-heading">
-            <h2 id="compare-title">What happens to the fifth window?</h2>
-            <p>Add two more apps below. Watch how much of a document you can still read in each layout.</p>
+            <h2 id="compare-title">How layouts handle additional windows</h2>
+            <p>Compare how scrolling and conventional tiling layouts allocate space as more windows open.</p>
           </div>
           <Versus />
         </section>
@@ -82,7 +82,7 @@ export default function Home() {
 
         <section className="wrap launch-wrap launch-section launch-features" id="features" aria-labelledby="features-title">
           <div className="launch-heading">
-            <h2 id="features-title">Back at your desk in one shortcut.</h2>
+            <h2 id="features-title">Workspaces that adapt to your workflow.</h2>
             <p>Save the apps you use together as a workspace. Working across two screens? Press <Keys combo="CapsLock+M" /> to move a window to the other display, even when it’s empty.</p>
           </div>
           <div className="launch-bento">
@@ -149,7 +149,7 @@ export default function Home() {
 
         <section className="wrap launch-wrap launch-section guides" aria-labelledby="guides-title">
           <div className="chapter-label">Field guide</div>
-          <h2 id="guides-title">Start with your workday.</h2>
+          <h2 id="guides-title">Guides and comparisons</h2>
           <div className="topics">
             {[
               ['Split screen on Windows', '/guides/split-screen-windows/'],
@@ -172,8 +172,8 @@ export default function Home() {
           </div>
         </section>
         <section className="wrap launch-wrap launch-section closing" aria-labelledby="closing-title">
-          <h2 id="closing-title">Give your next window more room.</h2>
-          <p>Open two windows you use every day. Pair them, adjust the split and save your first workspace.</p>
+          <h2 id="closing-title">Set up your workspace</h2>
+          <p>Explore installation requirements, configure your preferred layout, and save a workspace for later.</p>
           <DownloadButtons />
           <a href="/install/">Installation guide and checksum</a>
         </section>
