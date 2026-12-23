@@ -136,11 +136,29 @@ def review_tokens(root, executable):
             continue
         token = match.group(1).encode("utf-8")
         positions = [m.start() for m in re.finditer(re.escape(token), executable, re.I)]
+        # Classify each match by the actual PE section rather than assuming a
+        # scanner token is a command. This is diagnostic only, never an allowlist.
+        section_ranges = []
+        try:
+            pe_offset, = struct.unpack_from("<I", executable, 0x3c)
+            signature, _, section_count = struct.unpack_from("<4sHH", executable, pe_offset)
+            optional_size, = struct.unpack_from("<H", executable, pe_offset + 20)
+            if signature == b"PE\\0\\0" and 0 < section_count < 128:
+                section_table = pe_offset + 24 + optional_size
+                for index in range(section_count):
+                    header = section_table + index * 40
+                    name = executable[header:header+8].rstrip(b"\\0").decode("ascii", "replace")
+                    raw_size, raw_offset = struct.unpack_from("<II", executable, header + 16)
+                    if raw_offset + raw_size <= len(executable):
+                        section_ranges.append((raw_offset, raw_offset + raw_size, name))
+        except (struct.error, UnicodeError):
+            pass
         contexts = []
         for pos in positions[:12]:
             left, right = max(0, pos - 24), min(len(executable), pos + len(token) + 24)
             chunk = executable[left:right]
-            contexts.append(f"offset={pos} hex={chunk.hex(' ')} ascii={''.join(chr(c) if 32 <= c < 127 else '.' for c in chunk)}")
+            section = next((name for start, end, name in section_ranges if start <= pos < end), "unmapped")
+            contexts.append(f"offset={pos} section={section} hex={chunk.hex(' ')} ascii={''.join(chr(c) if 32 <= c < 127 else '.' for c in chunk)}")
         print(f"::notice title=Unreviewed executable token::{match.group(1)!r} byte offsets: {positions[:20]} (total {len(positions)})")
         for context in contexts:
             print(f"  {context}")
