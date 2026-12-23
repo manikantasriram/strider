@@ -13,7 +13,7 @@ export function resolveCheckoutUrl(_enabled: string | undefined, _siteUrl: strin
   return '';
 }
 
-// The static download and checkout are independent. Disable checkout explicitly for maintenance.
+// The existing download is a legacy trial installer until the replacement passes Windows validation.
 export const DOWNLOAD_URL = '/windows/Strider_1.0.0_x64-setup.exe';
 export const INSTALLER_SHA256 = '196af824cf54212e80915df519d3a178a214377c26091bdf7d92272ae22a5ac3';
 export const CHECKOUT_URL = '';
