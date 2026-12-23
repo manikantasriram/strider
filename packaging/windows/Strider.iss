@@ -36,7 +36,6 @@ Root: HKCU; Subkey: "Software\Classes\strider"; ValueType: string; ValueName: "U
 Root: HKCU; Subkey: "Software\Classes\strider\shell\open\command"; ValueType: string; ValueData: """{app}\strider-app.exe"" ""%1"""; Flags: uninsdeletekey
 
 [Run]
-Filename: "{app}\strider-app.exe"; Parameters: "--register-install ""{srcexe}"""; Flags: runhidden waituntilterminated; Check: NewTrial
 Filename: "{app}\strider-app.exe"; Parameters: "--settings"; Description: "Open Strider"; Flags: nowait postinstall skipifsilent
 
 [Code]
@@ -46,11 +45,6 @@ const
 
 var
   Replacing, Updating: Boolean;
-
-function NewTrial: Boolean;
-begin
-  Result := not Replacing;
-end;
 
 function NewReadyEvent(Security: LongWord; Manual, Initial: Boolean; Name: String): THandle;
   external 'CreateEventW@kernel32.dll stdcall';
