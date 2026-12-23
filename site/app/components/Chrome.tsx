@@ -75,6 +75,7 @@ const FOOT: { title: string; links: [string, string][] }[] = [
     links: [
       ['About Strider & creator', '/about/'],
       ['Engineering', '/engineering/'],
+      ['Support the creator', 'https://buymeacoffee.com/manikantasriram'],
       ['Privacy policy', '/privacy/'],
       ['Terms and refunds', '/terms/'],
     ],
@@ -91,7 +92,7 @@ export function Footer() {
               <Logo />
               Strider
             </a>
-            <p>Strider is a scrolling window manager for Windows 10 and 11. Keep your apps in view at the widths you choose.</p><p>Created by <a href={AUTHOR_URL}>{AUTHOR}</a>. <a href="/about/#creator-title">Meet the creator</a>.</p>
+            <p>Strider is a scrolling window manager for Windows 10 and 11. Keep your apps in view at the widths you choose.</p><p>Created by <a href={AUTHOR_URL}>{AUTHOR}</a>. <a href="/about/#creator-title">Meet the creator</a>. <a href="https://buymeacoffee.com/manikantasriram" target="_blank" rel="noopener noreferrer">Buy me a coffee</a>.</p>
           </div>
           {FOOT.map((col) => (
             <nav key={col.title} aria-label={col.title}>
