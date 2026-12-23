@@ -2,7 +2,7 @@
 // Network operations run off the Tauri loop. The clock never waits on WinHTTP.
 use super::*;
 use std::time::{Duration, Instant};
-use strider_core::{License, LicenseState, license_now};
+use strider_core::{License, LicenseState};
 
 #[derive(Default)]
 pub struct Pause {
@@ -135,25 +135,3 @@ pub fn pause_for(app: AppHandle, minutes: u32) -> Result<bool, String> {
     Ok(sync(&app))
 }
 
-#[tauri::command]
-pub async fn license_action(app: AppHandle, action: String, key: Option<String>) -> Result<LicenseState, String> {
-    tauri::async_runtime::spawn_blocking(move || {
-        let s = app.state::<StriderApp>();
-        let mut record = lock(&s.access.record);
-        match action.as_str() {
-            "activate" if matches!(record.state(), LicenseState::Trial { .. } | LicenseState::Expired) => {
-                record.activate(key.as_deref().unwrap_or(""))?;
-            }
-            "refresh" => {
-                if !record.revalidate_now() { return Err("Could not check the licence. Check your connection.".to_string()); }
-            }
-            "deactivate" => { record.deactivate()?; }
-            _ => return Err("Licence action unavailable.".into()),
-        }
-        *lock(&s.access.snapshot) = record.clone();
-        drop(record);
-        sync(&app);
-        let result = lock(&s.access.status).clone();
-        Ok(result)
-    }).await.map_err(|_| "Licence check interrupted.".to_string())?
-}
