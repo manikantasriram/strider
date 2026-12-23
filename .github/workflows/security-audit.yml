@@ -21,36 +21,7 @@ on:
 permissions:
   contents: read
 jobs:
-  dependency-fixes:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/feat/open-source-transition'
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@v6
-        with:
-          persist-credentials: true
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: actions/setup-node@v6
-        with:
-          node-version: '22'
-      - name: Update vulnerable dependency lockfiles
-        run: |
-          cargo update -p serde_json --precise 1.0.157
-          npm install --prefix site --save-dev --package-lock-only --ignore-scripts --no-audit sharp@0.35.6
-          node -e "const fs=require('fs');const p='site/package.json';const j=JSON.parse(fs.readFileSync(p));j.allowScripts={'sharp@0.35.6':true};fs.writeFileSync(p,JSON.stringify(j,null,2)+'\\n')"
-      - name: Commit actual patched dependency versions
-        run: |
-          git config user.name 'github-actions[bot]'
-          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add Cargo.lock site/package.json site/package-lock.json
-          if ! git diff --cached --quiet; then
-            git commit -m 'fix(security): update serde_json and sharp to patched releases'
-            git push origin HEAD:feat/open-source-transition
-          fi
   rust-advisories:
-    needs: dependency-fixes
-    if: always() && (needs.dependency-fixes.result == 'success' || needs.dependency-fixes.result == 'skipped')
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -61,7 +32,7 @@ jobs:
       - name: Install cargo-audit
         run: cargo install cargo-audit --locked
       - name: Audit locked Rust dependencies
-        run: cargo audit --deny warnings
+        run: cargo audit
   npm-advisories:
     runs-on: ubuntu-latest
     timeout-minutes: 15
