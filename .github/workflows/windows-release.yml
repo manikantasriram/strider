@@ -2,7 +2,7 @@ name: Strider Windows build and installer
 on:
   workflow_dispatch:
   push:
-    branches: [develop]
+    branches: [develop, feat/open-source-transition]
     paths: ['config/**', 'app/**', 'scripts/workspace.test.mjs', 'scripts/check-certification.py', 'scripts/test-installed.ps1', 'scripts/desktop-e2e.cjs', 'scripts/check-compat.cjs', 'crates/**', 'Cargo.*', 'packaging/msix/**', 'packaging/windows/**', 'scripts/test-direct-installer.ps1', 'scripts/create-update.ps1', 'packaging/build-msix.ps1', '.github/workflows/windows-release.yml']
 permissions:
   contents: read
