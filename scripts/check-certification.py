@@ -126,6 +126,17 @@ def review_tokens(root, executable):
                     raise ValueError("Incorrectly accepted an actual executable reference")
             print(f"Verified {token} occurrences as PE addresses. Actual command references still rejected.")
             reviewed.add(message)
+    # Surface exact unreviewed findings and byte offsets without granting exceptions.
+    for message in root.iter("MESSAGE"):
+        value = message.get("TEXT", "")
+        if "blocked executable reference" not in value.lower() or value.casefold() in {x.casefold() for x in reviewed}:
+            continue
+        match = re.search(r'reference to "([^"]+)"', value, re.I)
+        if not match:
+            continue
+        token = match.group(1).encode("utf-8")
+        positions = [m.start() for m in re.finditer(re.escape(token), executable, re.I)]
+        print(f"::notice title=Unreviewed executable token::{match.group(1)!r} byte offsets: {positions[:20]} (total {len(positions)})")
     return reviewed
 
 
