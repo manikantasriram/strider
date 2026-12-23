@@ -1,4 +1,4 @@
-name: Check website and Dodo purchase paths
+name: Validate Strider website and release assets
 on:
   workflow_dispatch:
   push:
@@ -48,7 +48,7 @@ jobs:
           name: responsive-previews
           path: evidence/*.png
           retention-days: 5
-      - name: Verify the checkout-disabled build
+      - name: Verify the purchase-disabled compatibility build
         working-directory: site
         env:
           NEXT_PUBLIC_DODO_SALES_LIVE: 'false'
