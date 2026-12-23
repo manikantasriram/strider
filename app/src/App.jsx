@@ -235,7 +235,6 @@ export default function App() {
     return <Skeleton />
   }
 
-  if (floating && locked) return <button className="btn" onClick={() => api.finishBar("license")}>Activate Strider</button>
   if (floating) return <div className="floating-bar"><QuickFind pages={PAGES} enabled={!paused}
     privacy={privacy} navigate={p => api.finishBar(p)} onClose={() => api.finishBar()} onChange={() => {}} standalone/></div>
   const shortcut = id => report.hotkeys.find(k => k.action === id)?.combo || 'Set shortcut'
