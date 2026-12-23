@@ -113,7 +113,7 @@ pub fn sync(app: &AppHandle) -> bool {
 }
 
 pub fn watch(app: AppHandle) {
-    // Keep scanning separate from the licence timer. A slow window must not delay expiry.
+    // Keep meeting detection independent of the retired licensing service.
     let monitor = app.clone();
     std::thread::spawn(move || loop {
         let s = monitor.state::<StriderApp>();
@@ -122,25 +122,8 @@ pub fn watch(app: AppHandle) {
         lock(&s.access.meeting).observe(active);
         std::thread::sleep(Duration::from_secs(5));
     });
-    std::thread::spawn(move || {
-        let mut tick = 0u32;
-        loop {
-            sync(&app);
-            if tick % 60 == 0 {
-                let handle = app.clone();
-                std::thread::spawn(move || {
-                    let s = handle.state::<StriderApp>();
-                    if let Ok(mut record) = s.access.record.try_lock() {
-                        if tick % 600 == 0 { record.touch(license_now()); }
-                        record.revalidate();
-                        *lock(&s.access.snapshot) = record.clone();
-                    }
-                });
-            }
-            tick = tick.wrapping_add(1);
-            std::thread::sleep(Duration::from_secs(1));
-        }
-    });
+    // No recurring activation or online licence checks in the open-source edition.
+    sync(&app);
 }
 
 #[tauri::command]
