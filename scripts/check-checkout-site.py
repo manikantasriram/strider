@@ -78,11 +78,11 @@ install = (out / "install" / "index.html").read_text(encoding="utf-8")
 assert sha in install
 assert all(x in install for x in ("Photoshop", "Premiere Pro", "After Effects", "Firefox", "S mode", "Windows Terminal", 'id="compatibility"'))
 support = (out / "support" / "index.html").read_text(encoding="utf-8")
-assert "Control Panel" in support and 'id="uninstall"' in support and "Release PC" in support
+assert "Control Panel" in support and 'id="uninstall"' in support and "Earlier purchases" in support
 notes = (out / "release-notes" / "index.html").read_text(encoding="utf-8")
 assert "1.0.0" in notes and "Build 2" in notes and "/install/" in parsed[out / "release-notes" / "index.html"].hrefs
 thanks = (out / "thanks" / "index.html").read_text(encoding="utf-8")
-assert "noindex" in thanks and "once your payment completes" in thanks
+assert "noindex" in thanks and "Support for previous Strider orders" in thanks
 urls = [urlsplit(e.text).path for e in ET.parse(out / "sitemap.xml").iterfind(".//{*}loc")]
 assert {"/install/", "/privacy/", "/engineering/", "/release-notes/"}.issubset(urls) and "/thanks/" not in urls
 assert all((out / url.strip("/") / "index.html").exists() for url in urls)
