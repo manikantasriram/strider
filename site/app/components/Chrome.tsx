@@ -58,7 +58,6 @@ const FOOT: { title: string; links: [string, string][] }[] = [
     links: [
       ['Install Strider', '/install/'],
       ['Features', '/#features'],
-      ['Release notes', '/release-notes/'],
     ],
   },
   {
