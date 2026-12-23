@@ -25,15 +25,15 @@ Press **Win + P → Extend**. In Home, select a tiled window and choose **Next d
 
 | | Details |
 |---|---|
-| Trial | Seven days from download. No card or automatic charge. Tiling pauses at expiry until activation. |
-| Licence | [USD 12 once for one PC](https://striderwm.vercel.app/#pricing). Dodo Payments emails the key. Activate in Settings → Licence and connect at least once every seven days for verification. |
+| Access | Free and open source. No trial, activation or subscription in the upcoming release. |
+| License | Open-source migration in progress. The public release is pending validation. |
 | Requirements | Windows 10 build 19041 or later, or Windows 11, x64 with Edge WebView2. S mode is unsupported. |
 | Updates | Automatic checks at startup and every six hours. Review pending updates in Settings → About. Choose Quit Strider from the tray to install a downloaded update. |
 | Compatibility | Display profiles are in beta. Elevated or fixed-size windows and some Adobe apps may resist tiling. [Known limitations](https://striderwm.vercel.app/install/#compatibility) |
 
 ### Updating an existing installation
 
-Open **Settings → About → Check for updates**. Choose **Update and restart** or quit from the tray after the download finishes. If your version has no updater, run [Setup](https://striderwm.vercel.app/install/) in the same Windows account and folder. Reinstalling preserves your trial start date.
+Open **Settings → About → Check for updates**. Choose **Update and restart** or quit from the tray after the download finishes. If your version has no updater, run [Setup](https://striderwm.vercel.app/install/) in the same Windows account and folder. Reinstalling preserves your local settings.
 
 The updater verifies a signed manifest and the installer checksum. Windows can still show an unknown-publisher warning for the standalone installer. [Verify the download](https://striderwm.vercel.app/install/#updates) before running it.
 
@@ -51,8 +51,8 @@ The Rust engine tracks windows and computes a layout for each display. Win32 app
 
 ## Development and releases
 
-Start with the [development guide](CONTRIBUTING.md). Work on `develop` and promote a verified revision to `main`. The [Windows workflow](.github/workflows/windows-release.yml) builds the installer and checks app compatibility, the desktop UI and removal. The [website workflow](.github/workflows/stage-desktop-release.yml) checks both checkout modes, the exported pages and the published installer.
+Start with the [development guide](CONTRIBUTING.md). Work on `develop` and promote a verified revision to `main`. The [Windows workflow](.github/workflows/windows-release.yml) builds the installer and checks app compatibility, the desktop UI and removal. The [website workflow](.github/workflows/stage-desktop-release.yml) checks the static website, the exported pages and the published installer.
 
 [Release procedure](docs/RELEASING.md) · [Windows validation](docs/store-launch.md) · [Website setup](site/README.md) · [Security reports](SECURITY.md)
 
-Copyright © 2026 Manikanta Sriram. Proprietary software. [Source licence](LICENSE) · [Purchase terms](https://striderwm.vercel.app/terms/)
+Copyright © 2026 Manikanta Sriram. Open-source migration in progress; see [LICENSE](LICENSE) for current terms.
