@@ -4,6 +4,10 @@ on:
   push:
     branches: [develop, main, feat/open-source-transition]
     paths: ['.github/workflows/stage-desktop-release.yml', 'site/**', 'scripts/check-checkout-site.py']
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 jobs:
