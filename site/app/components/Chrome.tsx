@@ -1,7 +1,7 @@
 import ThemeToggle from './ThemeToggle';
 import MobileNavigation from './MobileNavigation';
 import ScrollShadow from './ScrollShadow';
-import { CHECKOUT_URL, PURCHASE_URL, AUTHOR, AUTHOR_URL, SUPPORT_EMAIL } from '../site';
+import { REPO_URL, AUTHOR, AUTHOR_URL, SUPPORT_EMAIL } from '../site';
 
 export function Logo() {
   return (
@@ -41,9 +41,9 @@ export function Header() {
         </nav>
         <div className="top-actions">
           <ThemeToggle />
-          <a className="btn btn-primary btn-small" href={CHECKOUT_URL ? PURCHASE_URL : "/#pricing"}>
-            <span className="nav-buy-full">{CHECKOUT_URL ? "Buy · $12" : "Pricing"}</span>
-            <span className="nav-buy-mobile">{CHECKOUT_URL ? "Buy · $12" : "Pricing"}</span>
+          <a className="btn btn-primary btn-small" href={REPO_URL}>
+            <span className="nav-buy-full">Source code</span>
+            <span className="nav-buy-mobile">GitHub</span>
           </a>
           <MobileNavigation links={NAV} />
         </div>
@@ -73,8 +73,9 @@ const FOOT: { title: string; links: [string, string][] }[] = [
   {
     title: 'Company',
     links: [
-      ['About', '/about/'],
+      ['About Strider & creator', '/about/'],
       ['Engineering', '/engineering/'],
+      ['Support the creator', 'https://buymeacoffee.com/manikantasriram'],
       ['Privacy policy', '/privacy/'],
       ['Terms and refunds', '/terms/'],
     ],
@@ -91,7 +92,7 @@ export function Footer() {
               <Logo />
               Strider
             </a>
-            <p>Strider is a scrolling window manager for Windows 10 and 11. Keep your apps in view at the widths you choose.</p>
+            <p>Strider is a scrolling window manager for Windows 10 and 11. Keep your apps in view at the widths you choose.</p><p>Created by <a href={AUTHOR_URL}>{AUTHOR}</a>. <a href="/about/#creator-title">Meet the creator</a>. <a href="https://buymeacoffee.com/manikantasriram" target="_blank" rel="noopener noreferrer">Buy me a coffee</a>.</p>
           </div>
           {FOOT.map((col) => (
             <nav key={col.title} aria-label={col.title}>

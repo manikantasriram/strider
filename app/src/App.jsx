@@ -27,7 +27,6 @@ const PAGES = [
   { id: 'zones', label: 'Layouts', icon: LayoutDashboard, color: '#30b0c7', group: 'Layout', keys: 'zones fancyzones grid snap drag layout priority' },
   { id: 'rules', label: 'Rules', icon: ListChecks, color: '#ff9f0a', group: 'Layout', keys: 'apps auto switch workspace adaptive float tile width slot exception' },
   { id: 'displays', label: 'Displays', icon: Monitor, color: '#34c759', group: 'Layout', keys: 'monitor screen dock multi display profiles' },
-  { id:'license', label:'Licence', icon:KeyRound, group:'Account', keys:'license trial key purchase activate buy' },
   { id: 'about', label: 'About', icon: Info, color: '#636366', group: 'Account', keys: 'version support help email bug automation command link rescue' },
 ]
 
@@ -35,7 +34,7 @@ const PAGES = [
 const navigation = [
   ['windows','Home',House], ['workspaces','Workspaces',Layers], ['zones','Layouts',LayoutDashboard],
   ['hotkeys','Shortcuts',Keyboard], ['rules','Automation',Workflow,['rules','displays']],
-  ['look','Appearance',Palette], ['general','Settings',Settings2,['general','license','about']],
+  ['look','Appearance',Palette], ['general','Settings',Settings2,['general','about']],
 ]
 const APP_COLORS = ['#0a84ff', '#ff375f', '#30b0c7', '#ff9f0a', '#34c759', '#5e5ce6', '#bf5af2', '#ff453a', '#64d2ff', '#ac8e68']
 function appColor(exe) {
@@ -101,8 +100,7 @@ export default function App() {
     size.addEventListener('change', resize)
     return () => size.removeEventListener('change', resize)
   }, [])
-  const [license,setLicense] = useState(null)
-  const locked = ['expired','checkOverdue'].includes(license?.state)
+  const locked = false // Open-source edition: no paid activation gate
   const [boot, setBoot] = useState(null) // keys, defaults, path, version
   const [settings, setSettings] = useState(null)
   const [report, setReport] = useState(null)
@@ -112,7 +110,7 @@ export default function App() {
     const h = window.location.hash.slice(1)
     return PAGES.some((p) => p.id === h) ? h : 'windows'
   })
-  const page = locked && chosenPage !== "about" ? "license" : chosenPage
+  const page = chosenPage === "license" ? "about" : chosenPage
   const [searchOpen, setSearchOpen] = useState(floating || location.hash === '#command')
   const [privacy, setPrivacy] = useState(() => readLocal('privacy') === 'true')
   const section = navigation.find(([id,,,tabs]) => (tabs ?? [id]).includes(page)) ?? navigation[0]
@@ -132,7 +130,6 @@ export default function App() {
     api.getState()
       .then((s) => {
         savedSettings.current = currentSettings.current = s.settings
-        setLicense(current => current ?? s.license)
         setBoot(s)
         setSettings(s.settings)
         setReport(s.report)
@@ -142,7 +139,6 @@ export default function App() {
       .catch((e) => setError(String(e)))
     const offs = [
       api.onPausedChanged(setPaused),
-      api.onLicense(setLicense),
       api.onOpenPage(p => {
         if (floating) return
         if (p === 'command') { if (!document.querySelector('dialog[open]')) setSearchOpen(true) }
@@ -239,7 +235,6 @@ export default function App() {
     return <Skeleton />
   }
 
-  if (floating && locked) return <button className="btn" onClick={() => api.finishBar("license")}>Activate Strider</button>
   if (floating) return <div className="floating-bar"><QuickFind pages={PAGES} enabled={!paused}
     privacy={privacy} navigate={p => api.finishBar(p)} onClose={() => api.finishBar()} onChange={() => {}} standalone/></div>
   const shortcut = id => report.hotkeys.find(k => k.action === id)?.combo || 'Set shortcut'
@@ -283,7 +278,7 @@ export default function App() {
         ))}
         <div className="side-foot">
           <Clock/>
-          <button className="quiet license-link" onClick={() => setPage('license')}>{licenseText(license)}</button>
+          <span className="license-link">Free &amp; open source</span>
           {!isTauri && <div className="preview-tag">Sample windows</div>}
           <div className="side-version">Strider {boot.version.split(' ')[0]}</div>
           <div className={`save-status ${error ? 'bad' : ''}`} role="status">{error ?? status}</div>
@@ -306,8 +301,6 @@ export default function App() {
           {section[3].map(id => <button key={id} disabled={locked && id === "general"} aria-pressed={page === id} onClick={() => setPage(id)}>{page === id && <motion.span className="tab-surface" aria-hidden layoutId="settings-tab" />}<span>{PAGES.find(p => p.id === id).label}</span></button>)}
           </div>
         </div>}
-        {locked && page !== 'license' && <div className="banner">Tiling paused. <button className="quiet" onClick={() => setPage('license')}>{licenseText(license)} · Open licence</button></div>}
-        {page === 'license' && <Licence status={license} onChange={setLicense} />}
         {page === 'workspaces' && <SavedLayouts paused={paused} privacy={privacy} setStatus={setStatus}
           shortcut={shortcut('start-workspace')} onApplied={() => setRevision(n => n+1)}/>}
         {page === 'general' && (
@@ -1671,51 +1664,6 @@ function About({ boot, report, setStatus }) {
       </Section>
     </>
   )
-}
-
-function licenseText(s) {
-  if (s?.state === 'trial') return s.daysLeft + (s.daysLeft === 1 ? ' day' : ' days') + ' left in trial'
-  if (s?.state === 'licensed') return 'Licensed · ' + s.keyHint
-  return s?.state === 'checkOverdue' ? 'Online check needed' : 'Trial ended'
-}
-
-function Licence({ status, onChange }) {
-  const [key,setKey] = useState('')
-  const [message,setMessage] = useState('')
-  const [busy,setBusy] = useState(false)
-  const [confirm,setConfirm] = useState(false)
-  const active = ['licensed','checkOverdue'].includes(status.state)
-  async function run(action) {
-    setBusy(true)
-    setMessage('')
-    try {
-      if (action === 'purchase') await api.releaseHelp('purchase')
-      else {
-        const result = await api.license(action, key.trim())
-        onChange(result)
-        setKey('')
-        setConfirm(false)
-        setMessage(action === 'deactivate' ? 'PC released.' : licenseText(result))
-      }
-    } catch (e) { setMessage(String(e)) } finally { setBusy(false) }
-  }
-  return <Section title={licenseText(status)} hint={active ? 'One-time licence for one PC. Connect at least once every 7 days to verify your key.' : 'The 7-day trial starts from the installer’s download date on this PC, or installation if unavailable. Activate a $12 licence to keep tiling after that. Your layouts stay on this PC.'}>
-    {active ? <Row label={confirm ? 'Release this PC for another device?' : 'Manage this PC'} sub={status.state === 'licensed' ? status.offlineDaysLeft + (status.offlineDaysLeft === 1 ? ' day' : ' days') + ' until online verification.' : 'Connect to the internet to verify your key.'}>
-      <div className="btn-row">
-        <button className="btn" disabled={busy} onClick={() => confirm ? setConfirm(false) : run('refresh')}>{confirm ? 'Cancel' : 'Check now'}</button>
-        <button className="btn" disabled={busy} onClick={() => confirm ? run('deactivate') : setConfirm(true)}>{confirm ? 'Confirm release' : 'Release PC'}</button>
-      </div>
-    </Row> : <>
-      <Row label="Strider 1.0 · One PC" sub="Dodo Payments emails your key after checkout.">
-        <button className="btn" disabled={busy} onClick={() => run('purchase')}>Buy a licence · $12</button>
-      </Row>
-      <form className="row look-form" onSubmit={e => {e.preventDefault(); if (!busy) run('activate')}}>
-        <input aria-label="Licence key" type="password" placeholder="Paste your licence key" autoComplete="off" maxLength={128} required value={key} onChange={e => setKey(e.target.value)}/>
-        <button className="btn primary" disabled={busy || !key.trim()}>Activate on this PC</button>
-      </form>
-    </>}
-    <div role="status" className="layout-note">{busy ? 'Checking…' : message}</div>
-  </Section>
 }
 
 function CustomLooks({ settings, update, savePrevious }) {

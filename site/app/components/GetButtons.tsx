@@ -1,8 +1,8 @@
-import { Download } from 'lucide-react';
-import { DOWNLOAD_URL } from '../site';
+import { ArrowUpRight } from 'lucide-react';
 
+/** Until a verified free installer is published, do not promote the legacy trial download. */
 export function DownloadButtons({ size = '' }: { size?: string }) {
-  return <a className={'btn btn-primary ' + size} href={DOWNLOAD_URL} download>
-    <Download aria-hidden />Download for Windows
+  return <a className={'btn btn-primary ' + size} href="/install/">
+    Free release status <ArrowUpRight aria-hidden />
   </a>;
 }

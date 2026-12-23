@@ -98,7 +98,7 @@ async function run() {
     try {
       const pages = [
         ['Workspaces','workspaces'], ['Automation','rules'], ['Displays','displays'],
-        ['Settings','general'], ['Licence','license'], ['About','about'], ['Home','windows']
+        ['Settings','general'], ['About','about'], ['Home','windows']
       ]
       for (const [name, view] of pages) {
         await button(name).click()
@@ -288,11 +288,8 @@ async function run() {
     await visible('Strider for Windows')
     await button('Release notes').waitFor()
     await button('Privacy').waitFor()
-    await button('Licence').click()
-    await page.getByRole('heading', { name: '7 days left in trial', exact:true }).waitFor()
-    await page.getByLabel('Licence key').fill('bad')
-    await button('Activate on this PC').click()
-    await page.getByText(/doesn't look like a licence key/).waitFor()
+    assert.equal(await button('Licence').count(), 0, 'Free edition must not show licence navigation')
+    assert.equal(await button('Activate on this PC').count(), 0, 'Free edition must not require activation')
     await button('About').click()
     if (process.argv[3]) {
       const {execFileSync} = require('node:child_process')

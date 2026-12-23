@@ -48,7 +48,6 @@ fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
 #[tauri::command]
 fn open_release_help(page: String) -> Result<(), String> {
     match page.as_str() {
-        "purchase" => Destination::Purchase.open(),
         "updates" => Destination::ReleaseNotes.open(),
         "privacy" => Destination::Privacy.open(),
         _ => Err("Unknown destination.".into()),
@@ -68,7 +67,6 @@ fn open_support(topic: String) -> Result<(), String> {
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct StatePayload {
-    license: strider_core::LicenseState,
     settings: Settings,
     report: Report,
     /// Key names the hotkey editor offers ("Left", "A", "F1", ...).
@@ -111,7 +109,6 @@ fn get_state(app: AppHandle, state: State<StriderApp>) -> Result<StatePayload, S
         s.clone()
     };
     Ok(StatePayload {
-        license: lock(&state.access.status).clone(),
         settings,
         report,
         keys: key_names().into_iter().map(|(n, _)| n).collect(),
@@ -517,11 +514,7 @@ fn list_windows(state: State<StriderApp>) -> Result<Vec<strider_core::AppWindow>
 }
 
 fn main() {
-    if let [_,flag,source] = std::env::args_os().collect::<Vec<_>>().as_slice()
-        && flag == "--register-install" {
-        strider_core::License::register_install(std::path::Path::new(source));
-        return;
-    }
+    // Installer registration is no longer needed: Strider is free and open source.
     // `--rescue`: only bring back stranded windows, then exit (never start
     // a window manager).
     if std::env::args().any(|a| a == "--rescue") {
@@ -542,7 +535,6 @@ fn main() {
         ))
         .invoke_handler(tauri::generate_handler![
             get_state,
-            licensing::license_action,
             licensing::pause_for,
             updater::update_options,
             updater::check_updates,
@@ -579,21 +571,20 @@ fn main() {
         ])
         .setup(|app| {
             // The single-instance plugin already forwarded a quit request if a tray exists.
-            // A standalone quit must never start a fresh window manager or a new trial.
+            // A standalone quit must never start a fresh window manager.
             if std::env::args().skip(1).eq(["--cmd", "quit"]) {
                 app.handle().exit(0);
                 return Ok(());
             }
             let access = licensing::Access::load();
             let probing = std::env::args().skip(1).eq(["--updated","--probe"]);
-            let locked = !access.allowed();
             let settings = Settings::load();
             // First run: open settings so the tour shows (not in test runs).
             let first_run = !settings.tour_done && only_from_args().is_empty();
             let mut opts = Options::default();
             settings.apply_to(&mut opts);
             opts.only_exe = only_from_args();
-            opts.start_paused = locked || probing;
+            opts.start_paused = probing;
             // When the core stops (quit hotkey or tray "Quit"), exit the app too.
             let handle = app.handle().clone();
             let core = strider_core::spawn(opts, move || handle.exit(0))
@@ -615,7 +606,7 @@ fn main() {
 
             let settings_item = MenuItemBuilder::with_id("settings", "Settings…").build(app)?;
             let commands = MenuItemBuilder::with_id("commands", "Command bar…").build(app)?;
-            let pause_item = MenuItemBuilder::with_id("pause", if locked { "Activate Strider…" } else { "Pause tiling" }).build(app)?;
+            let pause_item = MenuItemBuilder::with_id("pause", "Pause tiling").build(app)?;
             let rescue_item =
                 MenuItemBuilder::with_id("rescue", "Bring back off-screen windows").build(app)?;
             let updates_item = MenuItemBuilder::with_id("updates", "Updates…").build(app)?;
@@ -653,7 +644,6 @@ fn main() {
                             core.send(Command::Notify(message));
                         });
                     }
-                    "pause" if !app.state::<StriderApp>().access.allowed() => open_settings_at(app, Some("license")),
                     "pause" => {
                         let paused = *app
                             .state::<StriderApp>()
@@ -686,7 +676,7 @@ fn main() {
             app.manage(StriderApp {
                 core,
                 settings: Mutex::new(settings),
-                paused: Mutex::new(locked),
+                paused: Mutex::new(probing),
                 access,
                 pause_item,
                 layouts_menu,
@@ -713,13 +703,11 @@ fn main() {
                     let _ = s.save();
                 }
             }
-            if locked {
-                open_settings_at(app.handle(), Some("license"));
-            } else if first_run {
+            if first_run {
                 open_settings_at(app.handle(), Some("general"));
             }
             let args: Vec<String> = std::env::args().collect();
-            if !locked && args.iter().any(|a| a == "--settings") {
+            if args.iter().any(|a| a == "--settings") {
                 open_settings_at(app.handle(), page_from_args(&args).as_deref());
             }
             if args.iter().any(|s|s=="--updated") {

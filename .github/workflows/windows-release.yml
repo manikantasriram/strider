@@ -2,8 +2,12 @@ name: Strider Windows build and installer
 on:
   workflow_dispatch:
   push:
-    branches: [develop]
+    branches: [develop, feat/open-source-transition]
     paths: ['config/**', 'app/**', 'scripts/workspace.test.mjs', 'scripts/check-certification.py', 'scripts/test-installed.ps1', 'scripts/desktop-e2e.cjs', 'scripts/check-compat.cjs', 'crates/**', 'Cargo.*', 'packaging/msix/**', 'packaging/windows/**', 'scripts/test-direct-installer.ps1', 'scripts/create-update.ps1', 'packaging/build-msix.ps1', '.github/workflows/windows-release.yml']
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 jobs:
@@ -159,7 +163,7 @@ jobs:
       - name: Test install, reinstall and uninstall
         shell: pwsh
         run: ./scripts/test-direct-installer.ps1 -Installer target/installer/Strider_1.0.0_x64-setup.exe
-      - name: Package the trial installer and checksum
+      - name: Package the Windows installer and checksum
         shell: pwsh
         run: |
           $setup = Get-Item target/installer/Strider_1.0.0_x64-setup.exe

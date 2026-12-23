@@ -22,7 +22,7 @@ class Links(HTMLParser):
 
 
 out = Path(__file__).resolve().parents[1] / "site" / "out"
-live = os.environ.get("NEXT_PUBLIC_DODO_SALES_LIVE", "true") == "true"
+live = False  # Checkout is permanently disabled for the free edition.
 download = "/windows/Strider_1.0.0_x64-setup.exe"
 binary = out / download.lstrip("/")
 # verify-release.mjs authenticates the payloads. Only explicitly declared builds may ship.
@@ -56,7 +56,7 @@ for path in pages:
             assert link.fragment in parsed[target].ids, (path, link)
     checkouts = [url for url in links if url.hostname == "checkout.dodopayments.com"]
     if path.name not in {"404.html", "google9d715ed03759a179.html"} and path.parent.name != "_not-found":
-        assert bool(checkouts) == live, path
+        assert not checkouts, path
     if not live:
         assert not checkouts, path
     for url in checkouts:
@@ -66,23 +66,23 @@ for path in pages:
         assert urlsplit(query["redirect_url"][0]).path == "/thanks/"
     assert all(url.geturl() == download or not url.path.lower().endswith((".exe", ".msix", ".zip")) for url in links), path
     if path in [out / "index.html", out / "install/index.html"]:
-        assert download in Links(html).hrefs and "Download for Windows" in html
-        assert "7 days" in html or "seven-day" in html
+        assert "/install/" in Links(html).hrefs and "Free release status" in html
+        assert "free" in html.lower() or "open source" in html.lower() or "open-source" in html.lower()
 
 home = (out / "index.html").read_text(encoding="utf-8")
 assert all(f'id="{section}"' in home for section in ("demo", "keys", "layouts", "features", "shortcuts", "pricing"))
-assert parsed[out / "index.html"].hrefs.count(download) == 2
+assert parsed[out / "index.html"].hrefs.count(download) == 0
 assert all(label in home for label in ("Open another", "Interactive shortcut preview", "Switch demo window", "Workspace preview layout"))
 assert (out / "strider-settings-preview.webp").is_file()
 install = (out / "install" / "index.html").read_text(encoding="utf-8")
 assert sha in install
 assert all(x in install for x in ("Photoshop", "Premiere Pro", "After Effects", "Firefox", "S mode", "Windows Terminal", 'id="compatibility"'))
 support = (out / "support" / "index.html").read_text(encoding="utf-8")
-assert "Control Panel" in support and 'id="uninstall"' in support and "Release PC" in support
+assert "Control Panel" in support and 'id="uninstall"' in support and "Earlier purchases" in support
 notes = (out / "release-notes" / "index.html").read_text(encoding="utf-8")
-assert "1.0.0" in notes and "Build 2" in notes and "/install/" in parsed[out / "release-notes" / "index.html"].hrefs
+assert "1.0.0" in notes and "/install/" in parsed[out / "release-notes" / "index.html"].hrefs
 thanks = (out / "thanks" / "index.html").read_text(encoding="utf-8")
-assert "noindex" in thanks and "once your payment completes" in thanks
+assert "noindex" in thanks and "Support for previous Strider orders" in thanks
 urls = [urlsplit(e.text).path for e in ET.parse(out / "sitemap.xml").iterfind(".//{*}loc")]
 assert {"/install/", "/privacy/", "/engineering/", "/release-notes/"}.issubset(urls) and "/thanks/" not in urls
 assert all((out / url.strip("/") / "index.html").exists() for url in urls)

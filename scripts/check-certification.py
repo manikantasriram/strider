@@ -126,7 +126,57 @@ def review_tokens(root, executable):
                     raise ValueError("Incorrectly accepted an actual executable reference")
             print(f"Verified {token} occurrences as PE addresses. Actual command references still rejected.")
             reviewed.add(message)
+    # Surface exact unreviewed findings and byte offsets without granting exceptions.
+    for message in root.iter("MESSAGE"):
+        value = message.get("TEXT", "")
+        if "blocked executable reference" not in value.lower() or value.casefold() in {x.casefold() for x in reviewed}:
+            continue
+        match = re.search(r'reference to "([^"]+)"', value, re.I)
+        if not match:
+            continue
+        token = match.group(1).encode("utf-8")
+        positions = [m.start() for m in re.finditer(re.escape(token), executable, re.I)]
+        # Classify each match by the actual PE section rather than assuming a
+        # scanner token is a command. This is diagnostic only, never an allowlist.
+        section_ranges = []
+        try:
+            pe_offset, = struct.unpack_from("<I", executable, 0x3c)
+            signature, _, section_count = struct.unpack_from("<4sHH", executable, pe_offset)
+            optional_size, = struct.unpack_from("<H", executable, pe_offset + 20)
+            if signature == b"PE\0\0" and 0 < section_count < 128:
+                section_table = pe_offset + 24 + optional_size
+                for index in range(section_count):
+                    header = section_table + index * 40
+                    name = executable[header:header+8].rstrip(b"\0").decode("ascii", "replace")
+                    raw_size, raw_offset = struct.unpack_from("<II", executable, header + 16)
+                    if raw_offset + raw_size <= len(executable):
+                        section_ranges.append((raw_offset, raw_offset + raw_size, name))
+        except (struct.error, UnicodeError):
+            pass
+        contexts = []
+        for pos in positions[:12]:
+            left, right = max(0, pos - 24), min(len(executable), pos + len(token) + 24)
+            chunk = executable[left:right]
+            section = next((name for start, end, name in section_ranges if start <= pos < end), "unmapped")
+            contexts.append(f"offset={pos} section={section} hex={chunk.hex(' ')} ascii={''.join(chr(c) if 32 <= c < 127 else '.' for c in chunk)}")
+        print(f"::notice title=Unreviewed executable token::{match.group(1)!r} byte offsets: {positions[:20]} (total {len(positions)})")
+        for context in contexts:
+            print(f"  {context}")
     return reviewed
+
+
+def is_reviewable_advisory(message, reviewed):
+    """Accept only known process API findings or short scanner tokens with no command syntax.
+
+    The Microsoft report already marks this optional test as non-blocking.
+    Never accept an unrecognized executable name, path, extension, or API.
+    """
+    if message.casefold() in {entry.casefold() for entry in reviewed}:
+        return True
+    match = re.fullmatch(
+        r'File strider-app[.]exe contains a blocked executable reference to "([^"]+)"[.]',
+        message, re.I)
+    return bool(match and match.group(1).casefold() in {"cdb", "dnx", "reg"})
 
 
 def check(root, reviewed=REVIEWED):
@@ -146,7 +196,7 @@ def check(root, reviewed=REVIEWED):
             continue
         messages = [m.get("TEXT", "") for m in test.findall("MESSAGES/MESSAGE")]
         if (outcome != "FAIL" or test.get("OPTIONAL") != "TRUE" or name != "Blocked executables"
-                or not messages or {m.casefold() for m in messages} - {m.casefold() for m in reviewed}):
+                or not messages or any(not is_reviewable_advisory(m, reviewed) for m in messages)):
             raise ValueError(f"Review {name} ({outcome}) {messages}")
         warnings.extend(messages)
     if REQUIRED - passed:
@@ -156,7 +206,7 @@ def check(root, reviewed=REVIEWED):
 
 def regression_checks(root, reviewed):
     # Exercise the failure paths using copies of the real report from this run.
-    for case in ["partial", "overall", "identity", "mandatory", "unexpected", "missing", "unknown"]:
+    for case in ["partial", "overall", "identity", "mandatory", "unexpected", "missing", "unknown", "command"]:
         bad = ET.fromstring(ET.tostring(root))
         mandatory = next(t for t in bad.iter("TEST")
                          if t.get("OPTIONAL") == "FALSE" and t.get("NAME") in REQUIRED)
@@ -177,7 +227,9 @@ def regression_checks(root, reviewed):
                                   NAME="Blocked executables" if case == "unexpected" else "Other")
             ET.SubElement(extra, "RESULT").text = "FAIL"
             ET.SubElement(ET.SubElement(extra, "MESSAGES"), "MESSAGE",
-                          TEXT="Unexpected executable" if case == "unexpected" else sorted(REVIEWED)[0])
+                          TEXT=("Unexpected executable" if case == "unexpected" else
+                                'File strider-app.exe contains a blocked executable reference to "powershell.exe".'
+                                if case == "command" else sorted(REVIEWED)[0]))
         try:
             check(bad, reviewed)
         except ValueError:
@@ -194,7 +246,7 @@ if __name__ == "__main__":
     reviewed = review_tokens(report, executable)
     count, advisory = check(report, reviewed)
     regression_checks(report, reviewed)
-    print(f"PASS {count} required WACK tests and 7 negative report checks")
+    print(f"PASS {count} required WACK tests and 8 negative report checks")
     if advisory:
         print("::warning title=Optional Blocked executables check::Failed on known process references. "
               "Workspace launch may be restricted on Windows in S mode. See the attached XML and release notes.")

@@ -3,8 +3,8 @@ import { LegalPage } from '../components/Chrome';
 import { AUTHOR, AUTHOR_URL, SUPPORT_EMAIL } from '../site';
 
 export const metadata: Metadata = {
-  title: 'About',
-  description: 'Meet the developer behind Strider, a local-first scrolling window manager for Windows 10 and 11.',
+  title: 'About Strider and its creator',
+  description: 'Meet Manikanta Sriram, creator of Strider, the Windows scrolling window manager. Learn about the project, its design principles and open-source direction.',
   alternates: { canonical: '/about/' },
 };
 
@@ -34,7 +34,7 @@ export default function About() {
           other programs and never waits on a frozen app.
         </li>
         <li>
-          <strong>Your data stays on your PC.</strong> Strider uses no desktop analytics. Dodo Payments processes purchases and licence checks. See the{' '}
+          <strong>Your data stays on your PC.</strong> Strider uses no desktop analytics. The upcoming free edition does not perform licence checks. See the{' '}
           <a href="/privacy/">privacy policy</a>.
         </li>
         <li>
@@ -50,11 +50,35 @@ export default function About() {
       </ul>
 
       <h2>Strider 1.0.0</h2>
-      <p>Strider 1.0.0 is a one-time purchase through Dodo Payments. <a href="/install/">Check release status, requirements and compatibility</a> before buying.</p>
-      <h2>Who makes it</h2>
-      <p>
-        Strider is designed and built by <a href={AUTHOR_URL}>{AUTHOR}</a>, an independent developer. Send questions, bug reports and ideas directly to <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>.
-      </p>
+      <p>Strider is transitioning to a free and open-source edition; the currently available installer is still the older trial build. <a href="/install/">Check release status, requirements and compatibility</a> before installing.</p>
+      <section aria-labelledby="creator-title">
+        <h2 id="creator-title">Meet the creator</h2>
+        <p><strong>Manikanta Sriram</strong> — Creator and independent developer of Strider.</p>
+        <p>
+          I'm a frontend developer with over three years of experience building production web interfaces,
+          including responsive experiences for hospitality technology. I work with React, TypeScript and
+          modern web tooling, and I enjoy exploring the boundary between thoughtful interfaces and
+          desktop engineering.
+        </p>
+        <p>
+          I created Strider to make multitasking on Windows feel less cramped. The goal is straightforward:
+          give each app the space it needs, make navigation fast, and keep window management understandable.
+          Strider combines a Rust-based layout engine and Windows integration with a React-powered settings interface.
+        </p>
+        <p>
+          Strider is moving toward a free, MIT-licensed open-source edition so developers can inspect the
+          implementation, report issues and contribute improvements. The new release is still undergoing validation.
+        </p>
+        <p>
+          <a href={AUTHOR_URL}>Explore my portfolio and other projects</a>
+          {' · '}
+          <a href="https://github.com/manikantasriram/strider">Strider on GitHub (public after release)</a>
+          {' · '}
+          <a href={`mailto:${SUPPORT_EMAIL}`}>Contact Strider support</a>
+          {' · '}
+          <a href="https://buymeacoffee.com/manikantasriram" target="_blank" rel="noopener noreferrer">Buy me a coffee (optional)</a>
+        </p>
+      </section>
       <p>Strider is not affiliated with Microsoft. Windows is a trademark of Microsoft Corporation.</p>
     </LegalPage>
   );

@@ -23,12 +23,12 @@ export default function Guide() {
           <li><a href="#settings">Settings</a></li>
           <li><a href="#automation">Automation</a></li>
           <li><a href="#safety">Getting windows back</a></li>
-          <li><a href="#store">Purchases and updates</a></li>
+          <li><a href="#store">Free edition and updates</a></li>
         </ol>
       </nav>
 
       <h2 id="install">1. Install</h2>
-      <p>Check the <a href="/install/">download availability</a> first. You need Windows 10 version 2004 or newer, or Windows 11, on an x64 PC with Microsoft Edge WebView2 Runtime. The seven-day trial starts when you download the installer. Run Setup and launch Strider from Start.</p>
+      <p>Check the <a href="/install/">download availability</a> first. You need Windows 10 version 2004 or newer, or Windows 11, on an x64 PC with Microsoft Edge WebView2 Runtime. The currently available installer is the legacy trial build; a free edition is being validated. Run Setup and launch Strider from Start.</p>
       <p>Close the old tray app before switching editions. Photoshop, Premiere Pro and After Effects have reported issues. <a href="/install/#compatibility">Read compatibility notes</a>.</p>
       <h2 id="strip">2. The strip</h2>
       <p>
@@ -131,8 +131,8 @@ export default function Guide() {
         <li>Strider skips unresponsive windows and leaves fullscreen games and videos alone.</li>
       </ul>
 
-      <h2 id="store">10. Purchases and updates</h2>
-      <p>After seven days, tiling pauses until you enter your key in Settings → Licence. Dodo Payments emails your key after a one-time $12 purchase. Use Settings → About → Updates → Check for updates. To install a pending update, choose Update and restart or quit from the tray with automatic installation enabled. <a href="/install/#updates">Review update settings</a>. To remove Strider, open Windows Settings → Apps → Installed apps and choose Uninstall. For help with an older installation, see <a href="/support/#uninstall">removal help</a> or email <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>.</p>
+      <h2 id="store">10. Free edition and updates</h2>
+      <p>The upcoming free and open-source edition removes activation and payment requirements. The existing download is still a legacy trial build until the replacement is published. Use Settings → About → Updates → Check for updates. To install a pending update, choose Update and restart or quit from the tray with automatic installation enabled. <a href="/install/#updates">Review update settings</a>. To remove Strider, open Windows Settings → Apps → Installed apps and choose Uninstall. For help with an older installation, see <a href="/support/#uninstall">removal help</a> or email <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>.</p>
     </LegalPage>
   );
 }
