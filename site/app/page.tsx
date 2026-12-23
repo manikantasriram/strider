@@ -38,7 +38,7 @@ export default function Home() {
               <DownloadButtons />
               <a href={REPO_URL} className="btn buy-link" rel="noopener noreferrer">Source repository (public after release)</a>
             </div>
-            <p className="fine-print">Free MIT edition coming soon · Current download is the legacy trial build</p>
+            <p className="fine-print">Free, MIT-licensed edition in preparation · No payments, trials or activation</p>
           </div>
           <div className="rail-links">
             <a href="/install/">Windows 10 &amp; 11 · x64 · 4.59 MB</a>
