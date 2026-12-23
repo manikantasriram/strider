@@ -71,7 +71,10 @@ if (live) {
   assert(install.includes(INSTALLER_SHA256), 'Live install page is missing the expected installer checksum');
   // Next.js can render the download link in a shared client component; verify its href on the homepage below.
   const page = (await read('/', 3000000)).toString();
-  assert(page.includes('href="' + DOWNLOAD_URL + '"') && page.includes('href="/engineering/"'));
+  // The legacy installer must not be advertised as a free release before validation.
+  assert(page.includes('href="/install/"'), 'Homepage is missing the release-availability link');
+  assert(!page.includes('href="' + DOWNLOAD_URL + '"'), 'Homepage promotes the legacy trial installer directly');
+  assert(page.includes('href="/engineering/"'), 'Homepage is missing the engineering link');
   assert((await read('/sitemap.xml', 500000)).toString().includes('/engineering/'));
   const notes = (await read('/release-notes/', 2000000)).toString();
   const support = (await read('/support/', 2000000)).toString();
