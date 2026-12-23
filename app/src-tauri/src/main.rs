@@ -578,14 +578,13 @@ fn main() {
             }
             let access = licensing::Access::load();
             let probing = std::env::args().skip(1).eq(["--updated","--probe"]);
-            let locked = !access.allowed();
             let settings = Settings::load();
             // First run: open settings so the tour shows (not in test runs).
             let first_run = !settings.tour_done && only_from_args().is_empty();
             let mut opts = Options::default();
             settings.apply_to(&mut opts);
             opts.only_exe = only_from_args();
-            opts.start_paused = locked || probing;
+            opts.start_paused = probing;
             // When the core stops (quit hotkey or tray "Quit"), exit the app too.
             let handle = app.handle().clone();
             let core = strider_core::spawn(opts, move || handle.exit(0))
@@ -607,7 +606,7 @@ fn main() {
 
             let settings_item = MenuItemBuilder::with_id("settings", "Settings…").build(app)?;
             let commands = MenuItemBuilder::with_id("commands", "Command bar…").build(app)?;
-            let pause_item = MenuItemBuilder::with_id("pause", if locked { "Activate Strider…" } else { "Pause tiling" }).build(app)?;
+            let pause_item = MenuItemBuilder::with_id("pause", "Pause tiling").build(app)?;
             let rescue_item =
                 MenuItemBuilder::with_id("rescue", "Bring back off-screen windows").build(app)?;
             let updates_item = MenuItemBuilder::with_id("updates", "Updates…").build(app)?;
@@ -677,7 +676,7 @@ fn main() {
             app.manage(StriderApp {
                 core,
                 settings: Mutex::new(settings),
-                paused: Mutex::new(locked),
+                paused: Mutex::new(probing),
                 access,
                 pause_item,
                 layouts_menu,
@@ -708,7 +707,7 @@ fn main() {
                 open_settings_at(app.handle(), Some("general"));
             }
             let args: Vec<String> = std::env::args().collect();
-            if !locked && args.iter().any(|a| a == "--settings") {
+            if args.iter().any(|a| a == "--settings") {
                 open_settings_at(app.handle(), page_from_args(&args).as_deref());
             }
             if args.iter().any(|s|s=="--updated") {
