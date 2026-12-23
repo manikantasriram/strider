@@ -5,7 +5,7 @@ import ThemeToggle from './ThemeToggle';
 
 const items = [
   ['demo', 'Demo'], ['compare', 'How it works'], ['keys', 'Shortcuts'],
-  ['layouts', 'Layouts'], ['features', 'Features'], ['pricing', 'Pricing'], ['faq', 'FAQ'],
+  ['layouts', 'Layouts'], ['features', 'Features'], ['faq', 'FAQ'],
 ];
 
 export default function SectionNav() {
