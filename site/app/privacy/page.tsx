@@ -1,6 +1,6 @@
 import { LegalPage } from '../components/Chrome';
 import { AUTHOR, SUPPORT_EMAIL } from '../site';
-export const metadata = { title:'Privacy policy', description:'How Strider uses window titles, shortcuts and local layout data, plus website analytics, Dodo Payments purchases and privacy controls.', alternates:{canonical:'/privacy/'} };
+export const metadata = { title:'Privacy policy', description:'How Strider uses window titles, shortcuts and local layout data, plus website analytics, legacy purchases and privacy controls.', alternates:{canonical:'/privacy/'} };
 
 export default function Privacy() {
   return <LegalPage title="Privacy policy" updated="17 December 2026" intro="This policy covers Strider 1.0 for Windows, this website and support from the developer.">
@@ -10,8 +10,8 @@ export default function Privacy() {
     <h2>Local storage and controls</h2>
     <p>Preferences, named layouts, session and recovery data and diagnostic logs stay in your Windows user profile. Saved arrangements can include app names and window titles. The embedded settings view keeps local preferences such as favorites. Local files use Windows account permissions. Anyone with access to your account may be able to read them.</p>
     <p>Use the eye button to mask window titles in the interface. This does not redact previously saved data. Delete workspaces in Workspaces, remove links under Automation, disable session restore in Settings or quit from the tray to stop window management. Settings → About shows the preferences file location. To remove retained files, quit Strider and delete only the Strider data you no longer need after backing up your layouts.</p>
-    <h2>Dodo Payments</h2>
-    <p>Dodo Payments processes checkout and emails your licence key. Strider uses a local Windows installation identifier to protect trial and activation records. When migrating old records it may also read hardware identifiers locally. Trial timestamps are retained in your Windows profile and registry after uninstall. For activation, Strider sends the key and a generic device label to Dodo Payments. Periodic checks and deactivation send the key and activation ID. Strider does not collect payment card details or require a separate app account.</p>
+    <h2>Legacy purchase data</h2>
+    <p>The upcoming free and open-source edition does not request activation keys, perform licence checks, or contact payment providers. Previously released trial builds may have stored activation and trial records locally or contacted Dodo Payments. For help with an earlier purchase, contact support. The currently available installer remains a legacy build until the free replacement is published.</p>
     <h2>Update checks</h2>
     <p>When automatic updates are enabled, Strider contacts this site at startup and every six hours to check your selected release channel. These requests expose your IP address to the hosting provider. The app verifies the release and can save a pending installer in your Windows user profile. You can change this in Settings → About.</p>
     <h2>Website and support</h2>
