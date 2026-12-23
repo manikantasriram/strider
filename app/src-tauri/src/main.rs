@@ -571,7 +571,7 @@ fn main() {
         ])
         .setup(|app| {
             // The single-instance plugin already forwarded a quit request if a tray exists.
-            // A standalone quit must never start a fresh window manager or a new trial.
+            // A standalone quit must never start a fresh window manager.
             if std::env::args().skip(1).eq(["--cmd", "quit"]) {
                 app.handle().exit(0);
                 return Ok(());
