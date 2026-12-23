@@ -49,6 +49,10 @@ The Rust engine tracks windows and computes a layout for each display. Win32 app
 | [Installer](packaging/windows/) | Per-user setup, upgrade recovery and removal |
 | [Website](site/) | Next.js static export, Three.js previews, GSAP motion and downloads |
 
+## Support the project
+
+Strider's upcoming open-source edition is free to use. If the project helps you, you can [buy the creator a coffee](https://buymeacoffee.com/manikantasriram). Donations are entirely optional and do not unlock features or affect support priority.
+
 ## Development and releases
 
 Start with the [development guide](CONTRIBUTING.md). Work on `develop` and promote a verified revision to `main`. The [Windows workflow](.github/workflows/windows-release.yml) builds the installer and checks app compatibility, the desktop UI and removal. The [website workflow](.github/workflows/stage-desktop-release.yml) checks the static website, the exported pages and the published installer.
