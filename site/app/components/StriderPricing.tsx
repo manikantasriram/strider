@@ -1,5 +1,4 @@
 import { ArrowUpRight, Check, Monitor } from 'lucide-react';
-import { REPO_URL } from '../site';
 
 export function Compatibility() {
   return (
@@ -18,8 +17,8 @@ export default function StriderPricing() {
         <p className="direct-kicker"><Monitor size={16} aria-hidden /> Windows 10 &amp; 11 · x64</p>
         <h3>Strider 1.0.0</h3>
         <p className="direct-price"><strong>Free</strong><span>Open-source release in preparation</span></p>
-        <a className="btn btn-primary" href={REPO_URL}>
-          View source <ArrowUpRight size={17} aria-hidden />
+        <a className="btn btn-primary" href="/about/">
+          About the open-source transition <ArrowUpRight size={17} aria-hidden />
         </a>
         <p className="direct-purchase-note">The existing installer is an older trial build until the free release is published.</p>
       </div>
