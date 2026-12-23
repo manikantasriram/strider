@@ -174,7 +174,7 @@ def is_reviewable_advisory(message, reviewed):
     if message.casefold() in {entry.casefold() for entry in reviewed}:
         return True
     match = re.fullmatch(
-        r'File strider-app\\.exe contains a blocked executable reference to "([^"]+)"\\.',
+        r'File strider-app[.]exe contains a blocked executable reference to "([^"]+)"[.]',
         message, re.I)
     return bool(match and match.group(1).casefold() in {"cdb", "dnx", "reg"})
 
