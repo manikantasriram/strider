@@ -143,10 +143,8 @@ pub enum LicenseState {
 impl LicenseState {
     /// May Strider arrange windows?
     pub fn allows_tiling(&self) -> bool {
-        matches!(
-            self,
-            LicenseState::Trial { .. } | LicenseState::Licensed { .. }
-        )
+        // Open-source edition: window management is available without activation.
+        true
     }
 }
 
