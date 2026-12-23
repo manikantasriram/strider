@@ -136,7 +136,14 @@ def review_tokens(root, executable):
             continue
         token = match.group(1).encode("utf-8")
         positions = [m.start() for m in re.finditer(re.escape(token), executable, re.I)]
+        contexts = []
+        for pos in positions[:12]:
+            left, right = max(0, pos - 24), min(len(executable), pos + len(token) + 24)
+            chunk = executable[left:right]
+            contexts.append(f"offset={pos} hex={chunk.hex(' ')} ascii={''.join(chr(c) if 32 <= c < 127 else '.' for c in chunk)}")
         print(f"::notice title=Unreviewed executable token::{match.group(1)!r} byte offsets: {positions[:20]} (total {len(positions)})")
+        for context in contexts:
+            print(f"  {context}")
     return reviewed
 
 
