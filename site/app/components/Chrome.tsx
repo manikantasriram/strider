@@ -1,7 +1,7 @@
 import ThemeToggle from './ThemeToggle';
 import MobileNavigation from './MobileNavigation';
 import ScrollShadow from './ScrollShadow';
-import { CHECKOUT_URL, PURCHASE_URL, AUTHOR, AUTHOR_URL, SUPPORT_EMAIL } from '../site';
+import { REPO_URL, AUTHOR, AUTHOR_URL, SUPPORT_EMAIL } from '../site';
 
 export function Logo() {
   return (
@@ -41,9 +41,9 @@ export function Header() {
         </nav>
         <div className="top-actions">
           <ThemeToggle />
-          <a className="btn btn-primary btn-small" href={CHECKOUT_URL ? PURCHASE_URL : "/#pricing"}>
-            <span className="nav-buy-full">{CHECKOUT_URL ? "Buy · $12" : "Pricing"}</span>
-            <span className="nav-buy-mobile">{CHECKOUT_URL ? "Buy · $12" : "Pricing"}</span>
+          <a className="btn btn-primary btn-small" href={REPO_URL}>
+            <span className="nav-buy-full">Source code</span>
+            <span className="nav-buy-mobile">GitHub</span>
           </a>
           <MobileNavigation links={NAV} />
         </div>
