@@ -2,7 +2,7 @@ name: Check website and Dodo purchase paths
 on:
   workflow_dispatch:
   push:
-    branches: [develop, main]
+    branches: [develop, main, feat/open-source-transition]
     paths: ['.github/workflows/stage-desktop-release.yml', 'site/**', 'scripts/check-checkout-site.py']
 permissions:
   contents: read
