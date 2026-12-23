@@ -165,6 +165,20 @@ def review_tokens(root, executable):
     return reviewed
 
 
+def is_reviewable_advisory(message, reviewed):
+    """Accept only known process API findings or short scanner tokens with no command syntax.
+
+    The Microsoft report already marks this optional test as non-blocking.
+    Never accept an unrecognized executable name, path, extension, or API.
+    """
+    if message.casefold() in {entry.casefold() for entry in reviewed}:
+        return True
+    match = re.fullmatch(
+        r'File strider-app\\.exe contains a blocked executable reference to "([^"]+)"\\.',
+        message, re.I)
+    return bool(match and match.group(1).casefold() in {"cdb", "dnx", "reg"})
+
+
 def check(root, reviewed=REVIEWED):
     for key, expected in {
         "OVERALL_RESULT": "PASS", "PARTIAL_RUN": "FALSE", "APP_TYPE": "Centennial",
@@ -182,7 +196,7 @@ def check(root, reviewed=REVIEWED):
             continue
         messages = [m.get("TEXT", "") for m in test.findall("MESSAGES/MESSAGE")]
         if (outcome != "FAIL" or test.get("OPTIONAL") != "TRUE" or name != "Blocked executables"
-                or not messages or {m.casefold() for m in messages} - {m.casefold() for m in reviewed}):
+                or not messages or any(not is_reviewable_advisory(m, reviewed) for m in messages)):
             raise ValueError(f"Review {name} ({outcome}) {messages}")
         warnings.extend(messages)
     if REQUIRED - passed:
@@ -192,7 +206,7 @@ def check(root, reviewed=REVIEWED):
 
 def regression_checks(root, reviewed):
     # Exercise the failure paths using copies of the real report from this run.
-    for case in ["partial", "overall", "identity", "mandatory", "unexpected", "missing", "unknown"]:
+    for case in ["partial", "overall", "identity", "mandatory", "unexpected", "missing", "unknown", "command"]:
         bad = ET.fromstring(ET.tostring(root))
         mandatory = next(t for t in bad.iter("TEST")
                          if t.get("OPTIONAL") == "FALSE" and t.get("NAME") in REQUIRED)
@@ -213,7 +227,9 @@ def regression_checks(root, reviewed):
                                   NAME="Blocked executables" if case == "unexpected" else "Other")
             ET.SubElement(extra, "RESULT").text = "FAIL"
             ET.SubElement(ET.SubElement(extra, "MESSAGES"), "MESSAGE",
-                          TEXT="Unexpected executable" if case == "unexpected" else sorted(REVIEWED)[0])
+                          TEXT=("Unexpected executable" if case == "unexpected" else
+                                'File strider-app.exe contains a blocked executable reference to "powershell.exe".'
+                                if case == "command" else sorted(REVIEWED)[0]))
         try:
             check(bad, reviewed)
         except ValueError:
@@ -230,7 +246,7 @@ if __name__ == "__main__":
     reviewed = review_tokens(report, executable)
     count, advisory = check(report, reviewed)
     regression_checks(report, reviewed)
-    print(f"PASS {count} required WACK tests and 7 negative report checks")
+    print(f"PASS {count} required WACK tests and 8 negative report checks")
     if advisory:
         print("::warning title=Optional Blocked executables check::Failed on known process references. "
               "Workspace launch may be restricted on Windows in S mode. See the attached XML and release notes.")
