@@ -4,6 +4,7 @@ import { Compatibility } from '../components/StriderPricing';
 import { INSTALLER_SHA256, REPO_URL } from '../site';
 import { DownloadButtons } from '../components/GetButtons';
 import '../direct.css';
+import './install.css';
 
 export const metadata: Metadata = {
   title: 'Download Strider for Windows 11 and 10 (x64)',
@@ -12,7 +13,7 @@ export const metadata: Metadata = {
 };
 
 export default function Install() {
-  return <LegalPage title="Install Strider for Windows" intro="Strider 1.0.0 · Windows x64">
+  return <div className="install-page"><LegalPage title="Install Strider for Windows" intro="Strider 1.0.0 · Windows x64">
     <p>The free MIT-licensed Strider 1.0.0 RC1 is now available. Download the verified installer below; older GitHub releases are legacy trial builds.</p>
     <div className="cta-row"><DownloadButtons /><a className="btn" href="/#demo">Try the browser demo</a></div>
     <p>Run Setup and open Strider from Start. If your copy of 1.0.0 has no Updates section, run this installer once over the existing copy. Use the same Windows account and installation folder to keep your layouts.</p>
@@ -32,5 +33,5 @@ export default function Install() {
     <h2>Free and open-source edition</h2>
     <p>This RC1 is free to use, with no activation or payment required. Browse <a href={REPO_URL}>the public MIT-licensed source code</a> or check the GitHub release assets.</p>
     <p>Moving from an older version? <a href="/support/#previous">Read the migration guidance.</a> For removal help, see <a href="/support/#uninstall">uninstalling Strider</a>.</p>
-  </LegalPage>;
+  </LegalPage></div>;
 }
