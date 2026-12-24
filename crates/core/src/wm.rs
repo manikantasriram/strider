@@ -873,6 +873,58 @@ fn center_in(r: &Rect, area: &Rect) -> bool {
     cx >= area.x && cx < area.right() && cy >= area.y && cy < area.bottom()
 }
 
+/// Prefer the monitor containing the window centre, then the one with the
+/// greatest visible overlap. An off-screen restored window is assigned to the
+/// nearest monitor so it can be recovered instead of being silently skipped.
+fn monitor_for_rect(r: &Rect, monitors: &[Rect]) -> Option<usize> {
+    if monitors.is_empty() || r.w <= 0 || r.h <= 0 {
+        return None;
+    }
+    if let Some(i) = monitors.iter().position(|m| center_in(r, m)) {
+        return Some(i);
+    }
+    let overlap = |m: &Rect| -> i64 {
+        let w = (r.right().min(m.right()) - r.x.max(m.x)).max(0) as i64;
+        let h = (r.bottom().min(m.bottom()) - r.y.max(m.y)).max(0) as i64;
+        w * h
+    };
+    if let Some((i, area)) = monitors.iter().enumerate().map(|(i, m)| (i, overlap(m)))
+        .max_by_key(|(_, area)| *area)
+        && area > 0
+    {
+        return Some(i);
+    }
+    let distance = |m: &Rect| -> i64 {
+        let cx = r.x as i64 + r.w as i64 / 2;
+        let cy = r.y as i64 + r.h as i64 / 2;
+        let x = cx.clamp(m.x as i64, m.right() as i64);
+        let y = cy.clamp(m.y as i64, m.bottom() as i64);
+        (cx - x).pow(2) + (cy - y).pow(2)
+    };
+    monitors.iter().enumerate().min_by_key(|(_, m)| distance(m)).map(|(i, _)| i)
+}
+
+#[cfg(test)]
+mod monitor_assignment_tests {
+    use super::*;
+    #[test]
+    fn assigns_windows_across_mixed_dpi_display_geometry() {
+        let monitors = [Rect::new(0, 0, 1920, 1080), Rect::new(1920, 0, 1920, 1080)];
+        assert_eq!(monitor_for_rect(&Rect::new(0, 0, 1920, 1020), &monitors), Some(0));
+        assert_eq!(monitor_for_rect(&Rect::new(1924, 4, 1912, 1024), &monitors), Some(1));
+        assert_eq!(monitor_for_rect(&Rect::new(1920, 1112, 1912, 1024), &monitors), Some(1));
+    }
+    #[test]
+    fn assigns_negative_origin_partial_overlap_and_gaps() {
+        let monitors = [Rect::new(-1920, 0, 1920, 1080), Rect::new(384, 0, 1536, 864)];
+        assert_eq!(monitor_for_rect(&Rect::new(-1800, 0, 800, 800), &monitors), Some(0));
+        assert_eq!(monitor_for_rect(&Rect::new(200, 0, 700, 700), &monitors), Some(1));
+        assert_eq!(monitor_for_rect(&Rect::new(100, 1200, 600, 300), &monitors), Some(1));
+        assert_eq!(monitor_for_rect(&Rect::new(0, 0, 0, 100), &monitors), None);
+        assert_eq!(monitor_for_rect(&Rect::new(0, 0, 100, 100), &[]), None);
+    }
+}
+
 fn close(a: &Rect, b: &Rect) -> bool {
     (a.x - b.x).abs() <= 1
         && (a.y - b.y).abs() <= 1
@@ -989,7 +1041,7 @@ impl Wm {
     }
 
     fn monitor_index_for(&self, r: &Rect) -> Option<usize> {
-        self.monitors.iter().position(|m| center_in(r, &m.rect))
+        monitor_for_rect(r, &self.monitor_rects)
     }
 
     fn enabled(&self, mi: usize) -> bool {
@@ -1595,9 +1647,7 @@ impl Wm {
             if !self.eligible(&info) {
                 continue;
             }
-            if let (Some(frame), Some(wr)) = (info.frame, info.window_rect)
-                && self.monitor_index_for(&frame).is_some()
-            {
+            if let (Some(frame), Some(wr)) = (info.frame, info.window_rect) {
                 self.adopt(id, &info, frame, wr, false);
             }
         }
