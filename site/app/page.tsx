@@ -38,10 +38,10 @@ export default function Home() {
               <DownloadButtons />
               <a href={REPO_URL} className="btn buy-link" rel="noopener noreferrer">Source code</a>
             </div>
-            <p className="fine-print">MIT-licensed free edition in validation · Current download is a legacy trial build</p>
+            <p className="fine-print">Free and open source · MIT license · RC1 pre-release · Unsigned installer</p>
           </div>
           <div className="rail-links">
-            <a href="/install/">Windows 10 &amp; 11 · x64 · 4.59 MB</a>
+            <a href="/install/">Windows 10 &amp; 11 · x64 · 4.55 MB</a>
             <a href="#demo" className="mobile-demo">Try the demo <ArrowDown size={14} aria-hidden /></a>
             <a href="/guide/" className="desk-guide">User guide <ArrowUpRight size={14} aria-hidden /></a>
           </div>
