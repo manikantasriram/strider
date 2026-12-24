@@ -13,9 +13,9 @@ export function resolveCheckoutUrl(_enabled: string | undefined, _siteUrl: strin
   return '';
 }
 
-// The published download is a legacy trial installer. A locally tested replacement is not yet published or checksum-verified online.
-export const DOWNLOAD_URL = '/windows/Strider_1.0.0_x64-setup.exe';
-export const INSTALLER_SHA256 = '196af824cf54212e80915df519d3a178a214377c26091bdf7d92272ae22a5ac3';
+// Public GitHub RC1 installer, SHA-256 verified against the uploaded release asset.
+export const DOWNLOAD_URL = 'https://github.com/manikantasriram/strider/releases/download/v1.0.0-free-rc.1/Strider_1.0.0_x64-setup.exe';
+export const INSTALLER_SHA256 = '660df3a53dc3e57e190a0a4702412a7fcf59cc4a45c5c1b44d2705a17e7d2e85';
 export const CHECKOUT_URL = '';
 export const PURCHASE_URL = '/install/';
 
@@ -29,4 +29,4 @@ export const REPO_URL = 'https://github.com/manikantasriram/strider';
 
 export const TAGLINE = 'One screen. More room.';
 export const DESCRIPTION =
-  'Strider is a keyboard-first scrolling window manager for Windows 10 and 11 by Manikanta Sriram. Arrange windows with Quick Pair and Bento Grid, navigate with CapsLock shortcuts, and move windows between displays. The free MIT-licensed edition passed local dual-monitor tests but is not yet publicly released; the published installer remains a legacy trial build.';
+  'Strider is a keyboard-first scrolling window manager for Windows 10 and 11 by Manikanta Sriram. Arrange windows with Quick Pair and Bento Grid, navigate with CapsLock shortcuts, and move windows between displays. The free MIT-licensed RC1 is publicly available, with a checksum-verified unsigned Windows installer.';
