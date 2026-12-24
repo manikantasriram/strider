@@ -13,7 +13,7 @@ export const metadata: Metadata = {
 
 export default function Install() {
   return <LegalPage title="Install Strider for Windows" intro="Strider 1.0.0 · Windows x64">
-    <p>The MIT-licensed free edition is undergoing release validation. The currently available installer is a legacy trial build and does not include the new free-edition behavior.</p>
+    <p>The free MIT-licensed Strider 1.0.0 RC1 is now available. Download the verified installer below; older GitHub releases are legacy trial builds.</p>
     <div className="cta-row"><DownloadButtons /><a className="btn" href="/#demo">Try the browser demo</a></div>
     <p>Run Setup and open Strider from Start. If your copy of 1.0.0 has no Updates section, run this installer once over the existing copy. Use the same Windows account and installation folder to keep your layouts.</p>
     <p><strong>Unsigned installer.</strong> Windows may warn you about an unknown publisher or block installation. Keep your security protections on. Check the file before running it.</p>
@@ -30,7 +30,7 @@ export default function Install() {
     <h2>What you need</h2>
     <p>Windows 10 version 2004 (build 19041) or later, or Windows 11, on an x64 PC. Strider uses Microsoft Edge WebView2 Runtime for Settings. Multi-monitor profiles are in beta. Windows in S mode does not support this standalone installer.</p>
     <h2>Free and open-source edition</h2>
-    <p>The new release will not require activation or payment. Follow <a href={REPO_URL}>the GitHub repository</a> for the verified installer and source code once published.</p>
+    <p>This RC1 is free to use, with no activation or payment required. Browse <a href={REPO_URL}>the public MIT-licensed source code</a> or check the GitHub release assets.</p>
     <p>Moving from an older version? <a href="/support/#previous">Read the migration guidance.</a> For removal help, see <a href="/support/#uninstall">uninstalling Strider</a>.</p>
   </LegalPage>;
 }
