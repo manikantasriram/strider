@@ -34,7 +34,7 @@ export default function About() {
           other programs and never waits on a frozen app.
         </li>
         <li>
-          <strong>Your data stays on your PC.</strong> Strider uses no desktop analytics. The upcoming free edition does not perform licence checks. See the{' '}
+          <strong>Your data stays on your PC.</strong> Strider uses no desktop analytics. The free MIT-licensed RC1 does not require activation or payment. See the{' '}
           <a href="/privacy/">privacy policy</a>.
         </li>
         <li>
@@ -50,7 +50,7 @@ export default function About() {
       </ul>
 
       <h2>Strider 1.0.0</h2>
-      <p>Strider is transitioning to a free and open-source edition; the currently available installer is still the older trial build. <a href="/install/">Check release status, requirements and compatibility</a> before installing.</p>
+      <p>Strider 1.0.0 Free Edition RC1 is publicly available under the MIT license. The unsigned installer is a pre-release; <a href="/install/">review requirements, SHA-256 verification and compatibility</a> before installing. Older releases remain legacy trial builds.</p>
       <section aria-labelledby="creator-title">
         <h2 id="creator-title">Meet the creator</h2>
         <p><strong>Manikanta Sriram</strong> — Creator and independent developer of Strider.</p>
@@ -66,8 +66,8 @@ export default function About() {
           Strider combines a Rust-based layout engine and Windows integration with a React-powered settings interface.
         </p>
         <p>
-          Strider is preparing an MIT-licensed open-source release so developers can inspect the
-          implementation, report issues and contribute improvements. The new release is still undergoing validation.
+          Strider's source code is now publicly available under the MIT license, so developers can inspect the
+          implementation, report issues and contribute improvements. Free Edition RC1 is available as a pre-release.
         </p>
         <p>
           <a href={AUTHOR_URL}>Explore my portfolio and other projects</a>
