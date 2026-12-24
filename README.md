@@ -6,7 +6,7 @@ Strider gives your desktop a continuous strip of windows instead of forcing ever
 
 > **Open-source release status:** Strider is transitioning to a **free, MIT-licensed** project. The source repository is currently private while security and Windows certification checks finish. **The existing published installer is a legacy paid/trial build, not the new free edition.** Do not treat old GitHub release assets as the open-source release.
 
-[Website](https://striderwm.vercel.app/) · [Interactive demo](https://striderwm.vercel.app/#demo) · [User guide](docs/user-guide.md) · [Changelog](CHANGELOG.md) · [Engineering case study](https://striderwm.vercel.app/engineering/)
+[Download for Windows — release status & safety notes](https://striderwm.vercel.app/install/) · [Website](https://striderwm.vercel.app/) · [Interactive demo](https://striderwm.vercel.app/#demo) · [User guide](docs/user-guide.md) · [Changelog](CHANGELOG.md) · [Engineering case study](https://striderwm.vercel.app/engineering/)
 
 ![Strider Home with Quick Pair and saved window layouts](site/public/media/home.webp)
 
@@ -19,6 +19,12 @@ Strider gives your desktop a continuous strip of windows instead of forcing ever
 - **Multiple displays:** Move supported windows between monitors and maintain display-specific layouts.
 - **Native Windows integration:** Rust and Win32 handle window geometry; Tauri and React power the settings interface.
 
+## Download Strider for Windows
+
+**[Open the official download and installation page](https://striderwm.vercel.app/install/)** · [GitHub releases](https://github.com/manikantasriram/strider/releases)
+
+**Release integrity:** The currently published download is a **legacy paid/trial installer**, **not** the locally verified free 1.0.0 build. The updated 1.0.0 installer has passed local install/uninstall and two-monitor smoke tests, but it is **not yet uploaded as a verified public release** and is **not publisher-signed**. Do not label an old asset as the new edition. The download page will be updated only after the new binary and SHA-256 checksum are published and verified.
+
 ## Getting started
 
 **System requirements:** Windows 10 build 19041+ or Windows 11, x64, with Microsoft Edge WebView2. Windows S mode is not supported. Some elevated, fixed-size and Adobe application windows may resist tiling.
@@ -27,7 +33,7 @@ Strider gives your desktop a continuous strip of windows instead of forcing ever
 2. Open two resizable applications. In **Home → Quick Pair**, select both windows and drag the divider to resize them.
 3. Hold **CapsLock** and press **← / →** to navigate. Use **CapsLock + B** for Bento Grid.
 4. Open **Workspaces → Save current layout** to reuse your setup.
-5. For multiple monitors, use **Win + P → Extend**, then move a selected window to the next display from Strider's Home screen.
+5. For multiple monitors, use **Win + P → Extend**. Focus a window, **hold CapsLock and press M** to send it to the next display; repeat to bring it back on a two-monitor setup. You can also use the **Next display** control in Strider's Home screen. In local testing, keyboard navigation and cross-display tiling worked with a 125% DPI primary and 100% DPI secondary display.
 
 See the [complete user guide](docs/user-guide.md), [troubleshooting](https://striderwm.vercel.app/support/) and [privacy information](https://striderwm.vercel.app/privacy/).
 
@@ -52,13 +58,13 @@ Strider's native host can keep running from the system tray after the Settings w
 
 ## Contributing and building
 
-Development documentation lives in [CONTRIBUTING.md](CONTRIBUTING.md). The [Windows CI workflow](.github/workflows/windows-release.yml) validates builds, desktop behavior, compatibility and installer operations. The [website workflow](.github/workflows/stage-desktop-release.yml) validates the site and release assets.
+Development documentation lives in [CONTRIBUTING.md](CONTRIBUTING.md). The repository contains legacy [Windows CI](.github/workflows/windows-release.yml) and [website workflow](.github/workflows/stage-desktop-release.yml) definitions. **The current release is being verified with local Windows builds and tests; do not run GitHub Actions or hosted compute.**
 
 Read the [release procedure](docs/RELEASING.md), [Windows certification notes](docs/store-launch.md), [website setup](site/README.md), and [security policy](SECURITY.md) before shipping changes. The certification check is currently being investigated; passing application builds alone does not constitute a verified public release.
 
 ## Creator
 
-**Manikanta Sriram** — developer and creator of Strider. Strider is an independent Windows productivity project combining native systems development with a modern web-based desktop interface.
+**[Manikanta Sriram](https://manikantasriram.vercel.app/)** — independent developer and creator of Strider. Strider is an independent Windows productivity project combining native systems development with a modern web-based desktop interface.
 
 - [Creator portfolio](https://manikantasriram.vercel.app/)
 - [GitHub profile](https://github.com/manikantasriram)
