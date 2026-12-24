@@ -51,9 +51,22 @@ thread_local! {
 /// inputs are queued and handled right after, in order.
 fn feed(input: Input) {
     QUEUE.with(|q| q.borrow_mut().push_back(input));
+    drain_pending();
+}
+
+/// Process queued callbacks only when the window manager is not already
+/// borrowed. Windows can synchronously dispatch hooks during startup.
+fn drain_pending() {
     if BUSY.with(|b| b.replace(true)) {
         return;
     }
+    struct ResetBusy;
+    impl Drop for ResetBusy {
+        fn drop(&mut self) {
+            BUSY.with(|b| b.set(false));
+        }
+    }
+    let _reset = ResetBusy;
     loop {
         let next = QUEUE.with(|q| q.borrow_mut().pop_front());
         let Some(input) = next else { break };
@@ -63,7 +76,6 @@ fn feed(input: Input) {
             }
         });
     }
-    BUSY.with(|b| b.set(false));
 }
 
 /// On a panic, put windows back before the process dies, and record what
@@ -149,12 +161,17 @@ fn run_inner(
 
     WM.with(|w| *w.borrow_mut() = Some(wm));
     let hooks = events::install_hooks(true, |ev| feed(Input::Win(ev)));
+    // Startup can synchronously invoke the WinEvent hook while WM is borrowed.
+    // Queue those events until begin() releases the mutable borrow.
+    BUSY.with(|b| b.set(true));
     WM.with(|w| {
         if let Some(wm) = w.borrow_mut().as_mut() {
             wm.set_hooks(hooks);
             wm.begin();
         }
     });
+    BUSY.with(|b| b.set(false));
+    drain_pending();
     if let Some(ready) = ready {
         let _ = ready.send(Ok(quit));
     }
