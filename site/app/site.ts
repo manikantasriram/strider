@@ -13,7 +13,7 @@ export function resolveCheckoutUrl(_enabled: string | undefined, _siteUrl: strin
   return '';
 }
 
-// The existing download is a legacy trial installer until the replacement passes Windows validation.
+// The published download is a legacy trial installer. A locally tested replacement is not yet published or checksum-verified online.
 export const DOWNLOAD_URL = '/windows/Strider_1.0.0_x64-setup.exe';
 export const INSTALLER_SHA256 = '196af824cf54212e80915df519d3a178a214377c26091bdf7d92272ae22a5ac3';
 export const CHECKOUT_URL = '';
@@ -29,4 +29,4 @@ export const REPO_URL = 'https://github.com/manikantasriram/strider';
 
 export const TAGLINE = 'One screen. More room.';
 export const DESCRIPTION =
-  'Strider is a scrolling window manager for Windows 10 and 11. Arrange applications, navigate with shortcuts, and save workspaces. The MIT-licensed free edition is undergoing release validation; the existing installer is a legacy trial build.';
+  'Strider is a keyboard-first scrolling window manager for Windows 10 and 11 by Manikanta Sriram. Arrange windows with Quick Pair and Bento Grid, navigate with CapsLock shortcuts, and move windows between displays. The free MIT-licensed edition passed local dual-monitor tests but is not yet publicly released; the published installer remains a legacy trial build.';
