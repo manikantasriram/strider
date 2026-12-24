@@ -121,4 +121,44 @@ mod tests {
         assert!(!a.intersects(&b));
         assert!(a.intersects(&Rect::new(99, 0, 10, 10)));
     }
+    #[test]
+    fn negative_origin_monitors_keep_absolute_coordinates() {
+        let left = Rect::new(-1920, 0, 1920, 1080);
+        let primary = Rect::new(0, 0, 2560, 1440);
+        assert!(!left.intersects(&primary));
+        let left_tile = Rect::new(-1920, 40, 960, 1000);
+        let right_tile = Rect::new(-960, 40, 960, 1000);
+        assert!(left.intersects(&left_tile));
+        assert!(left.intersects(&right_tile));
+        assert!(!left_tile.intersects(&right_tile));
+        assert_eq!(right_tile.right(), 0);
+    }
+
+    #[test]
+    fn different_resolution_monitors_do_not_clip_valid_tiles() {
+        let secondary = Rect::new(2560, -180, 1920, 1080);
+        let top = Rect::new(2560, -180, 1920, 540);
+        let bottom = Rect::new(2560, 360, 1920, 540);
+        assert_eq!(top.bottom(), bottom.y);
+        assert_eq!(bottom.bottom(), secondary.bottom());
+        assert!(!top.intersects(&bottom));
+        assert!(secondary.intersects(&top));
+        assert!(secondary.intersects(&bottom));
+    }
+
+    #[test]
+    fn invisible_frame_borders_round_trip_at_multiple_dpi_scales() {
+        for border in [7, 9, 11, 14] {
+            let visible = Rect::new(-1440, 48, 720, 900);
+            let outer = visible.outset(Insets {
+                left: border,
+                top: 0,
+                right: border,
+                bottom: border,
+            });
+            assert_eq!(Insets::between(&outer, &visible).left, border);
+            assert_eq!(outer.inset(Insets::between(&outer, &visible)), visible);
+        }
+    }
+
 }
