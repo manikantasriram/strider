@@ -919,7 +919,8 @@ mod monitor_assignment_tests {
         let monitors = [Rect::new(-1920, 0, 1920, 1080), Rect::new(384, 0, 1536, 864)];
         assert_eq!(monitor_for_rect(&Rect::new(-1800, 0, 800, 800), &monitors), Some(0));
         assert_eq!(monitor_for_rect(&Rect::new(200, 0, 700, 700), &monitors), Some(1));
-        assert_eq!(monitor_for_rect(&Rect::new(100, 1200, 600, 300), &monitors), Some(1));
+        assert_eq!(monitor_for_rect(&Rect::new(100, 1200, 600, 300), &monitors), Some(0));
+        assert_eq!(monitor_for_rect(&Rect::new(1200, 1200, 600, 300), &monitors), Some(1));
         assert_eq!(monitor_for_rect(&Rect::new(0, 0, 0, 100), &monitors), None);
         assert_eq!(monitor_for_rect(&Rect::new(0, 0, 100, 100), &[]), None);
     }
