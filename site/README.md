@@ -20,9 +20,9 @@ The [website workflow](../.github/workflows/stage-desktop-release.yml) checks bo
 
 ## Configuration
 
-- `app/site.ts` defines the public product identifier, version, price, download path and checksum. Keep it aligned with the Windows build and Dodo product.
-- `NEXT_PUBLIC_DODO_SALES_LIVE=false` disables paid checkout after a rebuild. The trial stays available. A checkout redirect never grants a licence.
-- `NEXT_PUBLIC_SITE_URL` sets the canonical origin. Review Dodo redirects and updater URLs before changing domains.
+- `app/site.ts` defines the version, free RC1 GitHub download URL and verified SHA-256. Keep it aligned with the published installer.
+- Checkout is disabled in the free MIT-licensed edition. Do not re-enable legacy paid checkout or trial copy.
+- `NEXT_PUBLIC_SITE_URL` sets the canonical origin. Review installer and updater URLs before changing domains.
 - All public variables are visible to visitors. Keep private keys, API credentials and customer data outside the static site.
 
 See the [release procedure](../docs/RELEASING.md) before replacing an installer or publishing an update.
