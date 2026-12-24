@@ -6,7 +6,7 @@ Strider gives your desktop a continuous strip of windows instead of forcing ever
 
 > **Free open-source RC1 available:** Strider 1.0.0 Free Edition RC1 is publicly released under the MIT license. The Windows installer is unsigned; verify its SHA-256 before running it. Older Build 1 and Build 2 releases are legacy trial builds.
 
-[Download for Windows — release status & safety notes](https://striderwm.vercel.app/install/) · [Website](https://striderwm.vercel.app/) · [Interactive demo](https://striderwm.vercel.app/#demo) · [User guide](docs/user-guide.md) · [Changelog](CHANGELOG.md) · [Engineering case study](https://striderwm.vercel.app/engineering/)
+[Installation guide](https://striderwm.vercel.app/install/) · [Website](https://striderwm.vercel.app/) · [Interactive demo](https://striderwm.vercel.app/#demo) · [User guide](docs/user-guide.md) · [Changelog](CHANGELOG.md) · [Engineering case study](https://striderwm.vercel.app/engineering/)
 
 ![Strider Home with Quick Pair and saved window layouts](site/public/media/home.webp)
 
@@ -21,7 +21,11 @@ Strider gives your desktop a continuous strip of windows instead of forcing ever
 
 ## Download Strider for Windows
 
-**[Download Strider 1.0.0 Free RC1 for Windows](https://github.com/manikantasriram/strider/releases/download/v1.0.0-free-rc.1/Strider_1.0.0_x64-setup.exe)** · [Installation guide](https://striderwm.vercel.app/install/) · [RC1 release](https://github.com/manikantasriram/strider/releases/tag/v1.0.0-free-rc.1)
+[![Download Strider for Windows](https://img.shields.io/badge/Download-Strider%201.0.0%20Free%20RC1-2563EB?style=for-the-badge&logo=windows11&logoColor=white)](https://github.com/manikantasriram/strider/releases/download/v1.0.0-free-rc.1/Strider_1.0.0_x64-setup.exe)
+
+**Windows 10 / 11 · x64 · Free and open source · No account or activation required**
+
+[Installation guide and security checks](https://striderwm.vercel.app/install/) · [Release notes](https://github.com/manikantasriram/strider/releases/tag/v1.0.0-free-rc.1) · [Report an issue](https://github.com/manikantasriram/strider/issues)
 
 **Release integrity:** The free RC1 installer is published and SHA-256 verified: `660df3a53dc3e57e190a0a4702412a7fcf59cc4a45c5c1b44d2705a17e7d2e85`. It is not publisher-signed, so Windows SmartScreen may warn. Older releases are legacy trial builds.
 
