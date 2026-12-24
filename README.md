@@ -4,7 +4,7 @@
 
 Strider gives your desktop a continuous strip of windows instead of forcing every application into a small grid. Keep your editor, browser, terminal and other tools at useful sizes, then navigate between them with shortcuts, mouse or touchpad.
 
-> **Open-source release status:** Strider is transitioning to a **free, MIT-licensed** project. The source repository is currently private while security and Windows certification checks finish. **The existing published installer is a legacy paid/trial build, not the new free edition.** Do not treat old GitHub release assets as the open-source release.
+> **Free open-source RC1 available:** Strider 1.0.0 Free Edition RC1 is publicly released under the MIT license. The Windows installer is unsigned; verify its SHA-256 before running it. Older Build 1 and Build 2 releases are legacy trial builds.
 
 [Download for Windows — release status & safety notes](https://striderwm.vercel.app/install/) · [Website](https://striderwm.vercel.app/) · [Interactive demo](https://striderwm.vercel.app/#demo) · [User guide](docs/user-guide.md) · [Changelog](CHANGELOG.md) · [Engineering case study](https://striderwm.vercel.app/engineering/)
 
@@ -21,15 +21,15 @@ Strider gives your desktop a continuous strip of windows instead of forcing ever
 
 ## Download Strider for Windows
 
-**[Open the official download and installation page](https://striderwm.vercel.app/install/)** · [GitHub releases](https://github.com/manikantasriram/strider/releases)
+**[Download Strider 1.0.0 Free RC1 for Windows](https://github.com/manikantasriram/strider/releases/download/v1.0.0-free-rc.1/Strider_1.0.0_x64-setup.exe)** · [Installation guide](https://striderwm.vercel.app/install/) · [RC1 release](https://github.com/manikantasriram/strider/releases/tag/v1.0.0-free-rc.1)
 
-**Release integrity:** The currently published download is a **legacy paid/trial installer**, **not** the locally verified free 1.0.0 build. The updated 1.0.0 installer has passed local install/uninstall and two-monitor smoke tests, but it is **not yet uploaded as a verified public release** and is **not publisher-signed**. Do not label an old asset as the new edition. The download page will be updated only after the new binary and SHA-256 checksum are published and verified.
+**Release integrity:** The free RC1 installer is published and SHA-256 verified: `660df3a53dc3e57e190a0a4702412a7fcf59cc4a45c5c1b44d2705a17e7d2e85`. It is not publisher-signed, so Windows SmartScreen may warn. Older releases are legacy trial builds.
 
 ## Getting started
 
 **System requirements:** Windows 10 build 19041+ or Windows 11, x64, with Microsoft Edge WebView2. Windows S mode is not supported. Some elevated, fixed-size and Adobe application windows may resist tiling.
 
-1. **Check the release status first.** The [installation page](https://striderwm.vercel.app/install/) currently describes the legacy trial installer; the new free installer is not yet published. Verify the checksum and publisher warning before installing any build.
+1. **Download the free RC1 installer** from the link above. Verify its SHA-256 against `660df3a53dc3e57e190a0a4702412a7fcf59cc4a45c5c1b44d2705a17e7d2e85` before installing.
 2. Open two resizable applications. In **Home → Quick Pair**, select both windows and drag the divider to resize them.
 3. Hold **CapsLock** and press **← / →** to navigate. Use **CapsLock + B** for Bento Grid.
 4. Open **Workspaces → Save current layout** to reuse your setup.
@@ -39,7 +39,7 @@ See the [complete user guide](docs/user-guide.md), [troubleshooting](https://str
 
 ## Free and open-source roadmap
 
-The upcoming **Strider 1.0.0 open-source edition** is intended to be free to use, without trials, activation keys, subscriptions or feature paywalls. The project includes an [MIT license](LICENSE), contribution guidance and security reporting instructions on the migration branch. Public source access and a verified free installer will follow the release checks; **neither is available yet**.
+**Strider 1.0.0 Free Edition RC1** is publicly available under the [MIT license](LICENSE), with no trial, activation key, subscription or feature paywall. This is a pre-release; please report issues through GitHub.
 
 Donations are optional and never required to use features: [Support the creator](https://buymeacoffee.com/manikantasriram).
 
@@ -60,7 +60,7 @@ Strider's native host can keep running from the system tray after the Settings w
 
 Development documentation lives in [CONTRIBUTING.md](CONTRIBUTING.md). The repository contains legacy [Windows CI](.github/workflows/windows-release.yml) and [website workflow](.github/workflows/stage-desktop-release.yml) definitions. **The current release is being verified with local Windows builds and tests; do not run GitHub Actions or hosted compute.**
 
-Read the [release procedure](docs/RELEASING.md), [Windows certification notes](docs/store-launch.md), [website setup](site/README.md), and [security policy](SECURITY.md) before shipping changes. The certification check is currently being investigated; passing application builds alone does not constitute a verified public release.
+Read the [release procedure](docs/RELEASING.md), [Windows certification notes](docs/store-launch.md), [website setup](site/README.md), and [security policy](SECURITY.md) before shipping changes. The unsigned Free Edition RC1 is publicly released; publisher certification remains pending.
 
 ## Creator
 
@@ -72,6 +72,6 @@ Read the [release procedure](docs/RELEASING.md), [Windows certification notes](d
 
 ## License and release integrity
 
-Copyright © 2026 Manikanta Sriram. See the [MIT license](LICENSE) for the intended open-source edition. Until the source is publicly released, this repository's licensing materials should not be mistaken for public access to the code.
+Copyright © 2026 Manikanta Sriram. Source code is publicly available under the [MIT license](LICENSE).
 
 **Legacy releases:** Existing GitHub release assets predate the free open-source edition. Avoid distributing them as the new release; release cleanup should preserve historical downloads until their references and migration path have been reviewed.
