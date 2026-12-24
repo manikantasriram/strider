@@ -13,6 +13,8 @@ export const metadata: Metadata = {
 
 export default function ReleaseNotes() {
   return <LegalPage title="What’s new in Strider" intro="Windows 10 and 11 · x64">
+    <h2 id="free-rc1">Free Edition RC1 · 24 December 2026</h2>
+    <p>The MIT-licensed source and checksum-verified Strider 1.0.0 free RC1 installer are now publicly available. This is an unsigned pre-release. See <a href="/install/">installation and SHA-256 verification</a>. Older Build 1 and Build 2 downloads are legacy trial editions.</p>
     <h2 id="v1-0-0">Strider 1.0.0</h2>
     <p><time dateTime="2026-12-17">17 December 2026</time> · Dual displays and desktop controls</p>
     <ul>
@@ -20,7 +22,7 @@ export default function ReleaseNotes() {
       <li>Watch the Quick Pair preview resize as you adjust the split. Use the arrow keys to fine-tune the divider.</li>
       <li>See more of your window map in compact Settings. Updated tabs and controls follow Windows motion and contrast preferences.</li>
     </ul>
-    <p><a href="/install/">Run Setup over your existing copy</a> in the same Windows account and folder. You can keep your saved layouts. The currently downloadable installer is the legacy trial edition. Windows may warn about the unsigned installer.</p>
+    <p><a href="/install/">Run Setup over your existing copy</a> in the same Windows account and folder. You can keep your saved layouts. That historical installer is a legacy trial edition; use the Free Edition RC1 download for the current release. Windows may warn about the unsigned installer.</p>
     <h2 id="release-history">Strider 1.0.0</h2>
     <p><time dateTime="2026-12-17">17 December 2026</time> · Initial release</p>
     <p>Keep your editor wide as you open more apps. Strider arranges windows on a strip that moves with your focus. Switch to a grid to see the whole desktop or put two apps side by side.</p>
@@ -38,7 +40,7 @@ export default function ReleaseNotes() {
       <li>Pause tiling for 15, 30 or 60 minutes. Start at sign-in is optional and off by default.</li>
     </ul>
     <h3>Installation and updates</h3>
-    <p>This page documents the older published installer, which still uses a trial. A free, open-source replacement is being validated and will not require activation.</p>
+    <p>The older Build 1 and Build 2 installers used a trial. The publicly available Free Edition RC1 does not require activation.</p>
     <p>Strider checks for updates at startup and every six hours. It verifies the release signature and installer checksum before installation. If the new app fails its startup check, Setup attempts to restore the previous executable.</p>
     <p>Closing Settings leaves the tray app running. Uninstalling from Installed apps or Control Panel asks it to quit automatically.</p>
     <h3>Known limitations</h3>
