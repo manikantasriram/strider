@@ -4,9 +4,9 @@ export const productFaq = [
   ['Can I use Strider without learning shortcuts?', 'Yes. Open Home to pair windows and save layouts. You can also enable Ctrl+Alt plus the mouse wheel in General to scroll along the strip. Touchpad gestures are optional.'],
   ['What happens when I unplug my monitor?', 'You can save a workspace for each display setup and link it under Automation → Displays. If an app stays off-screen, choose Bring back off-screen windows from the tray menu. Display profiles are in beta.'],
   ['Can I switch tiling off?', 'Choose Pause tiling in the tray to restore your windows. In Settings → General you can also pause for 15, 30 or 60 minutes, or quit Strider completely.'],
-  ['How do I install Strider?', 'Strider runs on Windows 11 or Windows 10 version 2004 or later on x64. Run Setup and open Strider from Start. The existing installer is a legacy trial build until the free edition is published.'],
+  ['How do I install Strider?', 'Strider runs on Windows 11 or Windows 10 version 2004 or later on x64. Run Setup and open Strider from Start. Download the free MIT-licensed RC1 installer from the official installation page. Verify its SHA-256 before running; the installer is unsigned.'],
   ['How do automatic updates work?', 'Strider checks at startup and every six hours. The default settings download verified updates and install them when you choose Quit Strider. Change these options in Settings → About.'],
-  ['Will Strider be free and open source?', 'Yes. The upcoming release removes trial restrictions, activation keys and payments. The existing downloadable installer is still the older trial edition until the replacement is verified.'],
+  ['Is Strider free and open source?', 'Yes. Strider 1.0.0 Free Edition RC1 is publicly available under the MIT license with no trial restrictions, activation keys or payments. Older releases are legacy trial builds.'],
   ['Does Strider support Adobe creative apps?', 'Photoshop, Premiere Pro and After Effects have reported tiling issues. If you depend on those apps, wait for verified support before relying on it.'],
   ['How do Strider’s CapsLock shortcuts work?', 'Hold CapsLock and press an arrow key to move focus, B for Bento Grid, O for Overview or Space to search for a window. Shift+CapsLock toggles normal Caps Lock.'],
 ] as const;
@@ -22,7 +22,7 @@ export default function ProductSchema() {
       softwareHelp: new URL('/guide/', SITE_URL).href,
       releaseNotes: new URL('/release-notes/', SITE_URL).href,
       installUrl: new URL('/install/', SITE_URL).href,
-      fileSize: '4.59 MB',
+      fileSize: '4.55 MB',
       processorRequirements: 'x64',
       softwareRequirements: 'Microsoft Edge WebView2 Runtime',
       operatingSystem: 'Windows 10 version 2004 or later, Windows 11 (x64)',
@@ -35,7 +35,7 @@ export default function ProductSchema() {
       featureList: ['Scrolling strip', 'Quick Pair', 'Bento Grid', 'Custom zones', 'Saved layouts', 'Full screen and compact views', 'Quick restore', 'Search across displays', 'Workspace links', 'Adaptive window widths', 'Display profiles', 'Automatic updates'],
       description: DESCRIPTION,
       url: SITE_URL,
-      isAccessibleForFree: false, // Existing downloadable installer is still the legacy paid/trial build.
+      isAccessibleForFree: true,
     },
     {
       '@context': 'https://schema.org',
