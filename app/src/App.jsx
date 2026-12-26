@@ -11,6 +11,7 @@ import { readLocal, saveLocal } from './recipes'
 import { api, isTauri, showWindow, floating } from './api'
 import { FullScreen, DeskTools } from './Desk'
 import QuickFind from './QuickFind'
+import Diagnostics from './Diagnostics'
 import { layoutKey, readFavorites, orderedLayouts, matches, appName, focusedId, profiles, activeProfile, appearance } from './workspace'
 
 // One spring for the whole app: quick, settles without a wobble (macOS feel).
@@ -26,6 +27,7 @@ const PAGES = [
   { id: 'hotkeys', label: 'Shortcuts', icon: Keyboard, color: '#5e5ce6', group: 'Strider', keys: 'hotkeys shortcuts keys keyboard combo overview search' },
   { id: 'zones', label: 'Layouts', icon: LayoutDashboard, color: '#30b0c7', group: 'Layout', keys: 'zones fancyzones grid snap drag layout priority' },
   { id: 'rules', label: 'Rules', icon: ListChecks, color: '#ff9f0a', group: 'Layout', keys: 'apps auto switch workspace adaptive float tile width slot exception' },
+  { id: 'diagnostics', label: 'Diagnostics', icon: Scan, color: '#bf5af2', group: 'Layout', keys: 'diagnostics window excluded ignored monitor dpi debug report' },
   { id: 'displays', label: 'Displays', icon: Monitor, color: '#34c759', group: 'Layout', keys: 'monitor screen dock multi display profiles' },
   { id: 'about', label: 'About', icon: Info, color: '#636366', group: 'Account', keys: 'version support help email bug automation command link rescue' },
 ]
@@ -34,7 +36,8 @@ const PAGES = [
 const navigation = [
   ['windows','Home',House], ['workspaces','Workspaces',Layers], ['zones','Layouts',LayoutDashboard],
   ['hotkeys','Shortcuts',Keyboard], ['rules','Automation',Workflow,['rules','displays']],
-  ['look','Appearance',Palette], ['general','Settings',Settings2,['general','about']],
+  ['look','Appearance',Palette], ['general','Settings',Settings2,['general','diagnostics','about']],
+  ['diagnostics','Diagnostics',Scan],
 ]
 const APP_COLORS = ['#0a84ff', '#ff375f', '#30b0c7', '#ff9f0a', '#34c759', '#5e5ce6', '#bf5af2', '#ff453a', '#64d2ff', '#ac8e68']
 function appColor(exe) {
@@ -331,6 +334,7 @@ export default function App() {
         {page === 'zones' && <Zones settings={settings} update={update} />}
         {page === 'rules' && <Rules settings={settings} update={update} privacy={privacy} report={report} />}
         {page === 'displays' && <Displays settings={settings} report={report} update={update} />}
+        {page === 'diagnostics' && <Diagnostics />}
         {page === 'about' && <About boot={boot} report={report} setStatus={setStatus} />}
         </motion.div>
         {!locked && boot.showTour && !settings.tourDone && (
@@ -1775,3 +1779,4 @@ function ShareLayouts({list,paused,refresh}) {
     </div>
   </Section>
 }
+

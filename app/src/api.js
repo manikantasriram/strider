@@ -32,6 +32,7 @@ const real = {
   setAutostart: (enabled) => invoke('set_autostart', { enabled }),
   recoverSelected: apps => invoke('recover_selected', { apps }),
   listWindows: () => invoke('list_windows'),
+  windowDiagnostics: () => invoke('window_diagnostics'),
   listMinis: () => invoke('list_minis'),
   getStrips: () => invoke('get_strips'),
   layoutsList: () => invoke('layouts_list'),
@@ -136,6 +137,7 @@ let pinned
 let options = {check:true,download:true,onQuit:true,beta:false}
 const preview = () => ({prefs:options,build:1,message:'Preview · Checks are available in the Windows app.'})
 const mock = {
+  windowDiagnostics: () => delay({ monitors: [], windows: [] }),
   updateStatus: async () => preview(),
   onUpdate: () => () => {},
   updateOptions: async prefs => { options={...prefs,onQuit:prefs.check && prefs.download && prefs.onQuit}; return preview() },

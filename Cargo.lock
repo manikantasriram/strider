@@ -3296,6 +3296,7 @@ dependencies = [
  "serde",
  "serde_json",
  "strider-core",
+ "strider-platform",
  "tauri",
  "tauri-build",
  "tauri-plugin-autostart",

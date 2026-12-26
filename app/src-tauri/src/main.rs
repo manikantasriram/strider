@@ -513,6 +513,85 @@ fn list_windows(state: State<StriderApp>) -> Result<Vec<strider_core::AppWindow>
     state.core.ask(Command::Windows).ok_or_else(no_answer)
 }
 
+// Read-only snapshot: verdict means eligibility, not successful placement.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct DiagnosticWindow {
+    app: String,
+    class: String,
+    verdict: &'static str,
+    reason: &'static str,
+    monitor: String,
+    dpi: u32,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct DiagnosticMonitor {
+    name: String,
+    x: i32,
+    y: i32,
+    width: i32,
+    height: i32,
+    dpi: u32,
+    scale_percent: u32,
+    primary: bool,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct WindowDiagnostics {
+    monitors: Vec<DiagnosticMonitor>,
+    windows: Vec<DiagnosticWindow>,
+}
+
+#[tauri::command]
+fn window_diagnostics() -> WindowDiagnostics {
+    use strider_platform::{monitor, window};
+    let monitors = monitor::monitors();
+    let windows = window::top_level_windows().into_iter().map(|id| {
+        let info = window::WindowInfo::read(id);
+        let verdict = info.verdict();
+        let status = match verdict.label() {
+            "TILE" => "tile",
+            "float" => "float",
+            _ => "ignore",
+        };
+        let reason = verdict.reason();
+        // Match the largest intersection; coordinates may be negative.
+        let monitor_name = info.window_rect.as_ref().and_then(|r| {
+            monitors.iter().map(|m| {
+                let left = r.x.max(m.rect.x);
+                let top = r.y.max(m.rect.y);
+                let right = (r.x + r.w).min(m.rect.x + m.rect.w);
+                let bottom = (r.y + r.h).min(m.rect.y + m.rect.h);
+                let area = i64::from((right - left).max(0)) * i64::from((bottom - top).max(0));
+                (area, &m.name)
+            }).filter(|(area, _)| *area > 0).max_by_key(|(area, _)| *area)
+                .map(|(_, name)| name.clone())
+        }).unwrap_or_else(|| "Outside detected displays".to_string());
+        DiagnosticWindow {
+            app: info.exe_name().to_string(),
+            class: info.class,
+            verdict: status,
+            reason,
+            monitor: monitor_name,
+            dpi: info.dpi,
+        }
+    }).collect();
+    WindowDiagnostics {
+        monitors: monitors.into_iter().map(|m| {
+            let scale_percent = m.scale_percent();
+            DiagnosticMonitor {
+                name: m.name, x: m.rect.x, y: m.rect.y,
+                width: m.rect.w, height: m.rect.h, dpi: m.dpi,
+                scale_percent, primary: m.primary,
+            }
+        }).collect(),
+        windows,
+    }
+}
+
 fn main() {
     // Installer registration is no longer needed: Strider is free and open source.
     // `--rescue`: only bring back stranded windows, then exit (never start
@@ -545,6 +624,7 @@ fn main() {
             rescue,
             set_autostart,
             list_windows,
+            window_diagnostics,
             recover_selected,
             get_strips,
             list_minis,
