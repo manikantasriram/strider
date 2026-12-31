@@ -62,9 +62,9 @@ Strider's native host can keep running from the system tray after the Settings w
 
 ## Contributing and building
 
-Development documentation lives in [CONTRIBUTING.md](CONTRIBUTING.md). The repository contains legacy [Windows CI](.github/workflows/windows-release.yml) and [website workflow](.github/workflows/stage-desktop-release.yml) definitions. **The current release is being verified with local Windows builds and tests; do not run GitHub Actions or hosted compute.**
+Development documentation lives in [CONTRIBUTING.md](CONTRIBUTING.md).
 
-Read the [release procedure](docs/RELEASING.md), [Windows certification notes](docs/store-launch.md), [website setup](site/README.md), and [security policy](SECURITY.md) before shipping changes. The unsigned Free Edition RC1 is publicly released; publisher certification remains pending.
+Read the [release procedure](docs/RELEASING.md), [Windows certification notes](docs/store-launch.md), [website setup](site/README.md), and [security policy](SECURITY.md) before shipping changes.
 
 ## Creator
 
@@ -78,4 +78,4 @@ Read the [release procedure](docs/RELEASING.md), [Windows certification notes](d
 
 Copyright © 2026 Manikanta Sriram. Source code is publicly available under the [MIT license](LICENSE).
 
-**Legacy releases:** Existing GitHub release assets predate the free open-source edition. Avoid distributing them as the new release; release cleanup should preserve historical downloads until their references and migration path have been reviewed.
+**Legacy releases:** Build 1 and Build 2 are older trial builds. Use the 1.0.0 Free Edition RC1 instead.
