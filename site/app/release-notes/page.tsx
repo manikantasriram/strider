@@ -33,6 +33,8 @@ export default function ReleaseNotes() {
         <li>If Strider stops responding, it restarts itself and brings your windows back.</li>
         <li>Everything to do with trials and activation is gone.</li>
       </ul>
+      <h3>Not tested yet</h3>
+      <p>These need special hardware or a person, so they haven’t been checked in this version: touchpad swipes, two or more displays, sleep and wake, and use with a real screen reader. If something is wrong, <a href="/support/">tell me</a>.</p>
       <h2 id="v1-0-0">1.0.0</h2>
       <p>The first release, in December 2026: the strip, pairs, grid, zones, saved layouts, rules, display profiles and signed updates.</p>
       <p>The <a href={`${REPO_URL}/blob/main/CHANGELOG.md`}>full changelog</a> is on GitHub.</p>

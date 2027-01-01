@@ -30,6 +30,10 @@ Windows 10 and 11, x64.
 
 - The trial, activation and everything that went with them.
 
+### Not tested yet
+
+These need special hardware or a person: touchpad swipes, two or more displays, sleep and wake, and a real screen reader.
+
 ## 1.0.0, build 2
 
 **17 December 2026** · Windows 10 and 11 x64
