@@ -23,6 +23,7 @@ npx tauri build --no-bundle --config '{\"identifier\":\"app.strider.test\"}'
 These need a person or special hardware. Write down what you checked and mark the rest as not tested.
 
 - Touchpad swipes
+- The file dialogs for backups and layouts (Windows doesn’t open them on a hidden desktop)
 - Two displays at different scaling, and unplugging one
 - Sleep and wake, and Remote Desktop
 - Photoshop, Premiere Pro and After Effects

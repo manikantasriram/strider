@@ -4,7 +4,7 @@
 // Usage: node scripts/test-app.mjs [--keep-build]
 import { execFileSync, spawn, spawnSync } from "node:child_process";
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
@@ -263,6 +263,41 @@ try {
     await page.getByText("Saved From the tour.").waitFor();
     await button("Finish").click();
     await until("tour done", () => saved().tourDone === true);
+  });
+  const nextFile = (path) => writeFileSync(join(home, "next-file.txt"), path);
+  await step("backup: save a file, change things, restore it", async () => {
+    const file = join(home, "My backup.json");
+    await open("Settings");
+    await button("General settings").click().catch(() => {});
+    nextFile(file);
+    await button("Save to a file").click();
+    await until("the backup", () => existsSync(file));
+    const backup = JSON.parse(readFileSync(file, "utf8"));
+    assert.equal(backup.settings.innerGap, 20);
+    assert.deepEqual(backup.layouts.map((l) => l.name), ["From the tour"]);
+    assert(!readFileSync(file, "utf8").includes("Strider test"), "a window title is in the backup");
+    await open("Appearance");
+    await page.getByRole("slider", { name: "Gap between windows" }).fill("4");
+    await until("another gap", () => saved().innerGap === 4);
+    await open("Settings");
+    await button("Open a file").click();
+    await button("Choose the file").click();
+    await page.getByText("Settings restored", { exact: false }).waitFor();
+    await until("the old gap", () => saved().innerGap === 20);
+    assert.equal(saved().hotkeys.bento, "Ctrl+Alt+Shift+Y");
+  });
+  await step("share a layout as a file and open it, from the page and the command line", async () => {
+    await open("Layouts");
+    nextFile(join(home, "Shared.json"));
+    await button("Share From the tour as a file").click();
+    await until("the layout file", () => existsSync(join(home, "Shared.json")));
+    await button("Open a layout file").click();
+    await button("Arrange open windows like Shared").waitFor();
+    writeFileSync(join(home, "From a script.json"), readFileSync(join(home, "Shared.json")));
+    execFileSync(bin("strider-app.exe"), ["--layout-file", join(home, "From a script.json")]);
+    await until("the notice on screen", () => execFileSync(bin("strider-probe.exe"), ["list", "--all"], { encoding: "utf8" }).includes("StriderToast"));
+    await open("Home"); await open("Layouts");
+    await button("Arrange open windows like From a script").waitFor();
   });
   await step("every page passes the accessibility check in the real app", async () => {
     for (const name of ["Home", "Workspaces", "Layouts", "Shortcuts", "Rules", "Appearance", "Settings", "Displays", "Diagnostics", "Updates and help"]) {

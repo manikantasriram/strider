@@ -1427,8 +1427,8 @@ mod fill_tests {
             let mut s = strip(5);
             s.focus_win(WinId(2));
             assert_eq!(s.fill(n), Some(1));
-            for i in 1..1 + n as usize {
-                assert_eq!(s.columns[i].width, WidthSpec::Fraction(1.0 / n as f32));
+            for column in &s.columns[1..=n as usize] {
+                assert_eq!(column.width, WidthSpec::Fraction(1.0 / n as f32));
             }
             assert_eq!(s.columns[4].width, WidthSpec::Fraction(0.5), "others are untouched");
             assert_eq!(s.focused_win(), Some(WinId(2)));

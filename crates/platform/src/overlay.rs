@@ -590,10 +590,13 @@ impl Border {
     }
 }
 
+/// What a ring was last drawn as: width, height, color, thickness.
+type RingShape = (i32, i32, u32, i32);
+
 /// Thin rings around the windows that don't have focus.
 #[derive(Default)]
 pub struct Outlines {
-    wins: HashMap<WinId, (OverlayWin, Option<(i32, i32, u32, i32)>)>,
+    wins: HashMap<WinId, (OverlayWin, Option<RingShape>)>,
 }
 
 impl Outlines {

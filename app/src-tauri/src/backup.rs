@@ -4,7 +4,7 @@
 use super::*;
 use serde::Deserialize;
 use strider_core::layouts;
-use tauri_plugin_dialog::DialogExt;
+use tauri_plugin_dialog::{DialogExt, FileDialogBuilder, FilePath};
 
 const FORMAT: &str = "strider-backup-1";
 const MAX_BYTES: usize = 1 << 20;
@@ -65,17 +65,35 @@ fn write(settings: &Settings) -> Result<String, String> {
         .map_err(|e| e.to_string())
 }
 
+fn dialog(app: &AppHandle) -> FileDialogBuilder<tauri::Wry> {
+    let dialog = app.dialog().file().add_filter("Strider file", &["json"]);
+    match app.get_webview_window("settings") {
+        Some(w) => dialog.set_parent(&w),
+        None => dialog,
+    }
+}
+
+/// Windows shows no file dialogs on the invisible desktop that
+/// `scripts/test-app.mjs` uses, so debug builds read the path from a file
+/// next to the test settings. Release builds always ask.
+fn test_path() -> Option<FilePath> {
+    if !cfg!(debug_assertions) {
+        return None;
+    }
+    let home = std::path::PathBuf::from(std::env::var_os("STRIDER_HOME")?);
+    let path = std::fs::read_to_string(home.join("next-file.txt")).ok()?;
+    Some(FilePath::Path(path.into()))
+}
+
 /// Ask where to save, then write. Replies with the file name, or nothing if
 /// the dialog was cancelled. Async: the dialog must not block the app.
 pub async fn save_file(app: &AppHandle, name: &str, text: String) -> Result<Option<String>, String> {
     let app = app.clone();
     let name = name.to_string();
     tauri::async_runtime::spawn_blocking(move || {
-        let mut dialog = app.dialog().file().add_filter("Strider file", &["json"]).set_file_name(name);
-        if let Some(w) = app.get_webview_window("settings") {
-            dialog = dialog.set_parent(&w);
-        }
-        let Some(path) = dialog.blocking_save_file() else { return Ok(None) };
+        let Some(path) = test_path().or_else(|| dialog(&app).set_file_name(name).blocking_save_file()) else {
+            return Ok(None);
+        };
         let path = path.into_path().map_err(|_| "Choose a folder on this PC.")?;
         std::fs::write(&path, text).map_err(|e| format!("Couldn't save the file: {e}"))?;
         Ok(path.file_name().map(|n| n.to_string_lossy().into_owned()))
@@ -88,11 +106,7 @@ pub async fn save_file(app: &AppHandle, name: &str, text: String) -> Result<Opti
 pub async fn open_file(app: &AppHandle) -> Result<Option<(String, String)>, String> {
     let app = app.clone();
     tauri::async_runtime::spawn_blocking(move || {
-        let mut dialog = app.dialog().file().add_filter("Strider file", &["json"]);
-        if let Some(w) = app.get_webview_window("settings") {
-            dialog = dialog.set_parent(&w);
-        }
-        let Some(path) = dialog.blocking_pick_file() else { return Ok(None) };
+        let Some(path) = test_path().or_else(|| dialog(&app).blocking_pick_file()) else { return Ok(None) };
         read_file(&path.into_path().map_err(|_| "Choose a file on this PC.")?).map(Some)
     })
     .await
