@@ -13,7 +13,7 @@
 
 mod workspaces;
 mod backup;
-mod licensing;
+mod pause;
 mod updater;
 mod watchdog;
 use std::collections::BTreeMap;
@@ -33,7 +33,7 @@ struct StriderApp {
     core: CoreHandle,
     settings: Mutex<Settings>,
     paused: Mutex<bool>,
-    access: licensing::Access,
+    pausing: pause::PauseState,
     pause_item: MenuItem<Wry>,
     layouts_menu: Submenu<Wry>,
 }
@@ -197,9 +197,9 @@ fn set_autostart(app: AppHandle, enabled: bool) -> Result<bool, String> {
 
 fn set_pause_state(app: &AppHandle, paused: bool) -> bool {
     let state = app.state::<StriderApp>();
-    if !paused { lock(&state.access.meeting).ignore_until_end = true; }
-    *lock(&state.access.pause) = licensing::Pause { manual: paused, until: None };
-    licensing::sync(app)
+    if !paused { lock(&state.pausing.meeting).ignore_until_end = true; }
+    *lock(&state.pausing.pause) = pause::Pause { manual: paused, until: None };
+    pause::sync(app)
 }
 
 #[tauri::command]
@@ -655,7 +655,6 @@ fn warn_about_conflicts(app: AppHandle) {
 }
 
 fn main() {
-    // Installer registration is no longer needed: Strider is free and open source.
     // `--rescue`: only bring back stranded windows, then exit (never start
     // a window manager).
     if std::env::args().any(|a| a == "--rescue") {
@@ -677,7 +676,7 @@ fn main() {
         ))
         .invoke_handler(tauri::generate_handler![
             get_state,
-            licensing::pause_for,
+            pause::pause_for,
             updater::update_options,
             updater::check_updates,
             updater::update_status,
@@ -721,7 +720,6 @@ fn main() {
                 app.handle().exit(0);
                 return Ok(());
             }
-            let access = licensing::Access::load();
             let probing = std::env::args().skip(1).eq(["--updated","--probe"]);
             let settings = Settings::load();
             // First run: open settings so the tour shows (not in test runs).
@@ -830,7 +828,7 @@ fn main() {
                 core,
                 settings: Mutex::new(settings),
                 paused: Mutex::new(probing),
-                access,
+                pausing: Default::default(),
                 pause_item,
                 layouts_menu,
             });
@@ -842,7 +840,7 @@ fn main() {
             updater::start(app.handle());
             watchdog::watch(app.state::<StriderApp>().core.clone());
             warn_about_conflicts(app.handle().clone());
-            licensing::watch(app.handle().clone());
+            pause::watch(app.handle().clone());
             workspaces::bind(app.handle().clone());
             refresh_layout_menu(app.handle())?;
             // One-time tip: where to find every shortcut.

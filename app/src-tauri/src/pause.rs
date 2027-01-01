@@ -1,4 +1,4 @@
-// User-controlled timed pauses and meeting detection; no activation checks.
+//! Timed pauses, and pausing by itself while a meeting is on.
 use super::*;
 use std::time::{Duration, Instant};
 
@@ -53,26 +53,17 @@ fn manual_resume_only_skips_current_meeting() {
     assert!(m.active());
 }
 
-pub struct Access {
+#[derive(Default)]
+pub struct PauseState {
     pub meeting: Mutex<Meeting>,
     pub pause: Mutex<Pause>,
-}
-
-impl Access {
-    pub fn load() -> Self {
-        Self {
-            pause: Mutex::default(),
-            meeting: Mutex::default(),
-        }
-    }
-    pub fn allowed(&self) -> bool { true }
 }
 
 pub fn sync(app: &AppHandle) -> bool {
     let s = app.state::<StriderApp>();
     let mut paused = lock(&s.paused);
-    let mut choice = lock(&s.access.pause);
-    let next = choice.effective(Instant::now()) || lock(&s.access.meeting).active();
+    let mut choice = lock(&s.pausing.pause);
+    let next = choice.effective(Instant::now()) || lock(&s.pausing.meeting).active();
     let toggled = *paused != next;
     if toggled {
         *paused = next;
@@ -88,16 +79,15 @@ pub fn sync(app: &AppHandle) -> bool {
 }
 
 pub fn watch(app: AppHandle) {
-    // Keep meeting detection independent of the retired licensing service.
     let monitor = app.clone();
     std::thread::spawn(move || loop {
         let s = monitor.state::<StriderApp>();
         let enabled = lock(&s.settings).auto_meetings;
-        let active = enabled && s.access.allowed() && strider_core::meeting_active();
-        lock(&s.access.meeting).observe(active);
+        let active = enabled && strider_core::meeting_active();
+        lock(&s.pausing.meeting).observe(active);
         std::thread::sleep(Duration::from_secs(5));
     });
-    // Reconcile meeting state and timed pauses continuously without any network checks.
+    // Reconcile meeting state and timed pauses continuously.
     std::thread::spawn(move || loop {
         sync(&app);
         std::thread::sleep(Duration::from_millis(500));
@@ -107,7 +97,7 @@ pub fn watch(app: AppHandle) {
 #[tauri::command]
 pub fn pause_for(app: AppHandle, minutes: u32) -> Result<bool, String> {
     if !matches!(minutes, 15 | 30 | 60) { return Err("Choose 15, 30 or 60 minutes.".into()); }
-    *lock(&app.state::<StriderApp>().access.pause) = Pause {
+    *lock(&app.state::<StriderApp>().pausing.pause) = Pause {
         manual: true, until: Some(Instant::now() + Duration::from_secs(u64::from(minutes) * 60)),
     };
     Ok(sync(&app))

@@ -1,5 +1,5 @@
-//! Minimal HTTPS for licence checks, using Windows' own WinHTTP (system
-//! proxy settings, system certificate store, no TLS library to ship).
+//! Minimal HTTPS for update checks, using Windows' own WinHTTP (system proxy
+//! settings, system certificate store, no TLS library to ship).
 
 use std::ffi::c_void;
 
@@ -24,29 +24,14 @@ impl Drop for Handle {
     }
 }
 
-/// POST `body` (already encoded as `content_type`) to
-/// `https://{host}{path}`. Returns the HTTP status and the response body.
-/// Errors are plain sentences ("couldn't reach the licence server ...").
-pub fn post(
-    host: &str,
-    path: &str,
-    content_type: &str,
-    body: &str,
-    timeout_ms: i32,
-) -> Result<(u16, String), String> {
-    let (status, out) = request(host, path, content_type, body, timeout_ms, 1 << 20, "POST")?;
-    Ok((status, String::from_utf8(out).map_err(|_| "Invalid licence response.")?))
-}
-
 /// No redirects, cross-host requests, user-provided URLs or unbounded response bodies.
 pub fn update_bytes(path: &str, limit: usize) -> Result<Vec<u8>, String> {
-    let (code, data) = request("striderwm.vercel.app", path, "", "", 15000, limit, "GET")?;
+    let (code, data) = get("striderwm.vercel.app", path, 15000, limit)?;
     if code != 200 { return Err(format!("Update service returned HTTP {code}.")); }
     Ok(data)
 }
 
-fn request(host: &str, path: &str, content_type: &str, body: &str, timeout_ms: i32, limit: usize, method: &str)
-    -> Result<(u16, Vec<u8>), String> {
+fn get(host: &str, path: &str, timeout_ms: i32, limit: usize) -> Result<(u16, Vec<u8>), String> {
     let offline = || "Could not reach the server. Check your connection.".to_string();
     // SAFETY: WinHTTP calls on handles we own; every handle is closed by
     // `Handle`; buffers outlive the calls that use them.
@@ -73,7 +58,7 @@ fn request(host: &str, path: &str, content_type: &str, body: &str, timeout_ms: i
         if connect.0.is_null() {
             return Err(offline());
         }
-        let verb = HSTRING::from(method);
+        let verb = HSTRING::from("GET");
         let p = HSTRING::from(path);
         let request = Handle(WinHttpOpenRequest(
             connect.0,
@@ -94,20 +79,11 @@ fn request(host: &str, path: &str, content_type: &str, body: &str, timeout_ms: i
             Some(&disabled.to_ne_bytes()),
         )
         .map_err(|_| offline())?;
-        let headers: Vec<u16> = if method == "GET" { "Accept: */*\r\nCache-Control: no-cache\r\n".encode_utf16().collect() } else {
-            format!("Accept: application/json\r\nContent-Type: {content_type}\r\n")
-                .encode_utf16()
-                .collect() };
-        let data = body.as_bytes();
-        WinHttpSendRequest(
-            request.0,
-            Some(&headers),
-            (!data.is_empty()).then_some(data.as_ptr() as *const c_void),
-            data.len() as u32,
-            data.len() as u32,
-            0,
-        )
-        .map_err(|_| offline())?;
+        let headers: Vec<u16> = "Accept: */*\r\nCache-Control: no-cache\r\n"
+            .encode_utf16()
+            .collect();
+        WinHttpSendRequest(request.0, Some(&headers), None, 0, 0, 0)
+            .map_err(|_| offline())?;
         WinHttpReceiveResponse(request.0, std::ptr::null_mut()).map_err(|_| offline())?;
         let mut status: u32 = 0;
         let mut len = 4u32;
@@ -141,33 +117,6 @@ fn request(host: &str, path: &str, content_type: &str, body: &str, timeout_ms: i
             }
         }
         Ok((status as u16, out))
-    }
-}
-
-/// Percent-encode a form value.
-pub fn form_escape(s: &str) -> String {
-    let mut out = String::with_capacity(s.len());
-    for b in s.bytes() {
-        match b {
-            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => {
-                out.push(b as char)
-            }
-            b' ' => out.push('+'),
-            _ => out.push_str(&format!("%{b:02X}")),
-        }
-    }
-    out
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn form_values_are_escaped() {
-        assert_eq!(form_escape("ABC-123"), "ABC-123");
-        assert_eq!(form_escape("my pc & co"), "my+pc+%26+co");
-        assert_eq!(form_escape("é"), "%C3%A9");
     }
 }
 

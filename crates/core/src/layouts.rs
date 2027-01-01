@@ -149,7 +149,7 @@ mod tests {
 
 
 // Portable layouts are data only. Titles, paths, device names, handles, links,
-// shortcuts, licence state and launch instructions never cross this boundary.
+// shortcuts and launch instructions never cross this boundary.
 #[derive(Serialize,Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Portable {

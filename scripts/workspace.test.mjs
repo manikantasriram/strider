@@ -49,11 +49,11 @@ test('focus follows active tabs or safe fallback after a close',()=>{
   assert.equal(focusedId({...strip,focused:2}),'7')
   assert.equal(focusedId({columns:[]}),undefined)
 })
-test('style presets cannot alter rules, licence or shortcuts',()=>{
-  const saved={rules:['work'],hotkeys:{},license:'never-export',...profiles[0].patch}
+test('style presets cannot alter rules or shortcuts',()=>{
+  const saved={rules:['work'],hotkeys:{},...profiles[0].patch}
   for (const profile of profiles) {
     assert.equal(activeProfile({...saved,...profile.patch}),profile.name)
-    for (const key of ['rules','hotkeys','license']) {
+    for (const key of ['rules','hotkeys']) {
       assert(!(key in profile.patch))
       assert(!(key in appearance(saved)))
     }
