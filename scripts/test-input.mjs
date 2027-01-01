@@ -29,7 +29,7 @@ if (!part) {
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const probe = (...args) => execFileSync(bin("probe"), args, { encoding: "utf8" }).trim();
-const KEY = { CapsLock: "14", Ctrl: "11", Alt: "12", Shift: "10", Left: "25", Right: "27", Home: "24", F2: "71", F1: "70", F9: "78" };
+const KEY = { CapsLock: "14", Ctrl: "11", Alt: "12", Shift: "10", Left: "25", Right: "27", Home: "24", F2: "71", F1: "70", F5: "74", F6: "75", F7: "76", F9: "78" };
 const press = (combo) => probe("press", ...combo.split("+").map((k) => KEY[k] ?? k.charCodeAt(0).toString(16)));
 const all = () => probe("list", "--all").split(/\r?\n/).filter((l) => l.includes("Strider test ")).map((l) => {
   const m = /(-?\d+),(-?\d+) (\d+)x(\d+)/.exec(l);
@@ -47,7 +47,9 @@ async function step(name, run) {
   try { await run(); console.log(`ok   ${name}`); } catch (e) { failed++; console.log(`FAIL ${name}\n     ${e.message}`); }
 }
 const settings = join(process.env.STRIDER_HOME, "settings.json");
-writeFileSync(settings, JSON.stringify({ settingsVersion: 3, tourDone: true, hintShown: true, animMs: 0, focusFollowsMouse: part === "keys", extraHotkeys: { bento: "Ctrl+Alt+F9" } }));
+writeFileSync(settings, JSON.stringify({ settingsVersion: 3, tourDone: true, hintShown: true, animMs: 0, focusFollowsMouse: part === "keys", extraHotkeys: { bento: "Ctrl+Alt+F9" },
+  // A running Strider already owns the default keys, and Windows gives each key to one program.
+  hotkeys: { "toggle-full": "Ctrl+Alt+Shift+F5", "pop-out-all": "Ctrl+Alt+Shift+F6", quit: "Ctrl+Alt+Shift+F7" } }));
 const windows = spawn(bin("testwin"), ["4"], { stdio: "ignore" });
 await sleep(500);
 const start = all();
@@ -66,10 +68,10 @@ if (part === "keys") {
     const second = focus(); press("CapsLock+Left"); await until("focus to come back", () => focus() === first);
     assert.notEqual(second, first);
   });
-  await step("CapsLock+F and Ctrl+Alt+F change the width", async () => {
+  await step("a CapsLock key and a Ctrl+Alt key change the width", async () => {
     const name = focus(), { w } = of(name);
     press("CapsLock+F"); await until("full width", () => of(name).w > screenW * 0.9);
-    press("Ctrl+Alt+F"); await until("the old width", () => Math.abs(of(name).w - w) < 4);
+    press("Ctrl+Alt+Shift+F5"); await until("the old width", () => Math.abs(of(name).w - w) < 4);
   });
   await step("CapsLock+D moves the window and CapsLock+U undoes it", async () => {
     const name = focus(); const order = () => all().filter((w) => w.w).sort((a, b) => a.x - b.x).map((w) => w.title).join();
@@ -78,7 +80,7 @@ if (part === "keys") {
   });
   await step("a second shortcut works", async () => {
     press("Ctrl+Alt+F9"); await until("the grid", () => all().every(shown));
-    press("Ctrl+Alt+Shift+B"); await until("the strip", () => !all().every(shown));
+    press("Ctrl+Alt+Shift+F6"); await until("the strip", () => !all().every(shown));
   });
   await step("CapsLock+F2 and F1 switch workspace", async () => {
     press("CapsLock+F2"); await until("an empty workspace", () => !all().some(shown));
@@ -103,7 +105,7 @@ if (part === "keys") {
     }
   });
   await step("the quit shortcut puts every window back", async () => {
-    press("Ctrl+Alt+Shift+Q"); await until("Strider to close", () => app.exitCode !== null, 8000);
+    press("Ctrl+Alt+Shift+F7"); await until("Strider to close", () => app.exitCode !== null, 8000);
     await until("old places", () => JSON.stringify(all().map(({ title, x, y, w, h }) => [title, x, y, w, h]).sort()) === JSON.stringify(start.map(({ title, x, y, w, h }) => [title, x, y, w, h]).sort()));
   });
 } else {
