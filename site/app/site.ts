@@ -8,8 +8,8 @@ export const INSTALLER_NAME = `Strider_${APP_VERSION}_x64-setup.exe`;
 export const REPO_URL = 'https://github.com/manikantasriram/strider';
 export const DOWNLOAD_URL = `${REPO_URL}/releases/download/v${APP_VERSION}/${INSTALLER_NAME}`;
 // Set from the finished installer; scripts/verify-release.mjs checks both.
-export const INSTALLER_SHA256: string = '';
-export const INSTALLER_SIZE: string = '';
+export const INSTALLER_SHA256: string = '5ee0e45376170a11b4fcbed2b56638b8c60651b44424f6bd838548b9c8dc6f8e';
+export const INSTALLER_SIZE: string = '4.5 MB';
 
 export const AUTHOR = 'Manikanta Sriram';
 export const AUTHOR_URL = 'https://manikantasriram.vercel.app/';
