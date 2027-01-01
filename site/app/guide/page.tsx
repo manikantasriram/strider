@@ -1,7 +1,6 @@
 import type { Metadata } from 'next';
 import { Doc } from '../components/Chrome';
 import Keys from '../components/Keys';
-import Shot from '../components/Shot';
 
 export const metadata: Metadata = {
   title: 'User guide',
@@ -9,12 +8,13 @@ export const metadata: Metadata = {
   alternates: { canonical: '/guide/' },
 };
 
-const TOC = [['strip', 'The strip'], ['widths', 'Widths'], ['quick-pair', 'Pairs'], ['stacks', 'Stacks and tabs'], ['bento', 'Grid, fill and zones'], ['workspaces', 'Workspaces'], ['scratchpad', 'Scratchpad'], ['layouts', 'Saved layouts'], ['find', 'Finding windows'], ['rules', 'Rules'], ['two-displays', 'More than one display'], ['settings', 'Settings'], ['scripts', 'Scripts and links'], ['safety', 'Getting windows back']];
+/* eslint-disable @next/next/no-img-element */
+const TOC = [['strip', 'The strip'], ['widths', 'Widths'], ['quick-pair', 'Pairs'], ['stacks', 'Stacks and tabs'], ['bento', 'Bento Grid, fill and zones'], ['workspaces', 'Workspaces'], ['scratchpad', 'Scratchpad'], ['layouts', 'Saved layouts'], ['find', 'Finding windows'], ['rules', 'Rules'], ['two-displays', 'More than one display'], ['settings', 'Settings'], ['scripts', 'Scripts and links'], ['safety', 'Getting windows back']];
 
 export default function Guide() {
   return (
     <Doc title="User guide" intro="Everything here also works from Strider’s own window, so learn the keys at your own pace.">
-      <nav aria-label="On this page"><ul className="toc">{TOC.map(([id, label]) => <li key={id}><a href={`#${id}`}>{label}</a></li>)}</ul></nav>
+      <nav className="card toc" aria-label="On this page"><strong>On this page</strong><ol>{TOC.map(([id, label]) => <li key={id}><a href={`#${id}`}>{label}</a></li>)}</ol></nav>
 
       <h2 id="strip">The strip</h2>
       <p>Your windows sit side by side on one long strip. A new window opens to the right of the one you’re using, and closing one closes the gap. Nothing else changes size.</p>
@@ -24,32 +24,32 @@ export default function Guide() {
         <li>Slide the strip: hold <Keys combo="Ctrl+Alt" /> and turn the mouse wheel, or swipe with three fingers on a precision touchpad.</li>
       </ul>
       <p>Home shows the same strip as a map. Select a window there to resize, move, pin, stack or float it.</p>
-      <Shot name="home" alt="Strider’s Home screen with the strip and the controls for the selected window" />
+      <img className="doc-shot" src="/media/home.webp" width={1920} height={1200} loading="lazy" decoding="async" alt="Strider’s Home screen with the strip and the controls for the selected window" />
 
       <h2 id="widths">Widths</h2>
       <p><Keys combo="CapsLock+R" /> steps a window through 25, 33, 50, 66 and 75% of the screen. Change the steps under Settings, General. <Keys combo="CapsLock+F" /> makes it full width and back, and <Keys combo="CapsLock+C" /> centers it. You can also drag an edge to any width.</p>
       <p>Some apps refuse to go below a certain size. Strider leaves them at their smallest and arranges the rest around them.</p>
 
       <h2 id="quick-pair">Pairs</h2>
-      <p>On Home, choose Pair two windows. Pick an app for each side, drag the divider anywhere from 25 to 75%, and choose Pair. Both windows need to be tiled, on the same display and not pinned.</p>
+      <p>Use Quick Pair on Home. Pick an app for each side, drag the divider anywhere from 25 to 75%, and choose Pair windows. Both windows need to be tiled, on the same display and not pinned.</p>
 
       <h2 id="stacks">Stacks and tabs</h2>
       <p><Keys combo="CapsLock+[ / ]" /> puts a window in the column beside it, so they share the height. <Keys combo="CapsLock+T" /> turns that stack into tabs, and <Keys combo="CapsLock+X" /> takes the window back out.</p>
 
-      <h2 id="bento">Grid, fill and zones</h2>
-      <p><Keys combo="CapsLock+B" /> fits every window on the screen. Press it again for one large window beside the rest, and again for columns. Drag any edge and its neighbor makes room. <Keys combo="Ctrl+Alt+Shift+B" /> puts them all back on the strip.</p>
+      <h2 id="bento">Bento Grid, fill and zones</h2>
+      <p><Keys combo="CapsLock+B" /> shows Bento Grid, with every window on the screen. Press it again for one large window beside the rest, and again for columns. Drag any edge and its neighbor makes room. <Keys combo="Ctrl+Alt+Shift+B" /> puts them all back on the strip.</p>
       <p><Keys combo="CapsLock+V" /> sizes your windows so that exactly two fill the screen. Keep pressing for three, four and one.</p>
       <p><Keys combo="CapsLock+Z" /> swaps the strip for zones, which are fixed areas of the screen. Choose a zone layout, or make your own grid, on the Layouts page. Hold Shift while you drag a window to drop it into a zone.</p>
 
       <h2 id="workspaces">Workspaces</h2>
       <p>Every display has nine numbered workspaces. <Keys combo="CapsLock+F1 to F9" /> shows one, and <Keys combo="Ctrl+Win+Alt+1 to 9" /> sends the window you’re using there. The other workspaces keep their windows arranged, out of sight. Give them names on the Workspaces page.</p>
-      <Shot name="workspaces" alt="The Workspaces page with named workspaces" />
+      <img className="doc-shot" src="/media/workspaces.webp" width={1920} height={1200} loading="lazy" decoding="async" alt="The Workspaces page with saved layouts and templates" />
 
       <h2 id="scratchpad">Scratchpad</h2>
       <p>The scratchpad is one window that appears on top of everything when you press <Keys combo="CapsLock+P" /> and hides when you press it again. Notes, music and a terminal work well. Press <Keys combo="CapsLock+I" /> in any window to make it the scratchpad.</p>
 
       <h2 id="layouts">Saved layouts</h2>
-      <p>Save what’s on screen on the Layouts page. Arrange puts windows that are already open back in place. Start opens the missing apps first. Strider can open common desktop apps, but not the files or browser tabs you had in them.</p>
+      <p>Save what’s on screen on the Workspaces page. Apply puts windows that are already open back in place. Start opens the missing apps first. Strider can open common desktop apps, but not the files or browser tabs you had in them.</p>
       <p>Pin a layout to start it from anywhere with <Keys combo="CapsLock+L" />. You can also share one as a file.</p>
 
       <h2 id="find">Finding windows</h2>
@@ -62,13 +62,13 @@ export default function Guide() {
       </ul>
 
       <h2 id="rules">Rules</h2>
-      <p>On the Rules page you can say how an app should open: never tiled, always tiled, at a width, at a place in the strip, or pinned to an edge. A rule can apply only to windows with certain words in the title. You can also restore a layout when an app opens.</p>
+      <p>Under Automation, Rules, you can say how an app should open: never tiled, always tiled, at a width, at a place in the strip, or pinned to an edge. A rule can apply only to windows with certain words in the title. You can also restore a layout when an app opens.</p>
 
       <h2 id="two-displays">More than one display</h2>
-      <p>Each display has its own strip. <Keys combo="CapsLock+M" /> sends a window to the next display and <Keys combo="CapsLock+N" /> moves you there. Under Settings, Displays, you can leave a display alone or link the displays connected now to a saved layout. Display links are in beta, because docks don’t always identify a monitor the same way twice.</p>
+      <p>Each display has its own strip. <Keys combo="CapsLock+M" /> sends a window to the next display and <Keys combo="CapsLock+N" /> moves you there. Under Automation, Displays, you can leave a display alone or link the displays connected now to a saved layout. Display links are in beta, because docks don’t always identify a monitor the same way twice.</p>
 
       <h2 id="settings">Settings</h2>
-      <p>Changes apply as you make them. Appearance holds the theme, border, glow, dimming, gaps, animation and dots. Settings, General holds startup, pausing, the mouse and touchpad, widths and the space kept free at the screen edges.</p>
+      <p>Changes apply as you make them. Appearance holds the theme, border, glow, dimming and dots. Settings, General holds startup, pausing, gaps, the mouse and touchpad, widths, animation and the space kept free at the screen edges.</p>
       <p>Save a backup under Settings, General to keep your settings, shortcuts, rules and layouts in one file. Open that file on another PC to use them there.</p>
 
       <h2 id="scripts">Scripts and links</h2>

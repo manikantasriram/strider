@@ -1,0 +1,19 @@
+/* Installation page only: consistent vertical rhythm at desktop and mobile widths. */
+.install-page .doc .wrap { max-width: 780px; }
+.install-page .doc h1 { margin: 0 0 18px; }
+.install-page .doc .intro { margin: 0 0 22px; line-height: 1.5; }
+.install-page .doc .intro + p { margin-top: 0; }
+.install-page .doc p { line-height: 1.65; }
+.install-page .doc .cta-row { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin: 24px 0; }
+.install-page .doc .cta-row + p { margin-top: 0; }
+.install-page .doc p + p { margin-top: 18px; }
+.install-page .doc h2 { margin: 38px 0 12px; }
+.install-page .doc details { margin: 22px 0; }
+.install-page .doc .compatibility-note { margin-top: 32px; }
+@media (max-width: 600px) {
+  .install-page .doc h1 { margin-bottom: 14px; }
+  .install-page .doc .intro { margin-bottom: 18px; }
+  .install-page .doc .cta-row { margin: 20px 0 24px; gap: 10px; }
+  .install-page .doc .cta-row .btn { min-height: 46px; }
+  .install-page .doc h2 { margin-top: 30px; }
+}

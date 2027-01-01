@@ -4,18 +4,17 @@ import { REPO_URL } from '../site';
 
 export const metadata: Metadata = {
   title: 'What’s new',
-  description: 'What changed in Strider 1.1.0: a new design, nine workspaces on every display, a scratchpad, backups and more.',
+  description: 'What changed in Strider 1.1.0: nine workspaces on every display, a scratchpad, backups and more.',
   alternates: { canonical: '/release-notes/' },
 };
 
 export default function ReleaseNotes() {
   return (
-    <Doc title="What’s new" intro="Strider 1.1.0 has a new design, workspaces, a scratchpad and a way to take your setup to another PC.">
-      <div className="get"><Download>Download 1.1.0</Download></div>
+    <Doc title="What’s new" intro="Strider 1.1.0 adds workspaces, a scratchpad and a way to take your setup to another PC.">
+      <div className="cta-row"><Download>Download 1.1.0</Download></div>
       <h2 id="v1-1-0">1.1.0</h2>
       <h3>New</h3>
       <ul>
-        <li>Strider’s window has been redesigned around a live map of your desktop, in a light and a dark theme.</li>
         <li>Each display has nine numbered workspaces that you can name.</li>
         <li>A scratchpad keeps one window a key press away.</li>
         <li>One key fills the screen with exactly two, three, four or one windows.</li>

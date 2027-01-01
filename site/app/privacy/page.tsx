@@ -17,7 +17,7 @@ export default function Privacy() {
       <p>It listens for its own shortcuts, mouse movement, the wheel and touchpad swipes. It doesn’t record what you type and doesn’t take screenshots. The overview shows live pictures drawn by Windows, and Strider doesn’t save them.</p>
       <p>Your settings, saved layouts, last session and error log are files in your Windows account. Layouts and the session include app names and window titles. Anyone who can use your account can read them. Hide titles on the Home page covers them in Strider’s window only.</p>
       <h2>When Strider goes online</h2>
-      <p>It contacts this website at startup and every six hours to look for an update, and downloads one if you allow it. As with any download, the web host sees your IP address. Turn this off under Settings, Updates and help.</p>
+      <p>It contacts this website at startup and every six hours to look for an update, and downloads one if you allow it. As with any download, the web host sees your IP address. Turn this off under Settings, About.</p>
       <p>Versions before the free edition could store an activation record and check it with Dodo Payments. This version does neither.</p>
       <h2>This website</h2>
       <p>Vercel hosts the site and processes IP addresses and browser requests to deliver it. We use Vercel’s Web Analytics and Speed Insights to count page views and measure loading times, without search terms or other details in the address. The installer is downloaded from GitHub, which has its own privacy policy. Your browser remembers whether you chose the light or dark theme. See <a href="https://vercel.com/legal/privacy-policy">Vercel’s privacy policy</a>.</p>

@@ -22,7 +22,7 @@ export default async function Article(props: Props) {
       {parts.map(([heading, body]) => <section key={heading}><h2>{heading}</h2><p>{body}</p></section>)}
       <h2>Try it</h2>
       <p>Strider is free and open source, for Windows 10 and 11.</p>
-      <div className="get"><Download /><a href="/#demo">Try the strip in your browser</a></div>
+      <div className="cta-row"><Download /><a href="/#demo">Try the strip in your browser</a></div>
     </Doc>
   );
 }

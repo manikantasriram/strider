@@ -11,7 +11,7 @@ export const metadata: Metadata = {
 export default function Install() {
   return (
     <Doc title="Install Strider" intro={`Version ${APP_VERSION} for Windows 10 and 11, x64. Free and open source.`}>
-      <div className="get"><Download />{INSTALLER_SIZE && <span>{INSTALLER_SIZE}</span>}</div>
+      <div className="cta-row"><Download />{INSTALLER_SIZE && <span>{INSTALLER_SIZE}</span>}</div>
       <p>Run the installer, then open Strider from Start. It installs for your account only, so it doesn’t ask for administrator rights.</p>
 
       <h2 id="warning">Windows will probably warn you</h2>
@@ -27,7 +27,7 @@ export default function Install() {
       </ul>
 
       <h2 id="updates">Updating</h2>
-      <p>Run the new installer over your copy, or let Strider do it. Your settings, shortcuts and saved layouts stay. Strider looks for updates at startup and every six hours, accepts only those with its own signature, and installs them when you quit or when you choose to. Change this under Settings, Updates and help.</p>
+      <p>Run the new installer over your copy, or let Strider do it. Your settings, shortcuts and saved layouts stay. Strider looks for updates at startup and every six hours, accepts only those with its own signature, and installs them when you quit or when you choose to. Change this under Settings, About.</p>
 
       <h2 id="compatibility">Apps that don’t cooperate</h2>
       <ul>

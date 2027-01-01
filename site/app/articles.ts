@@ -5,7 +5,7 @@ export const ARTICLES: Record<string, { title: string; text: string; parts: [str
     text: 'Snap two apps to equal halves with Windows, or give one of them more room with Strider and keep the rest close by.',
     parts: [
       ['Start with Windows Snap', 'Press the Windows key and the left arrow, then choose a second window. If two equal halves are all you need, you can stop here.'],
-      ['Give one app more room', 'With Strider running, open its window and choose Pair two windows on Home. Pick an app for each side, drag the divider anywhere from 25 to 75%, and choose Pair.'],
+      ['Give one app more room', 'With Strider running, open its window and use Quick Pair on Home. Pick an app for each side, drag the divider anywhere from 25 to 75%, and choose Pair windows.'],
       ['Keep everything else', 'Your other windows stay on the strip at the size they were. Press CapsLock and an arrow key to slide over to them, and CapsLock+U to undo the pair.'],
       ['If a window isn’t in the list', 'Both windows need to be tiled, on the same display and not pinned. Leave the grid, zones or focus mode first. Some apps refuse to go below a minimum width and need more of the screen.'],
     ],
@@ -15,9 +15,9 @@ export const ARTICLES: Record<string, { title: string; text: string; parts: [str
     text: 'Keep one arrangement for writing, one for coding and one for calls, and bring any of them back with a key.',
     parts: [
       ['Arrange it once', 'Open the apps you use together and give each one the width it needs. Stack the small ones in a column.'],
-      ['Save it', 'Go to Layouts in Strider and save what’s on screen under a name you’ll recognize, such as Writing at home. Strider keeps the order, widths, stacks and tabs.'],
-      ['Bring it back', 'Choose Arrange to use the windows you already have open, or Start to open missing apps too. Pin one layout and CapsLock+L starts it from anywhere. Strider opens common desktop apps, but not the files or tabs you had in them.'],
-      ['Do it automatically', 'Link a layout to an app in Rules, or to a set of monitors under Settings, Displays. Strider restores it when that app opens or those monitors connect. Display links are in beta.'],
+      ['Save it', 'Go to Workspaces in Strider and save what’s on screen under a name you’ll recognize, such as Writing at home. Strider keeps the order, widths, stacks and tabs.'],
+      ['Bring it back', 'Choose Apply to use the windows you already have open, or Start to open missing apps too. Pin one layout and CapsLock+L starts it from anywhere. Strider opens common desktop apps, but not the files or tabs you had in them.'],
+      ['Do it automatically', 'Under Automation, link a layout to an app in Rules, or to a set of monitors in Displays. Strider restores it when that app opens or those monitors connect. Display links are in beta.'],
       ['Move it to another PC', 'Share a layout as a file, or save a backup of all your settings and layouts under Settings, General.'],
     ],
   },

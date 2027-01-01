@@ -4,7 +4,7 @@
 Your windows sit side by side on one long strip, so opening another app never shrinks the rest.</p>
 
 <p align="center">
-  <a href="https://github.com/manikantasriram/strider/releases/download/v1.1.0/Strider_1.1.0_x64-setup.exe"><img alt="Download Strider for Windows" src="https://img.shields.io/badge/Download_for_Windows-2463EB?style=for-the-badge"></a>
+  <a href="https://github.com/manikantasriram/strider/releases/download/v1.1.0/Strider_1.1.0_x64-setup.exe"><img alt="Download Strider for Windows" src="https://img.shields.io/badge/Download_for_Windows-065FCC?style=for-the-badge"></a>
 </p>
 
 <p align="center">
@@ -15,14 +15,14 @@ Your windows sit side by side on one long strip, so opening another app never sh
 </p>
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="site/public/media/home-dark.webp">
-  <img alt="Strider’s Home screen: a map of the windows on the strip, and controls for the selected one" src="site/public/media/home-light.webp">
+  <source media="(prefers-color-scheme: dark)" srcset="site/public/media/home.webp">
+  <img alt="Strider’s Home screen: Quick Pair with a blue split preview, the windows on the strip, saved layouts and open windows" src="site/public/media/home-light.webp">
 </picture>
 
 ## What it does
 
 - **The strip.** Every window keeps its width. Slide to the one you need with the keyboard, mouse wheel or touchpad.
-- **Grid, pairs and fill.** See every window at once, split the screen between two, or fill it with exactly two, three or four.
+- **Bento Grid, Quick Pair and fill.** See every window at once, split the screen between two, or fill it with exactly two, three or four.
 - **Workspaces.** Nine on each display, with names.
 - **Scratchpad.** One window, such as your notes, that a key shows and hides.
 - **Saved layouts.** One key opens the apps you use together and puts them in place.
@@ -47,7 +47,7 @@ You need Windows 11, or Windows 10 version 2004 or later, on an x64 PC. Photosho
 | <kbd>←</kbd> <kbd>→</kbd> | go to the next window |
 | <kbd>A</kbd> <kbd>D</kbd> | move this window |
 | <kbd>R</kbd> | change its width |
-| <kbd>B</kbd> | see every window in a grid |
+| <kbd>B</kbd> | see every window in Bento Grid |
 | <kbd>F1</kbd> to <kbd>F9</kbd> | show a workspace |
 | <kbd>K</kbd> | find a window, layout or command |
 

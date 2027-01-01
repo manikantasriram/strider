@@ -81,22 +81,45 @@ await Promise.all(Array.from({ length: 6 }, async () => {
 // The demo does what the page says.
 const page = await browser.newPage({ viewport: { width: 1280, height: 900 }, colorScheme: 'light' });
 await page.goto(base);
-const width = name => page.locator('.win', { hasText: name }).evaluate(e => Math.round(e.getBoundingClientRect().width));
-await page.waitForTimeout(500);
-const editor = await width('Editor');
-await page.getByRole('button', { name: 'Open another app' }).click();
-await page.waitForTimeout(500);
+const windows = page.locator('.stage .win');
+const width = name => windows.filter({ has: page.locator('.title', { hasText: name }) }).first().evaluate(e => Math.round(e.getBoundingClientRect().width));
+await page.waitForTimeout(900);
+const [editor, count] = [await width('Editor'), await windows.count()];
+await page.getByRole('button', { name: 'Open another window' }).click();
+await page.waitForTimeout(900);
 check(await width('Editor') === editor, 'demo: opening an app changed the editor’s width');
-check(await page.locator('.win').count() === 5, 'demo: the new app did not open');
-await page.locator('#demo').press('ArrowLeft').catch(() => {});
+check(await windows.count() === count + 1, 'demo: the new app did not open');
+await page.getByRole('button', { name: 'Previous window' }).click();
 await page.getByRole('button', { name: 'Next window' }).click();
-await page.getByRole('button', { name: 'Grid' }).click();
-await page.waitForTimeout(500);
-const inside = await page.locator('.screen').evaluate(s => { const b = s.getBoundingClientRect(); return [...s.querySelectorAll('.win')].every(w => { const r = w.getBoundingClientRect(); return r.left >= b.left && r.right <= b.right && r.bottom <= b.bottom; }); });
+await page.locator('.demo-start').getByRole('button', { name: 'Grid' }).click();
+await page.waitForTimeout(900);
+const inside = await page.locator('.stage').evaluate(s => { const b = s.getBoundingClientRect(); return [...s.querySelectorAll('.win')].every(w => { const r = w.getBoundingClientRect(); return r.left >= b.left - 1 && r.right <= b.right + 1 && r.bottom <= b.bottom + 1; }); });
 check(inside, 'demo: the grid leaves a window off screen');
-await page.getByRole('button', { name: 'Switch between light and dark' }).click();
+await page.getByRole('button', { name: 'Dark theme' }).first().click();
 await page.reload();
 check(await page.evaluate(() => document.documentElement.dataset.theme) === 'dark', 'the chosen theme is not remembered');
+
+// Strider is blue: no yellow or amber in anything the pages draw with CSS.
+for (const theme of ['light', 'dark']) {
+  await page.evaluate(t => document.documentElement.setAttribute('data-theme', t), theme);
+  const yellow = await page.evaluate(() => {
+    const found = new Set();
+    for (const e of document.querySelectorAll('body, body *')) {
+      const style = getComputedStyle(e);
+      for (const name of ['color', 'backgroundColor', 'borderTopColor', 'outlineColor', 'boxShadow', 'backgroundImage', 'fill']) {
+        for (const [, r, g, b] of style[name].matchAll(/rgba?\((\d+), (\d+), (\d+)/g)) {
+          const [max, min] = [Math.max(r, g, b), Math.min(r, g, b)];
+          if (max - min > 70 && +r >= +g && +g > +b) {
+            const hue = 60 * (g - b) / (max - min);
+            if (hue > 30 && hue < 70) found.add(`${e.tagName}.${e.getAttribute('class')} ${name} ${r},${g},${b}`);
+          }
+        }
+      }
+    }
+    return [...found].slice(0, 8);
+  });
+  check(!yellow.length, `${theme}: yellow on the home page: ${yellow.join('; ')}`);
+}
 
 // The shortcut page lists what the app really does.
 const rust = readFileSync(new URL('../../crates/core/src/wm.rs', import.meta.url), 'utf8');

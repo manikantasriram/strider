@@ -31,7 +31,7 @@ export const SHORTCUTS: [string, [string, string, string][]][] = [
     ['Equal heights in a stack', 'CapsLock+0', 'Ctrl+Alt+0'],
   ]],
   ['Arrange the screen', [
-    ['Grid of every window', 'CapsLock+B', 'Ctrl+Alt+B'],
+    ['Bento Grid of every window', 'CapsLock+B', 'Ctrl+Alt+B'],
     ['Every window back on the strip', '', 'Ctrl+Alt+Shift+B'],
     ['Fill the screen with 2, 3, 4 or 1 windows', 'CapsLock+V', 'Ctrl+Alt+V'],
     ['Stack with the window on the left or right', 'CapsLock+[ / ]', 'Ctrl+Alt+[ / ]'],
