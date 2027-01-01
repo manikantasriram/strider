@@ -3,7 +3,7 @@
   "framework": "nextjs",
   "installCommand": "unset npm_config_cache_dir NPM_CONFIG_CACHE_DIR && npm ci",
   "buildCommand": "unset npm_config_cache_dir NPM_CONFIG_CACHE_DIR && npm run build",
-  "ignoreCommand": "git diff --quiet \"${VERCEL_GIT_PREVIOUS_SHA:-HEAD^}\" HEAD -- .",
+  "ignoreCommand": "git diff --quiet \"${VERCEL_GIT_PREVIOUS_SHA:-HEAD^}\" HEAD -- . || exit 1",
   "headers": [
     {
       "source": "/(.*)",
