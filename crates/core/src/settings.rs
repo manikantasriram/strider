@@ -301,7 +301,12 @@ impl Settings {
     /// Parse a settings file, upgrading older formats. Unreadable JSON gives
     /// the defaults (the file is rewritten on the next save).
     pub fn from_json(text: &str) -> Settings {
-        let mut s = serde_json::from_str::<Settings>(text).unwrap_or_default();
+        serde_json::from_str::<Settings>(text).unwrap_or_default().upgraded()
+    }
+
+    /// Bring settings written by an older version up to date.
+    pub fn upgraded(mut self) -> Settings {
+        let s = &mut self;
         if s.settings_version < SETTINGS_VERSION {
             // Block sizes from the old pill indicator would make giant,
             // touching dots: start the island from its own defaults.
@@ -319,7 +324,7 @@ impl Settings {
             }
             s.settings_version = SETTINGS_VERSION;
         }
-        s
+        self
     }
 
     /// Write atomically: temp file, then rename (DESIGN.md 9).

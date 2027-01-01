@@ -42,7 +42,7 @@ fn read(text: &str, current: &Settings) -> Result<(Settings, Vec<BackupLayout>),
     if b.format != FORMAT || !b.settings.is_object() || b.layouts.len() > 100 {
         return Err(bad.into());
     }
-    let mut s: Settings = serde_json::from_value(b.settings).map_err(|_| bad)?;
+    let mut s = serde_json::from_value::<Settings>(b.settings).map_err(|_| bad)?.upgraded();
     // What this PC has already shown or set up is not part of a backup.
     s.tour_done = current.tour_done;
     s.hint_shown = current.hint_shown;
@@ -174,6 +174,12 @@ mod tests {
         let json = serde_json::to_string(&s).unwrap();
         let (back, _) = read(&file(&json), &s).unwrap();
         assert_eq!(serde_json::to_value(back).unwrap(), serde_json::to_value(s.clamped()).unwrap());
+    }
+
+    #[test]
+    fn a_backup_from_an_older_version_is_brought_up_to_date() {
+        let (s, _) = read(&file(r##"{"settingsVersion":3,"borderColor":"#F59E0B"}"##), &Settings::default()).unwrap();
+        assert_eq!(s.border_color, Settings::default().border_color);
     }
 
     #[test]
