@@ -38,7 +38,7 @@ use windows::core::w;
 
 use crate::host::{HostMsg, dispatch};
 use crate::window::hwnd as to_hwnd;
-use crate::{Rect, WinId};
+use crate::{Insets, Rect, WinId};
 
 /// Things the user did on an overlay, delivered to the core as `HostMsg::Overlay`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -511,9 +511,46 @@ fn just_above(target: WinId) -> Option<HWND> {
 pub struct Border {
     win: Option<OverlayWin>,
     shown: Option<(Rect, u32, i32, i32)>,
+    glow: Vec<OverlayWin>,
+    /// Size, colour and step the glow's shape was made for.
+    glow_key: Option<(i32, i32, u32, i32)>,
 }
 
+/// Opacity of each glow ring, from the window outwards.
+const GLOW: [u8; 5] = [120, 84, 54, 30, 12];
+
 impl Border {
+    /// Soft light around the ring: nested translucent rings, each `step`
+    /// pixels thick. `step` 0 removes it. Call after [`Border::show`].
+    pub fn set_glow(&mut self, step: i32) {
+        let Some((frame, rgb, _, radius)) = self.shown.filter(|_| step > 0) else {
+            self.glow.clear();
+            return;
+        };
+        let fresh = self.glow.is_empty();
+        if fresh {
+            self.glow = GLOW
+                .iter()
+                .filter_map(|alpha| {
+                    let w = OverlayWin::new(true, true, Paint::Solid(rgb))?;
+                    w.set_alpha(*alpha, false);
+                    Some(w)
+                })
+                .collect();
+        }
+        let key = (frame.w, frame.h, rgb, step);
+        for (i, w) in self.glow.iter().enumerate() {
+            let out = step * (i as i32 + 1);
+            let r = frame.outset(Insets { left: out, top: out, right: out, bottom: out });
+            if fresh || self.glow_key != Some(key) {
+                w.set_paint(Paint::Solid(rgb));
+                w.set_region(r, Some(step), radius + out);
+            }
+            w.place(r, Some(HWND_TOPMOST));
+        }
+        self.glow_key = Some(key);
+    }
+
     pub fn show(&mut self, frame: Rect, rgb: u32, thickness: i32, radius: i32) {
         if self.win.is_none() {
             self.win = OverlayWin::new(true, true, Paint::Solid(rgb));
@@ -537,6 +574,9 @@ impl Border {
         if let Some(w) = &self.win {
             w.hide();
         }
+        for w in &self.glow {
+            w.hide();
+        }
         self.shown = None;
     }
 
@@ -547,6 +587,41 @@ impl Border {
     /// Where the ring is now (for tests and the CLI's status).
     pub fn rect(&self) -> Option<Rect> {
         self.shown.map(|s| s.0)
+    }
+}
+
+/// Thin rings around the windows that don't have focus.
+#[derive(Default)]
+pub struct Outlines {
+    wins: HashMap<WinId, (OverlayWin, Option<(i32, i32, u32, i32)>)>,
+}
+
+impl Outlines {
+    /// Outline exactly these windows (frame rects); remove all others.
+    pub fn sync(&mut self, targets: &[(WinId, Rect)], rgb: u32, thickness: i32, radius: i32) {
+        self.wins
+            .retain(|id, _| targets.iter().any(|(t, _)| t == id));
+        for (id, r) in targets {
+            if !self.wins.contains_key(id)
+                && let Some(w) = OverlayWin::new(true, false, Paint::Solid(rgb))
+            {
+                w.set_alpha(255, false);
+                self.wins.insert(*id, (w, None));
+            }
+            if let Some((w, shape)) = self.wins.get_mut(id) {
+                let key = Some((r.w, r.h, rgb, thickness));
+                if *shape != key {
+                    w.set_paint(Paint::Solid(rgb));
+                    w.set_region(*r, Some(thickness), radius);
+                    *shape = key;
+                }
+                w.place(*r, just_above(*id));
+            }
+        }
+    }
+
+    pub fn clear(&mut self) {
+        self.wins.clear();
     }
 }
 

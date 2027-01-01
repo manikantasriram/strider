@@ -49,6 +49,12 @@ pub struct Settings {
     pub border_color: String,
     /// Ring thickness in DIPs.
     pub border_width: i32,
+    /// A soft glow around the ring.
+    pub border_glow: bool,
+    /// Thin outline around the tiled windows that don't have focus.
+    pub outline_others: bool,
+    /// "#RRGGBB".
+    pub outline_color: String,
     /// Darken every window except the focused one.
     pub dim_inactive: bool,
     /// How dark, in percent (0–90).
@@ -98,6 +104,9 @@ pub struct Settings {
     /// The one-time "hold CapsLock to see every shortcut" tip was shown.
     #[serde(default)]
     pub hint_shown: bool,
+    /// Other window managers the user has already been told about.
+    #[serde(default)]
+    pub conflicts_told: Vec<String>,
 }
 
 /// Current settings format (see `settings_version`).
@@ -211,6 +220,9 @@ impl Default for Settings {
             focus_border: true,
             border_color: "#F59E0B".into(),
             border_width: 3,
+            border_glow: false,
+            outline_others: false,
+            outline_color: "#5C5C60".into(),
             dim_inactive: false,
             dim_amount: 30,
             indicator: true,
@@ -233,6 +245,7 @@ impl Default for Settings {
             tour_done: false,
             use_system_accent: true,
             hint_shown: false,
+            conflicts_told: Vec::new(),
         }
     }
 }
@@ -328,6 +341,8 @@ impl Settings {
         self.border_width = self.border_width.clamp(1, 12);
         self.dim_amount = self.dim_amount.min(90);
         self.border_color = format!("#{:06X}", parse_color(&self.border_color));
+        self.outline_color = format!("#{:06X}", parse_color_or(&self.outline_color, 0x5C5C60));
+        self.conflicts_told.truncate(16);
         self.rules.retain(|r| !r.app.trim().is_empty() && r.title_contains.len() <= 512 && r.display.len() <= 256);
         for rule in &mut self.rules { rule.title_contains = rule.title_contains.trim().to_string(); }
         self.app_workspaces = self.app_workspaces.into_iter()
@@ -388,6 +403,9 @@ impl Settings {
         opts.focus_border = self.focus_border;
         opts.border_color = parse_color(&self.border_color);
         opts.border_width = self.border_width;
+        opts.border_glow = self.border_glow;
+        opts.outline_others = self.outline_others;
+        opts.outline_color = parse_color_or(&self.outline_color, 0x5C5C60);
         opts.dim_inactive = self.dim_inactive;
         opts.dim_alpha = (self.dim_amount.min(90) * 255 / 100) as u8;
         opts.indicator = self.indicator;

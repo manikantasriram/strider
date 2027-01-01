@@ -19,6 +19,7 @@ pub mod overlay;
 pub mod overview;
 pub mod package;
 pub mod position;
+pub mod process;
 pub mod registry;
 pub mod search;
 pub mod toast;

@@ -14,6 +14,7 @@
 mod workspaces;
 mod licensing;
 mod updater;
+mod watchdog;
 use std::collections::BTreeMap;
 use std::sync::Mutex;
 
@@ -83,6 +84,8 @@ struct StatePayload {
     show_tour: bool,
     /// The Windows accent colour, "#RRGGBB".
     system_accent: Option<String>,
+    /// Other window managers running now.
+    conflicts: Vec<String>,
 }
 
 #[derive(Serialize)]
@@ -123,6 +126,7 @@ fn get_state(app: AppHandle, state: State<StriderApp>) -> Result<StatePayload, S
         packaged: strider_core::package::packaged(),
         show_tour: !settings_tour_done(&state) && only_from_args().is_empty(),
         system_accent: strider_core::system_accent(),
+        conflicts: strider_core::other_window_managers(),
         caps_keys: strider_core::CAPS_LAYER
             .iter()
             .map(|(_, k, a)| {
@@ -592,6 +596,33 @@ fn window_diagnostics() -> WindowDiagnostics {
     }
 }
 
+/// Another window manager moves the same windows: say so, once per program.
+fn warn_about_conflicts(app: AppHandle) {
+    if !only_from_args().is_empty() {
+        return;
+    }
+    std::thread::spawn(move || {
+        // Let programs that start at sign-in come up, and the tip fade.
+        std::thread::sleep(std::time::Duration::from_secs(12));
+        let running = strider_core::other_window_managers();
+        let state = app.state::<StriderApp>();
+        let mut s = lock(&state.settings);
+        let new: Vec<String> = running
+            .into_iter()
+            .filter(|n| !s.conflicts_told.contains(n))
+            .collect();
+        if new.is_empty() {
+            return;
+        }
+        state.core.send(Command::Notify(format!(
+            "{} is also arranging windows. Use one at a time, or they will fight.",
+            new.join(" and ")
+        )));
+        s.conflicts_told.extend(new);
+        let _ = s.save();
+    });
+}
+
 fn main() {
     // Installer registration is no longer needed: Strider is free and open source.
     // `--rescue`: only bring back stranded windows, then exit (never start
@@ -601,6 +632,7 @@ fn main() {
         println!("Brought back {n} window(s).");
         return;
     }
+    watchdog::wait_for_previous();
     let built = tauri::Builder::default()
         // Must be first: a second launch opens settings in the running copy
         // instead of starting a second window manager.
@@ -767,6 +799,8 @@ fn main() {
                 return Ok(());
             }
             updater::start(app.handle());
+            watchdog::watch(app.state::<StriderApp>().core.clone());
+            warn_about_conflicts(app.handle().clone());
             licensing::watch(app.handle().clone());
             workspaces::bind(app.handle().clone());
             refresh_layout_menu(app.handle())?;

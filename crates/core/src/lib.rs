@@ -251,7 +251,38 @@ pub fn spawn(opts: Options, on_exit: impl FnOnce() + Send + 'static) -> Result<C
 }
 
 
-/// Last resort for a stalled tray during explicit package removal.
+/// Programs that also move and resize windows, so they fight with Strider.
+const OTHER_MANAGERS: [(&str, &str); 7] = [
+    ("PowerToys.FancyZones.exe", "FancyZones"),
+    ("glazewm.exe", "GlazeWM"),
+    ("komorebi.exe", "komorebi"),
+    ("workspacer.exe", "workspacer"),
+    ("seelen-ui.exe", "Seelen UI"),
+    ("AquaSnap.Daemon.exe", "AquaSnap"),
+    ("FancyWM.exe", "FancyWM"),
+];
+
+/// Names of other window managers running now.
+pub fn other_window_managers() -> Vec<String> {
+    other_managers_in(&strider_platform::process::running())
+}
+
+fn other_managers_in(running: &[String]) -> Vec<String> {
+    OTHER_MANAGERS
+        .iter()
+        .filter(|(exe, _)| running.iter().any(|r| r.eq_ignore_ascii_case(exe)))
+        .map(|(_, name)| name.to_string())
+        .collect()
+}
+
+#[test]
+fn other_window_managers_are_recognised_by_process_name() {
+    let running = ["explorer.exe", "GLAZEWM.EXE", "PowerToys.exe"].map(String::from);
+    assert_eq!(other_managers_in(&running), ["GlazeWM"]);
+}
+
+/// Put every window back and end this process, without the core's help: for a
+/// core that stopped answering, or a stalled tray during package removal.
 pub fn finish_removal() -> ! {
     rescue::restore_all();
     std::process::exit(0)

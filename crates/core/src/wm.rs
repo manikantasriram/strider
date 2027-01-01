@@ -34,7 +34,7 @@ use strider_platform::events::{Hooks, WinEvent, WinEventKind};
 use strider_platform::host::{self, Host, HostMsg, Mods, SystemChange};
 use strider_platform::island::{Island, IslandDot, IslandModel};
 use strider_platform::monitor::{self, MonitorInfo};
-use strider_platform::overlay::{self, Border, Dims, OverlayEvent, TabBars, TabModel};
+use strider_platform::overlay::{self, Border, Dims, Outlines, OverlayEvent, TabBars, TabModel};
 use strider_platform::overview::{Overview, OverviewItem};
 use strider_platform::position::{self, Placed};
 use strider_platform::search::{Search, SearchItem};
@@ -79,6 +79,10 @@ pub struct Options {
     pub border_color: u32,
     /// DIPs.
     pub border_width: i32,
+    pub border_glow: bool,
+    pub outline_others: bool,
+    /// 0xRRGGBB.
+    pub outline_color: u32,
     pub dim_inactive: bool,
     /// 0–255.
     pub dim_alpha: u8,
@@ -129,6 +133,9 @@ impl Default for Options {
             focus_border: true,
             border_color: 0xF59E0B,
             border_width: 3,
+            border_glow: false,
+            outline_others: false,
+            outline_color: 0x5C5C60,
             dim_inactive: false,
             dim_alpha: 76,
             indicator: true,
@@ -165,6 +172,8 @@ pub enum Command {
     Apply(Settings, Sender<Report>),
     /// Just report the current state.
     Report(Sender<Report>),
+    /// Sign of life (see the app's watchdog).
+    Ping(Sender<()>),
     /// Put every window back and stop tiling until `Resume`.
     Pause,
     Resume,
@@ -925,6 +934,7 @@ pub(crate) struct Wm {
     paused: bool,
     // ---- overlays ----
     border: Border,
+    outlines: Outlines,
     dims: Dims,
     indicator: Island,
     /// Short notices ("this stack is now tabs").
@@ -1213,6 +1223,7 @@ impl Wm {
             commands: None,
             paused: false,
             border: Border::default(),
+            outlines: Outlines::default(),
             dims: Dims::default(),
             indicator: Island::default(),
             toast: Toast::default(),
@@ -3996,6 +4007,9 @@ impl Wm {
                     ));
                     let _ = reply.send(self.report());
                 }
+                Command::Ping(reply) => {
+                    let _ = reply.send(());
+                }
                 Command::Report(reply) => {
                     let _ = reply.send(self.report());
                 }
@@ -5031,6 +5045,7 @@ impl Wm {
 
     fn clear_overlays(&mut self) {
         self.border.hide();
+        self.outlines.clear();
         self.dims.clear();
         self.tabbars.sync(&[]);
         self.indicator.hide();
@@ -5063,29 +5078,43 @@ impl Wm {
             .filter(|w| self.opts.focus_border && self.fg_managed && !self.fullscreen.contains(w))
             .and_then(rect_of)
         {
-            Some(r) => self.border.show(
-                r,
-                self.opts.border_color,
-                (self.opts.border_width * dpi / 96).max(1),
-                radius,
-            ),
+            Some(r) => {
+                self.border.show(
+                    r,
+                    self.opts.border_color,
+                    (self.opts.border_width * dpi / 96).max(1),
+                    radius,
+                );
+                let step = if self.opts.border_glow { (2 * dpi / 96).max(1) } else { 0 };
+                self.border.set_glow(step);
+            }
             None => self.border.hide(),
         }
-        // Dim every other visible tiled window.
-        if self.opts.dim_inactive && self.opts.dim_alpha > 0 {
-            let mut list = Vec::new();
+        // Every other visible tiled window: dimmed, outlined, or both.
+        let dim = self.opts.dim_inactive && self.opts.dim_alpha > 0;
+        let mut others = Vec::new();
+        if dim || self.opts.outline_others {
             for si in &visible {
                 for w in self.screens[*si].strip.all_wins() {
                     if Some(w) != focused
+                        && !self.fullscreen.contains(&w)
                         && let Some(r) = rect_of(w)
                     {
-                        list.push((w, r));
+                        others.push((w, r));
                     }
                 }
             }
-            self.dims.sync(&list, self.opts.dim_alpha, radius);
+        }
+        if dim {
+            self.dims.sync(&others, self.opts.dim_alpha, radius);
         } else {
             self.dims.clear();
+        }
+        if self.opts.outline_others {
+            let thickness = (dpi / 96).max(1);
+            self.outlines.sync(&others, self.opts.outline_color, thickness, radius);
+        } else {
+            self.outlines.clear();
         }
         // Tab bars above tabbed columns.
         let mut bars = Vec::new();
