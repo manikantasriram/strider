@@ -101,7 +101,11 @@ pub struct Settings {
     /// The first-run tour in settings has been seen (or skipped).
     #[serde(default)]
     pub tour_done: bool,
-    /// Settings use the Windows accent colour (otherwise Strider blue).
+    /// How Strider's own windows look: "system", "light" or "dark".
+    pub theme: String,
+    /// Names for numbered workspaces, e.g. "1" -> "Build".
+    pub workspace_names: BTreeMap<String, String>,
+    /// Settings use the Windows accent colour instead of the theme's own.
     pub use_system_accent: bool,
     /// The one-time "hold CapsLock to see every shortcut" tip was shown.
     #[serde(default)]
@@ -112,7 +116,7 @@ pub struct Settings {
 }
 
 /// Current settings format (see `settings_version`).
-pub(crate) const SETTINGS_VERSION: u32 = 2;
+pub(crate) const SETTINGS_VERSION: u32 = 3;
 
 /// Space kept free at each screen edge, in DIPs (for bars and widgets that
 /// don't reserve their own).
@@ -246,7 +250,9 @@ impl Default for Settings {
             settings_version: SETTINGS_VERSION,
             autostart_initialized: false,
             tour_done: false,
-            use_system_accent: true,
+            theme: "system".into(),
+            workspace_names: BTreeMap::new(),
+            use_system_accent: false,
             hint_shown: false,
             conflicts_told: Vec::new(),
         }
@@ -299,7 +305,12 @@ impl Settings {
         if s.settings_version < SETTINGS_VERSION {
             // Block sizes from the old pill indicator would make giant,
             // touching dots: start the island from its own defaults.
-            s.indicator_style = IndicatorStyle::default();
+            if s.settings_version < 2 {
+                s.indicator_style = IndicatorStyle::default();
+            }
+            // 1.1 brings its own light and dark themes. The accent switch was
+            // on by default before, so it says nothing about what you chose.
+            s.use_system_accent = false;
             s.settings_version = SETTINGS_VERSION;
         }
         s
@@ -325,6 +336,15 @@ impl Settings {
         if !matches!(self.align.as_str(), "center" | "overflow") {
             self.align = "edge".into();
         }
+        if !matches!(self.theme.as_str(), "light" | "dark") {
+            self.theme = "system".into();
+        }
+        self.workspace_names = std::mem::take(&mut self.workspace_names)
+            .into_iter()
+            .filter(|(k, _)| matches!(k.as_bytes(), [b'1'..=b'9']))
+            .map(|(k, v)| (k, v.trim().chars().filter(|c| !c.is_control()).take(24).collect::<String>()))
+            .filter(|(_, v)| !v.is_empty())
+            .collect();
         if self.anim_mode != "defer" {
             self.anim_mode = "async".into();
         }
@@ -419,6 +439,7 @@ impl Settings {
         opts.disabled_displays = self.disabled_displays.clone();
         opts.restore_session = self.restore_session;
         opts.layout_hides_others = self.layout_hides_others;
+        opts.workspace_names = self.workspace_names.clone();
         opts.indicator_style = self.indicator_style.clone().clamped();
         opts.keep_height = self.keep_original_height;
         opts.scroll_pan = self.scroll_pan;
@@ -716,5 +737,27 @@ mod tests {
         assert_eq!(s.dim_amount, 90);
         assert_eq!(s.border_width, 1);
         assert_eq!(s.width_presets, vec![25, 33, 50, 66, 75]);
+    }
+
+    #[test]
+    fn files_from_1_0_keep_choices_and_start_with_the_new_theme() {
+        let old = r##"{"settingsVersion":2,"useSystemAccent":true,"innerGap":5,
+            "indicatorStyle":{"minWidth":12}}"##;
+        let s = Settings::from_json(old).clamped();
+        assert_eq!((s.inner_gap, s.indicator_style.min_width), (5, 12));
+        assert_eq!((s.use_system_accent, s.theme.as_str()), (false, "system"));
+        // Turning it back on afterwards sticks.
+        let text = serde_json::to_string(&Settings { use_system_accent: true, ..s }).unwrap();
+        assert!(Settings::from_json(&text).use_system_accent);
+    }
+
+    #[test]
+    fn workspace_names_and_themes_are_cleaned_up() {
+        let s = Settings::from_json(
+            r#"{"settingsVersion":3,"theme":"pink","workspaceNames":{"1":" Build\n","0":"x","10":"y","3":"  "}}"#,
+        )
+        .clamped();
+        assert_eq!(s.theme, "system");
+        assert_eq!(s.workspace_names.into_iter().collect::<Vec<_>>(), vec![("1".into(), "Build".into())]);
     }
 }

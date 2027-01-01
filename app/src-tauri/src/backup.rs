@@ -4,6 +4,7 @@
 use super::*;
 use serde::Deserialize;
 use strider_core::layouts;
+use tauri_plugin_dialog::DialogExt;
 
 const FORMAT: &str = "strider-backup-1";
 const MAX_BYTES: usize = 1 << 20;
@@ -51,8 +52,7 @@ fn read(text: &str, current: &Settings) -> Result<(Settings, Vec<BackupLayout>),
     Ok((s.clamped(), b.layouts))
 }
 
-#[tauri::command]
-pub fn export_settings(state: State<StriderApp>) -> Result<String, String> {
+fn write(settings: &Settings) -> Result<String, String> {
     let layouts = layouts::list()
         .into_iter()
         .filter_map(|l| {
@@ -60,21 +60,68 @@ pub fn export_settings(state: State<StriderApp>) -> Result<String, String> {
             Some(BackupLayout { name: l.name, layout })
         })
         .collect();
-    let settings = serde_json::to_value(&*lock(&state.settings)).map_err(|e| e.to_string())?;
+    let settings = serde_json::to_value(settings).map_err(|e| e.to_string())?;
     serde_json::to_string_pretty(&Backup { format: FORMAT.into(), settings, layouts })
         .map_err(|e| e.to_string())
 }
 
+/// Ask where to save, then write. Replies with the file name, or nothing if
+/// the dialog was cancelled. Async: the dialog must not block the app.
+pub async fn save_file(app: &AppHandle, name: &str, text: String) -> Result<Option<String>, String> {
+    let app = app.clone();
+    let name = name.to_string();
+    tauri::async_runtime::spawn_blocking(move || {
+        let mut dialog = app.dialog().file().add_filter("Strider file", &["json"]).set_file_name(name);
+        if let Some(w) = app.get_webview_window("settings") {
+            dialog = dialog.set_parent(&w);
+        }
+        let Some(path) = dialog.blocking_save_file() else { return Ok(None) };
+        let path = path.into_path().map_err(|_| "Choose a folder on this PC.")?;
+        std::fs::write(&path, text).map_err(|e| format!("Couldn't save the file: {e}"))?;
+        Ok(path.file_name().map(|n| n.to_string_lossy().into_owned()))
+    })
+    .await
+    .map_err(|_| "Couldn't save the file.".to_string())?
+}
+
+/// Ask for a file and read it: its name without the extension, and the text.
+pub async fn open_file(app: &AppHandle) -> Result<Option<(String, String)>, String> {
+    let app = app.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let mut dialog = app.dialog().file().add_filter("Strider file", &["json"]);
+        if let Some(w) = app.get_webview_window("settings") {
+            dialog = dialog.set_parent(&w);
+        }
+        let Some(path) = dialog.blocking_pick_file() else { return Ok(None) };
+        read_file(&path.into_path().map_err(|_| "Choose a file on this PC.")?).map(Some)
+    })
+    .await
+    .map_err(|_| "Couldn't open the file.".to_string())?
+}
+
+pub fn read_file(path: &std::path::Path) -> Result<(String, String), String> {
+    let size = std::fs::metadata(path).map_err(|_| "Couldn't open the file.")?.len();
+    if size > MAX_BYTES as u64 {
+        return Err("This file is too large to be a Strider file.".into());
+    }
+    let text = std::fs::read_to_string(path).map_err(|_| "Couldn't read the file.")?;
+    let name = path.file_stem().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    Ok((name, text))
+}
+
 #[tauri::command]
-pub fn import_settings(
-    app: AppHandle,
-    state: State<StriderApp>,
-    text: String,
-) -> Result<Restored, String> {
+pub async fn export_settings(app: AppHandle) -> Result<Option<String>, String> {
+    let text = write(&lock(&app.state::<StriderApp>().settings).clone())?;
+    save_file(&app, "Strider backup.json", text).await
+}
+
+/// Nothing changes until the file has been read and checked in full.
+#[tauri::command]
+pub async fn import_settings(app: AppHandle) -> Result<Option<Restored>, String> {
+    let Some((_, text)) = open_file(&app).await? else { return Ok(None) };
+    let state = app.state::<StriderApp>();
     let (settings, saved) = read(&text, &lock(&state.settings))?;
-    let mut displays = state.core.ask(Command::Report).ok_or_else(no_answer)?.displays;
-    displays.sort_by_key(|d| !d.primary);
-    let monitors: Vec<String> = displays.into_iter().map(|d| d.name).collect();
+    let monitors = workspaces::monitors(&state)?;
     let mut layouts = 0;
     let mut skipped = Vec::new();
     for l in saved {
@@ -84,8 +131,8 @@ pub fn import_settings(
         }
     }
     let _ = refresh_layout_menu(&app);
-    let applied = apply_settings(state, settings)?;
-    Ok(Restored { settings: applied.settings, report: applied.report, layouts, skipped })
+    let applied = apply(&app, settings)?;
+    Ok(Some(Restored { settings: applied.settings, report: applied.report, layouts, skipped }))
 }
 
 #[cfg(test)]

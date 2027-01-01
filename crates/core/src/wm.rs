@@ -95,6 +95,8 @@ pub struct Options {
     pub restore_session: bool,
     /// Restoring a layout minimizes the windows that aren't in it.
     pub layout_hides_others: bool,
+    /// Names for numbered workspaces ("1" to "9").
+    pub workspace_names: std::collections::BTreeMap<String, String>,
     pub indicator_style: IndicatorStyle,
     /// Windows keep the height they opened with (aligned to the top).
     pub keep_height: bool,
@@ -148,6 +150,7 @@ impl Default for Options {
             disabled_displays: Vec::new(),
             restore_session: true,
             layout_hides_others: false,
+            workspace_names: Default::default(),
             indicator_style: IndicatorStyle::default(),
             keep_height: false,
             scroll_pan: true,
@@ -208,6 +211,10 @@ pub enum Command {
     /// Go to an app's most recently used window, by executable name, on
     /// whatever workspace it is. Replies false if it isn't tiled.
     FocusApp(String, Sender<bool>),
+    /// Show or hide the scratchpad window, whichever window has focus.
+    ShowScratchpad(bool),
+    /// Show workspace 1-9 on this display. Replies false if it can't.
+    ShowWorkspace(String, u8, Sender<bool>),
     /// Show a short notice at the bottom of the screen.
     Notify(String),
     /// Put windows back and stop the core thread.
@@ -323,6 +330,8 @@ pub struct StripView {
 pub struct Report {
     pub recovery_apps: Vec<String>,
     pub mini_ids: Vec<(String, String)>,
+    /// The scratchpad window: id, app, and whether it is on screen.
+    pub scratchpad: Option<(String, String, bool)>,
     pub hotkeys: Vec<HotkeyStatus>,
     /// Second shortcuts, for the actions that have one.
     pub extra_hotkeys: Vec<HotkeyStatus>,
@@ -645,7 +654,7 @@ pub const BINDINGS: &[(Action, Mods, u32, &str, &str)] = &[
         CAS,
         b'F' as u32,
         "F",
-        "focus mode: centre this window, dim the rest",
+        "focus mode: center this window, dim the rest",
     ),
     (
         Action::FocusDisplay,
@@ -1421,11 +1430,21 @@ impl Wm {
 
     /// Show workspace `ws` on the display in use. The other workspace's
     /// windows are parked off-screen, like columns scrolled out of view.
+    fn workspace_title(&self, ws: u8) -> String {
+        match self.opts.workspace_names.get(&ws.to_string()) {
+            Some(name) => format!("{ws}  {name}"),
+            None => format!("Workspace {ws}"),
+        }
+    }
+
     fn switch_workspace(&mut self, ws: u8) {
         let _ = self.active_screen();
-        let Some((mi, desk)) = self.current_display().filter(|(mi, _)| self.enabled(*mi)) else {
-            return;
-        };
+        if let Some((mi, desk)) = self.current_display().filter(|(mi, _)| self.enabled(*mi)) {
+            self.show_workspace(mi, desk, ws);
+        }
+    }
+
+    fn show_workspace(&mut self, mi: usize, desk: u128, ws: u8) {
         let name = self.monitors[mi].name.clone();
         if self.shown.get(&name, desk) != ws {
             if self.focus_mode.is_some() {
@@ -1439,7 +1458,7 @@ impl Wm {
         self.scroll_and_apply(si);
         self.focus_screen(si);
         self.log(format!("workspace {ws} on {name}"));
-        self.notify(format!("Workspace {ws}"));
+        self.notify(self.workspace_title(ws));
         self.show_indicator(si);
         if let Some(w) = self.screens[si].strip.focused_win() {
             self.bring_mouse(w);
@@ -1828,6 +1847,8 @@ impl Wm {
             recovery_apps: self.recovery_session().map(recovery_apps).unwrap_or_default(),
             mini_ids: self.minis.keys().map(|id| (id.0.to_string(),
                 self.meta.get(id).map(|x| x.0.clone()).unwrap_or_default())).collect(),
+            scratchpad: self.scratch.map(|(w, shown)| (w.0.to_string(),
+                self.meta.get(&w).map(|x| x.0.clone()).unwrap_or_default(), shown)),
             hotkeys: self.hotkeys.clone(),
             extra_hotkeys: self.extra_hotkeys.clone(),
             paused: self.paused,
@@ -2319,7 +2340,7 @@ impl Wm {
                             self.cur = Some(si);
                             self.screens[si].strip.focus_win(ev.win);
                             self.scroll_and_apply(si);
-                            self.notify(format!("Workspace {ws}"));
+                            self.notify(self.workspace_title(ws));
                         }
                         self.last_focused = Some(ev.win);
                     } else if self.floated.contains(&ev.win) || self.minis.contains_key(&ev.win) {
@@ -3194,7 +3215,7 @@ impl Wm {
             return;
         }
         if action == Action::Scratchpad {
-            self.toggle_scratchpad();
+            self.show_scratchpad(None);
             return;
         }
         if action == Action::SetScratchpad {
@@ -4163,6 +4184,15 @@ impl Wm {
                     let ok = !self.paused && self.focus_app(&app);
                     let _ = reply.send(ok);
                 }
+                Command::ShowScratchpad(show) => self.show_scratchpad(Some(show)),
+                Command::ShowWorkspace(display, ws, reply) => {
+                    let mi = self.monitors.iter().position(|m| m.name == display);
+                    let mi = mi.filter(|mi| !self.paused && (1..=9).contains(&ws) && self.enabled(*mi));
+                    if let Some(mi) = mi {
+                        self.show_workspace(mi, self.current_desktop, ws);
+                    }
+                    let _ = reply.send(mi.is_some());
+                }
                 Command::Notify(text) => self.notify(text),
                 Command::Quit => self.shutdown(),
             }
@@ -4481,7 +4511,8 @@ impl Wm {
         Rect::new(work.x + (work.w - w) / 2, work.y + (work.h - h) / 2, w, h)
     }
 
-    fn toggle_scratchpad(&mut self) {
+    /// `None` toggles: hide it if it has focus, otherwise bring it forward.
+    fn show_scratchpad(&mut self, show: Option<bool>) {
         let Some((win, showing)) = self.scratch.filter(|(w, _)| {
             self.minis.get(w).is_some_and(|pid| window::process_id(*w) == *pid)
         }) else {
@@ -4493,8 +4524,10 @@ impl Wm {
             return;
         }
         // Already out but behind other windows: bring it forward, don't hide.
-        if showing && window::foreground() == Some(win) {
-            self.hide_scratchpad(win);
+        if !show.unwrap_or(!showing || window::foreground() != Some(win)) {
+            if showing {
+                self.hide_scratchpad(win);
+            }
             return;
         }
         position::set_mini(win, Some(self.scratch_rect()));

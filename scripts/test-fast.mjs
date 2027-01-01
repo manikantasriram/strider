@@ -37,6 +37,7 @@ console.log(`built ${programs.length} test programs in ${seconds(build.ms)}`)
 const results = await Promise.all([
   ...programs.map((m) => run(m.target.name, m.executable, [])),
   run('doc tests', 'cargo', ['test', '--workspace', '--locked', '--doc']),
+  run('app types', process.execPath, ['app/node_modules/typescript/bin/tsc', '-p', 'app']),
   run('node', process.execPath, ['--test', 'scripts/workspace.test.mjs']),
 ])
 let total = 0

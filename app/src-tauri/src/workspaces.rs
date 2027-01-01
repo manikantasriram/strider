@@ -202,6 +202,7 @@ pub fn command_bar(app: &AppHandle) {
     }
     if WebviewWindowBuilder::new(app, "commands", WebviewUrl::App("index.html#command".into()))
         .title("Strider commands").inner_size(560.,400.).center().decorations(false)
+        .theme(theme_of(app)).background_color(background_of(app))
         .resizable(false).always_on_top(true).skip_taskbar(true).visible(false).build().is_err() {
         open_settings_at(app, Some("command"));
     }
@@ -259,17 +260,40 @@ fn executable_names_are_exact_and_never_commands() {
 
 
 #[tauri::command]
-pub fn export_layout(name:String) -> Result<String,String> {
-    layouts::export(&name)
+pub async fn export_layout(app: AppHandle, name: String) -> Result<Option<String>, String> {
+    let text = layouts::export(&name)?;
+    let file: String = name.chars().map(|c| if r#"<>:"/\|?*"#.contains(c) { '-' } else { c }).collect();
+    backup::save_file(&app, &format!("{file}.json"), text).await
+}
+
+/// Enabled displays, the main one first.
+pub fn monitors(state: &StriderApp) -> Result<Vec<String>, String> {
+    let mut displays = state.core.ask(Command::Report).ok_or_else(no_answer)?.displays;
+    displays.sort_by_key(|d| !d.primary);
+    Ok(displays.into_iter().filter(|d| d.enabled).map(|d| d.name).collect())
+}
+
+/// `--layout-file <path>`: save a shared layout under its file name (once),
+/// then arrange the open windows like it.
+pub fn apply_file(app: &AppHandle, path: &std::path::Path) -> Result<String, String> {
+    let (name, text) = backup::read_file(path)?;
+    let state = app.state::<StriderApp>();
+    active(&state)?;
+    if layouts::load(&name).is_none() {
+        layouts::import(&name, &text, &monitors(&state)?)?;
+        let _ = refresh_layout_menu(app);
+    }
+    let label = name.clone();
+    match state.core.ask(move |tx| Command::ApplyLayout(name, tx)).ok_or_else(no_answer)?? {
+        0 => Err(format!("Open the apps in {label} and try again.")),
+        _ => Ok(format!("Applied {label}")),
+    }
 }
 
 #[tauri::command]
-pub fn import_layout(app: AppHandle, state:State<StriderApp>, name:String, text:String) -> Result<(),String> {
-    active(&state)?;
-    let mut displays = state.core.ask(Command::Report).ok_or_else(no_answer)?.displays;
-    displays.sort_by_key(|d| !d.primary);
-    let monitors:Vec<_> = displays.into_iter().filter(|d|d.enabled).map(|d|d.name).collect();
-    layouts::import(&name,&text,&monitors)?;
+pub async fn import_layout(app: AppHandle) -> Result<Option<String>, String> {
+    let Some((name, text)) = backup::open_file(&app).await? else { return Ok(None) };
+    layouts::import(&name, &text, &monitors(&app.state::<StriderApp>())?)?;
     let _ = refresh_layout_menu(&app);
-    Ok(())
+    Ok(Some(name))
 }

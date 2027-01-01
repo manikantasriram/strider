@@ -160,6 +160,15 @@ fn workspaces_hide_show_and_give_every_window_back() {
     wait("its workspace is showing", || !hidden(moved) && hidden(rig.wins[0]));
     assert_eq!(rig.core.ask(|tx| Command::FocusApp("strider-testwin".into(), tx)), Some(true));
     assert_eq!(rig.core.ask(|tx| Command::FocusApp("not-open".into(), tx)), Some(false));
+
+    // The settings page switches by display, also to an empty workspace.
+    let display = rig.core.ask(Command::Strips).unwrap()[0].display.clone();
+    let show = |d: String, ws| rig.core.ask(move |tx| Command::ShowWorkspace(d, ws, tx));
+    assert_eq!(show(display.clone(), 7), Some(true));
+    wait("the empty workspace is showing", || rig.wins.iter().all(|w| hidden(*w)));
+    assert_eq!((show(display.clone(), 10), show("no such display".into(), 1)), (Some(false), Some(false)));
+    assert_eq!(show(display, 1), Some(true));
+    wait("workspace 1 is back again", || !hidden(rig.wins[0]) || !hidden(rig.wins[1]));
     rig.quit();
 }
 
@@ -277,6 +286,12 @@ fn the_scratchpad_leaves_the_strip_and_comes_back() {
     wait("it is out of sight", || hidden(pad));
     rig.run(Action::Scratchpad);
     wait("it is showing", || !hidden(pad));
+    // From the app's window: hides even though another window has focus.
+    rig.focus(rig.wins[0]);
+    rig.core.send(Command::ShowScratchpad(false));
+    wait("it is out of sight again", || hidden(pad));
+    rig.core.send(Command::ShowScratchpad(true));
+    wait("it is back", || !hidden(pad));
     // Choosing another window gives the first one back.
     rig.focus(rig.wins[0]);
     rig.run(Action::SetScratchpad);

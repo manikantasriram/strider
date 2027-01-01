@@ -197,6 +197,11 @@ pub fn system_accent() -> Option<String> {
     strider_platform::registry::accent_color().map(|c| format!("#{c:06X}"))
 }
 
+/// Windows is set to light apps.
+pub fn apps_use_light_theme() -> bool {
+    strider_platform::registry::apps_use_light_theme()
+}
+
 /// Run the window manager on this thread until the user quits.
 pub fn run(opts: Options) -> Result<(), String> {
     run_inner(opts, None, None)

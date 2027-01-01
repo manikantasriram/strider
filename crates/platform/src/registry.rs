@@ -28,3 +28,24 @@ pub fn accent_color() -> Option<u32> {
     r.is_ok()
         .then_some(((v & 0xFF) << 16) | (v & 0xFF00) | ((v >> 16) & 0xFF))
 }
+
+/// Apps use the light theme (Settings > Personalization > Colours).
+pub fn apps_use_light_theme() -> bool {
+    let sk = HSTRING::from(r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize");
+    let nm = HSTRING::from("AppsUseLightTheme");
+    let mut v: u32 = 1;
+    let mut len = 4u32;
+    // SAFETY: reads one DWORD into `v`.
+    let r = unsafe {
+        RegGetValueW(
+            HKEY_CURRENT_USER,
+            &sk,
+            &nm,
+            RRF_RT_REG_DWORD,
+            None,
+            Some(&mut v as *mut u32 as *mut c_void),
+            Some(&mut len),
+        )
+    };
+    r.is_err() || v != 0
+}

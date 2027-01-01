@@ -9,13 +9,18 @@ import { join, resolve } from "node:path";
 
 const filter = process.argv[2] ?? "";
 let build;
-try {
+// Right after a run, antivirus can still hold the last test program open, and
+// the linker then can't replace it. One more try is enough.
+for (let again = true; !build; again = false) try {
   build = execFileSync("cargo", ["build", "--locked", "--tests", "--bins", "--message-format=json-render-diagnostics",
     "-p", "strider-core", "-p", "strider-testwin", "-p", "strider-probe"],
     { encoding: "utf8", stdio: ["ignore", "pipe", "inherit"], maxBuffer: 1 << 28 });
 } catch {
-  console.error("the build failed");
-  process.exit(1);
+  if (!again) {
+    console.error("the build failed");
+    process.exit(1);
+  }
+  await new Promise((done) => setTimeout(done, 4000));
 }
 const built = build.split("\n").filter((l) => l.startsWith("{")).map((l) => JSON.parse(l)).filter((m) => m.executable);
 const exe = (name, test) => built.find((m) => m.target.name === name && m.profile.test === test)?.executable;

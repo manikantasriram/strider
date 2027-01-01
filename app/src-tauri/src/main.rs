@@ -145,7 +145,30 @@ fn get_state(app: AppHandle, state: State<StriderApp>) -> Result<StatePayload, S
 /// Apply settings live, then save what is really in effect: a hotkey that
 /// turned out to be taken keeps its previous combo and is not saved.
 #[tauri::command]
-fn apply_settings(state: State<StriderApp>, settings: Settings) -> Result<Applied, String> {
+fn apply_settings(app: AppHandle, settings: Settings) -> Result<Applied, String> {
+    apply(&app, settings)
+}
+
+/// The title bar follows the theme; `None` follows Windows.
+fn theme_of(app: &AppHandle) -> Option<tauri::Theme> {
+    match lock(&app.state::<StriderApp>().settings).theme.as_str() {
+        "light" => Some(tauri::Theme::Light),
+        "dark" => Some(tauri::Theme::Dark),
+        _ => None,
+    }
+}
+
+/// What shows before the page has painted (same as the page's own colour).
+fn background_of(app: &AppHandle) -> tauri::window::Color {
+    let light = match theme_of(app) {
+        Some(t) => t == tauri::Theme::Light,
+        None => strider_core::apps_use_light_theme(),
+    };
+    if light { tauri::window::Color(255, 255, 255, 255) } else { tauri::window::Color(17, 19, 23, 255) }
+}
+
+fn apply(app: &AppHandle, settings: Settings) -> Result<Applied, String> {
+    let state = app.state::<StriderApp>();
     let settings = settings.clamped();
     let sent = settings.clone();
     let report = state
@@ -163,6 +186,10 @@ fn apply_settings(state: State<StriderApp>, settings: Settings) -> Result<Applie
         .save()
         .map_err(|e| format!("couldn't save settings: {e}"))?;
     *state.settings.lock().unwrap_or_else(|e| e.into_inner()) = effective.clone();
+    for w in app.webview_windows().values() {
+        let _ = w.set_theme(theme_of(app));
+        let _ = w.set_background_color(Some(background_of(app)));
+    }
     Ok(Applied {
         settings: effective,
         report,
@@ -232,20 +259,14 @@ fn open_settings_at(app: &AppHandle, page: Option<&str>) {
     // Use the available work area after onboarding. The tour stays compact.
     let maximized = settings_tour_done(&app.state::<StriderApp>()) || !only_from_args().is_empty();
     let built = WebviewWindowBuilder::new(app, "settings", WebviewUrl::App(url.into()))
-        .title("Strider settings")
-        .inner_size(960.0, 700.0)
+        .title("Strider")
+        .inner_size(1120.0, 760.0)
         .min_inner_size(420.0, 400.0)
         .center()
         // Keep the first-run tour compact so other windows are visible behind it.
         .maximized(maximized)
-        // Windows 11 Mica behind the page: the sidebar shows it through,
-        // like macOS vibrancy. Older Windows just gets the solid colour.
-        .transparent(true)
-        .effects(
-            tauri::window::EffectsBuilder::new()
-                .effect(tauri::window::Effect::Mica)
-                .build(),
-        )
+        .theme(theme_of(app))
+        .background_color(background_of(app))
         .visible(false)
         .build();
     match built {
@@ -331,6 +352,14 @@ fn second_launch(app: &AppHandle, argv: Vec<String>) {
         let core = app.state::<StriderApp>().core.clone();
         std::thread::spawn(move || {
             core.ask(move |tx| Command::ApplyLayout(name, tx));
+        });
+        return;
+    }
+    if let Some(path) = value("--layout-file") {
+        let app = app.clone();
+        std::thread::spawn(move || {
+            let message = workspaces::apply_file(&app, std::path::Path::new(&path)).unwrap_or_else(|e| e);
+            app.state::<StriderApp>().core.send(Command::Notify(message));
         });
         return;
     }
@@ -466,6 +495,14 @@ const WINDOW_ACTIONS: &[&str] = &[
     "pin-left",
     "pin-right",
     "toggle-full",
+    "fill",
+    "wider",
+    "narrower",
+    "toggle-float",
+    "set-scratchpad",
+    "overview",
+    "pop-out-all",
+    "equalize-heights",
     "center",
     "move-left",
     "move-right",
@@ -492,7 +529,7 @@ fn window_op(
         "focus" => strider_core::WinOp::Focus,
         "mini" => strider_core::WinOp::Mini,
         "width" => strider_core::WinOp::Width(value.unwrap_or(50.0).clamp(10.0, 200.0) / 100.0),
-        a if WINDOW_ACTIONS.contains(&a) => {
+        a if WINDOW_ACTIONS.contains(&a) || a.starts_with("send-to-workspace-") => {
             strider_core::WinOp::Run(Action::from_id(a).ok_or("unknown action")?)
         }
         _ => return Err("unknown action".into()),
@@ -501,6 +538,20 @@ fn window_op(
         .core
         .ask(move |tx| Command::WindowOp(win, op, tx))
         .ok_or_else(no_answer)
+}
+
+#[tauri::command]
+fn show_workspace(state: State<StriderApp>, display: String, workspace: u8) -> Result<bool, String> {
+    state
+        .core
+        .ask(move |tx| Command::ShowWorkspace(display, workspace, tx))
+        .ok_or_else(no_answer)
+}
+
+/// Show or hide the scratchpad window.
+#[tauri::command]
+fn show_scratchpad(state: State<StriderApp>, show: bool) {
+    state.core.send(Command::ShowScratchpad(show));
 }
 
 #[tauri::command]
@@ -670,6 +721,7 @@ fn main() {
             second_launch(app, argv)
         }))
         .plugin(tauri_plugin_deep_link::init())
+        .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_autostart::init(
             MacosLauncher::LaunchAgent,
             None,
@@ -710,6 +762,8 @@ fn main() {
             open_touchpad_settings,
             window_op,
             pair_windows,
+            show_workspace,
+            show_scratchpad,
             open_release_help,
             open_support
         ])
