@@ -1,81 +1,76 @@
-# Strider
+<h1 align="center">Strider</h1>
 
-**A keyboard-first, scrolling window manager for Windows 10 and Windows 11.**
+<p align="center"><b>A scrolling window manager for Windows 10 and 11.</b><br>
+Your windows sit side by side on one long strip, so opening another app never shrinks the rest.</p>
 
-Strider gives your desktop a continuous strip of windows instead of forcing every application into a small grid. Keep your editor, browser, terminal and other tools at useful sizes, then navigate between them with shortcuts, mouse or touchpad.
+<p align="center">
+  <a href="https://github.com/manikantasriram/strider/releases/download/v1.1.0/Strider_1.1.0_x64-setup.exe"><img alt="Download Strider for Windows" src="https://img.shields.io/badge/Download_for_Windows-2463EB?style=for-the-badge"></a>
+</p>
 
-> **Free open-source RC1 available:** Strider 1.0.0 Free Edition RC1 is publicly released under the MIT license. The Windows installer is unsigned; verify its SHA-256 before running it. Older Build 1 and Build 2 releases are legacy trial builds.
+<p align="center">
+  <a href="https://striderwm.vercel.app/">Website</a> ·
+  <a href="https://striderwm.vercel.app/guide/">User guide</a> ·
+  <a href="https://striderwm.vercel.app/shortcuts/">All shortcuts</a> ·
+  <a href="CHANGELOG.md">What’s new</a>
+</p>
 
-[Installation guide](https://striderwm.vercel.app/install/) · [Website](https://striderwm.vercel.app/) · [Interactive demo](https://striderwm.vercel.app/#demo) · [User guide](docs/user-guide.md) · [Changelog](CHANGELOG.md) · [Engineering case study](https://striderwm.vercel.app/engineering/)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="site/public/media/home-dark.webp">
+  <img alt="Strider’s Home screen: a map of the windows on the strip, and controls for the selected one" src="site/public/media/home-light.webp">
+</picture>
 
-![Strider Home with Quick Pair and saved window layouts](site/public/media/home.webp)
+## What it does
 
-## Why Strider?
+- **The strip.** Every window keeps its width. Slide to the one you need with the keyboard, mouse wheel or touchpad.
+- **Grid, pairs and fill.** See every window at once, split the screen between two, or fill it with exactly two, three or four.
+- **Workspaces.** Nine on each display, with names.
+- **Scratchpad.** One window, such as your notes, that a key shows and hides.
+- **Saved layouts.** One key opens the apps you use together and puts them in place.
+- **Zones, stacks and tabs,** for when you want a fixed arrangement.
+- **Rules** for how each app should open, and layouts that return when you connect a monitor (beta).
+- **Backups.** Take your settings and layouts to another PC in one file.
 
-- **Scrolling workspace:** Move between windows without constantly minimizing, maximizing or resizing them.
-- **Quick Pair:** Put two resizable applications side by side and adjust their divider.
-- **Bento Grid:** Switch to a compact tiled overview when you need one.
-- **Saved workspaces:** Restore useful window arrangements.
-- **Multiple displays:** Move supported windows between monitors and maintain display-specific layouts.
-- **Native Windows integration:** Rust and Win32 handle window geometry; Tauri and React power the settings interface.
+It’s free, with no account and no tracking. Your windows go back where they were when you pause or quit.
 
-## Download Strider for Windows
+## Install
 
-[![Download Strider for Windows](https://img.shields.io/badge/Download-Strider%201.0.0%20Free%20RC1-2563EB?style=for-the-badge&logo=windows11&logoColor=white)](https://github.com/manikantasriram/strider/releases/download/v1.0.0-free-rc.1/Strider_1.0.0_x64-setup.exe)
+1. [Download the installer](https://github.com/manikantasriram/strider/releases/download/v1.1.0/Strider_1.1.0_x64-setup.exe) and run it. It doesn’t need administrator rights.
+2. Windows may say it doesn’t recognize the program, because the installer has no paid publisher certificate. You can [check your download](https://striderwm.vercel.app/install/#warning) first.
+3. Open Strider from Start and take the one-minute tour.
 
-**Windows 10 / 11 · x64 · Free and open source · No account or activation required**
+You need Windows 11, or Windows 10 version 2004 or later, on an x64 PC. Photoshop, Premiere Pro and After Effects can resist being resized, and Strider leaves programs running as administrator alone.
 
-[Installation guide and security checks](https://striderwm.vercel.app/install/) · [Release notes](https://github.com/manikantasriram/strider/releases/tag/v1.0.0-free-rc.1) · [Report an issue](https://github.com/manikantasriram/strider/issues)
+## First keys to learn
 
-**Release integrity:** The free RC1 installer is published and SHA-256 verified: `660df3a53dc3e57e190a0a4702412a7fcf59cc4a45c5c1b44d2705a17e7d2e85`. It is not publisher-signed, so Windows SmartScreen may warn. Older releases are legacy trial builds.
-
-## Getting started
-
-**System requirements:** Windows 10 build 19041+ or Windows 11, x64, with Microsoft Edge WebView2. Windows S mode is not supported. Some elevated, fixed-size and Adobe application windows may resist tiling.
-
-1. **Download the free RC1 installer** from the link above. Verify its SHA-256 against `660df3a53dc3e57e190a0a4702412a7fcf59cc4a45c5c1b44d2705a17e7d2e85` before installing.
-2. Open two resizable applications. In **Home → Quick Pair**, select both windows and drag the divider to resize them.
-3. Hold **CapsLock** and press **← / →** to navigate. Use **CapsLock + B** for Bento Grid.
-4. Open **Workspaces → Save current layout** to reuse your setup.
-5. For multiple monitors, use **Win + P → Extend**. Focus a window, **hold CapsLock and press M** to send it to the next display; repeat to bring it back on a two-monitor setup. You can also use the **Next display** control in Strider's Home screen. In local testing, keyboard navigation and cross-display tiling worked with a 125% DPI primary and 100% DPI secondary display.
-
-See the [complete user guide](docs/user-guide.md), [troubleshooting](https://striderwm.vercel.app/support/) and [privacy information](https://striderwm.vercel.app/privacy/).
-
-## Free and open-source roadmap
-
-**Strider 1.0.0 Free Edition RC1** is publicly available under the [MIT license](LICENSE), with no trial, activation key, subscription or feature paywall. This is a pre-release; please report issues through GitHub.
-
-Donations are optional and never required to use features: [Support the creator](https://buymeacoffee.com/manikantasriram).
-
-## Architecture
-
-| Component | What it does |
+| Hold CapsLock and press | To |
 | --- | --- |
-| [Rust layout engine](crates/layout/) and [core](crates/core/) | Window geometry, focus and workspace state |
-| [Windows platform integration](crates/platform/) | Native Win32 window discovery and positioning |
-| [Tauri desktop host](app/src-tauri/) | System tray, shortcuts, native commands and updates |
-| [React settings interface](app/src/) | Desktop controls and preferences |
-| [Windows installer](packaging/windows/) | Installation, upgrade and removal |
-| [Next.js website](site/) | Documentation, demos and release information |
+| <kbd>←</kbd> <kbd>→</kbd> | go to the next window |
+| <kbd>A</kbd> <kbd>D</kbd> | move this window |
+| <kbd>R</kbd> | change its width |
+| <kbd>B</kbd> | see every window in a grid |
+| <kbd>F1</kbd> to <kbd>F9</kbd> | show a workspace |
+| <kbd>K</kbd> | find a window, layout or command |
 
-Strider's native host can keep running from the system tray after the Settings window closes. The updater checks for releases periodically and validates signed update metadata and installer checksums; a standalone installer can still trigger Windows SmartScreen warnings.
+<kbd>Shift</kbd>+<kbd>CapsLock</kbd> still turns capitals on and off. Everything also works with <kbd>Ctrl</kbd>+<kbd>Alt</kbd>, and you can change the keys.
 
-## Contributing and building
+## Build it yourself
 
-Development documentation lives in [CONTRIBUTING.md](CONTRIBUTING.md).
+You need Rust (MSVC), the Visual Studio C++ build tools and Node.js 24 or later.
 
-Read the [release procedure](docs/RELEASING.md), [Windows certification notes](docs/store-launch.md), [website setup](site/README.md), and [security policy](SECURITY.md) before shipping changes.
+```powershell
+cd app
+npm ci
+npx tauri build --no-bundle
+```
 
-## Creator
+The program is then at `target\release\strider-app.exe`. [CONTRIBUTING.md](CONTRIBUTING.md) explains the code and the tests.
 
-**[Manikanta Sriram](https://manikantasriram.vercel.app/)** — independent developer and creator of Strider. Strider is an independent Windows productivity project combining native systems development with a modern web-based desktop interface.
+## About me
 
-- [Creator portfolio](https://manikantasriram.vercel.app/)
-- [GitHub profile](https://github.com/manikantasriram)
-- [Optional project support](https://buymeacoffee.com/manikantasriram)
+I’m **Manikanta Sriram**, a frontend developer with over three years of experience building production web interfaces with React and TypeScript. I made Strider because working on Windows felt cramped: I wanted each app to have the room it needs, and a quick way to reach any of them. The part that arranges windows is written in Rust, and the part you see is React.
 
-## License and release integrity
+[Portfolio](https://manikantasriram.vercel.app/) · [GitHub](https://github.com/manikantasriram) · [Email](mailto:strider.support@gmail.com) · [Buy me a coffee](https://buymeacoffee.com/manikantasriram)
 
-Copyright © 2026 Manikanta Sriram. Source code is publicly available under the [MIT license](LICENSE).
+## License
 
-**Legacy releases:** Build 1 and Build 2 are older trial builds. Use the 1.0.0 Free Edition RC1 instead.
+[MIT](LICENSE). Strider isn’t affiliated with Microsoft.

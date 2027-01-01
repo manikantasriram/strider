@@ -18,7 +18,7 @@ export default function Install() {
       <p>The installer has no publisher certificate, so Windows can show “Windows protected your PC”. You can check that your copy is the one published here before you run it. In PowerShell, from your download folder:</p>
       <p><code>Get-FileHash .\{INSTALLER_NAME}</code></p>
       <p>The result should be exactly this. If it isn’t, delete the file.</p>
-      <p><code>{INSTALLER_SHA256 || 'Published with the release'}</code></p>
+      <p><code>{INSTALLER_SHA256}</code></p>
 
       <h2 id="requirements">What you need</h2>
       <ul>

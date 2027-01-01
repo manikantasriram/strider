@@ -789,7 +789,7 @@ fn main() {
 
             // Reuse the normal tray Quit path so windows are restored before exit.
             let tray_core = core.clone();
-            if let Err(error) = strider_core::package::watch_removal(move || {
+            if let Err(error) = strider_core::package::watch_removal(&app.config().identifier, move || {
                 tray_core.send(Command::Quit);
                 // The message pump can hang after restoring external windows.
                 // End only our own process, and only after giving normal shutdown time.
@@ -824,7 +824,7 @@ fn main() {
                 .on_menu_event(|app, event| match event.id().as_ref() {
                     "commands" => workspaces::command_bar(app),
                     "settings" => open_settings(app),
-                    "manage-layouts" => open_settings_at(app, Some("workspaces")),
+                    "manage-layouts" => open_settings_at(app, Some("layouts")),
                     id if id.starts_with(SAVED_LAYOUT_ACTION) => {
                         let name = id[SAVED_LAYOUT_ACTION.len()..].to_string();
                         let core = app.state::<StriderApp>().core.clone();
@@ -887,7 +887,7 @@ fn main() {
                 layouts_menu,
             });
             if probing {
-                strider_core::package::signal_ready();
+                strider_core::package::signal_ready(&app.config().identifier);
                 app.state::<StriderApp>().core.send(Command::Quit);
                 return Ok(());
             }
@@ -918,7 +918,7 @@ fn main() {
                 open_settings_at(app.handle(), page_from_args(&args).as_deref());
             }
             if args.iter().any(|s|s=="--updated") {
-                strider_core::package::signal_ready();
+                strider_core::package::signal_ready(&app.config().identifier);
             }
             // First launch with --cmd / strider:// also runs those actions.
             for a in actions_from_args(&args) {

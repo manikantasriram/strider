@@ -1,0 +1,30 @@
+# Testing
+
+There is no hosted CI. Everything runs on a Windows PC, on an invisible desktop, so your own windows aren’t touched. Install the tools once with `npm ci` in `app`, then run these one after the other.
+
+| Command | What it checks |
+| --- | --- |
+| `node scripts/test-fast.mjs` | Unit tests, lints, types |
+| `node scripts/test-desktop.mjs` | The window manager with real windows: layouts, workspaces, scratchpad, settings files, recovery |
+| `node scripts/test-app.mjs` | The real app, button by button: every page, the tour, accessibility, and that quitting puts windows back |
+| `node scripts/test-installer.mjs <new exe> [old exe]` | Installing, upgrading while running, undoing a broken update, and uninstalling |
+| `npm run check` in `site` | The built website |
+
+The installer test uses its own name, “Strider Test”, so it never touches a real copy. Build the program for it with:
+
+```powershell
+cd app
+npx tauri build --no-bundle --config '{\"identifier\":\"app.strider.test\"}'
+```
+
+## By hand
+
+These need a person or special hardware. Write down what you checked and mark the rest as not tested.
+
+- Real key presses, with CapsLock and with Ctrl+Alt
+- Touchpad swipes
+- Two displays at different scaling, and unplugging one
+- Sleep and wake, and Remote Desktop
+- Photoshop, Premiere Pro and After Effects
+- A screen reader
+- The installer’s pages and Windows’ warning about an unknown publisher

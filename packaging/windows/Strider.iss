@@ -1,18 +1,36 @@
-#define AppVersion "1.0.0"
+; Build the app first, then: ISCC.exe packaging\windows\Strider.iss
+; scripts/test-installer.mjs overrides these to test without touching a real copy.
+#ifndef Exe
+  #define Exe "..\..\target\release\strider-app.exe"
+#endif
+#ifndef AppIdent
+  #define AppIdent "app.strider.wm"
+  #define AppTitle "Strider"
+  #define Scheme "strider"
+#endif
+#ifndef AppVersion
+  #define Major
+  #define Minor
+  #define Patch
+  #define Extra
+  #expr GetVersionComponents(Exe, Major, Minor, Patch, Extra)
+  #define AppVersion Str(Major) + "." + Str(Minor) + "." + Str(Patch)
+#endif
 
 [Setup]
-AppId=app.strider.wm
-AppName=Strider
+AppId={#AppIdent}
+AppName={#AppTitle}
 AppVersion={#AppVersion}
 AppPublisher=Manikanta Sriram
 AppPublisherURL=https://striderwm.vercel.app/
 AppSupportURL=https://striderwm.vercel.app/support/
 AppUpdatesURL=https://striderwm.vercel.app/release-notes/
-DefaultDirName={localappdata}\Programs\Strider
+DefaultDirName={localappdata}\Programs\{#AppTitle}
 UninstallDisplayIcon={app}\strider-app.exe
 SetupIconFile=..\..\app\src-tauri\icons\icon.ico
 OutputDir=..\..\target\installer
-OutputBaseFilename=Strider_1.0.0_x64-setup
+OutputBaseFilename={#AppTitle}_{#AppVersion}_x64-setup
+VersionInfoVersion={#AppVersion}
 PrivilegesRequired=lowest
 ArchitecturesAllowed=x64os
 ArchitecturesInstallIn64BitMode=x64os
@@ -25,22 +43,22 @@ Compression=lzma2
 SolidCompression=yes
 
 [Files]
-Source: "..\..\target\release\strider-app.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#Exe}"; DestDir: "{app}"; DestName: "strider-app.exe"; Flags: ignoreversion
 
 [Icons]
-Name: "{userprograms}\Strider"; Filename: "{app}\strider-app.exe"; Parameters: "--settings"
+Name: "{userprograms}\{#AppTitle}"; Filename: "{app}\strider-app.exe"; Parameters: "--settings"
 
 [Registry]
-Root: HKCU; Subkey: "Software\Classes\strider"; ValueType: string; ValueData: "URL:Strider"; Flags: uninsdeletekeyifempty
-Root: HKCU; Subkey: "Software\Classes\strider"; ValueType: string; ValueName: "URL Protocol"; ValueData: ""; Flags: uninsdeletevalue
-Root: HKCU; Subkey: "Software\Classes\strider\shell\open\command"; ValueType: string; ValueData: """{app}\strider-app.exe"" ""%1"""; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\Classes\{#Scheme}"; ValueType: string; ValueData: "URL:Strider"; Flags: uninsdeletekeyifempty
+Root: HKCU; Subkey: "Software\Classes\{#Scheme}"; ValueType: string; ValueName: "URL Protocol"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\Classes\{#Scheme}\shell\open\command"; ValueType: string; ValueData: """{app}\strider-app.exe"" ""%1"""; Flags: uninsdeletekey
 
 [Run]
 Filename: "{app}\strider-app.exe"; Parameters: "--settings"; Description: "Open Strider"; Flags: nowait postinstall skipifsilent
 
 [Code]
 const
-  LegacyUninstall = 'Software\Microsoft\Windows\CurrentVersion\Uninstall\Strider';
+  LegacyUninstall = 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{#AppTitle}';
   RunKey = 'Software\Microsoft\Windows\CurrentVersion\Run';
 
 var
@@ -66,7 +84,7 @@ function RequestShutdown: Boolean;
 var
   Signal: THandle;
 begin
-  Signal := OpenSetupEvent(2, False, 'Local\app.strider.wm.CloseForSetup');
+  Signal := OpenSetupEvent(2, False, 'Local\{#AppIdent}.CloseForSetup');
   Result := Signal <> 0;
   if Result then
   begin
@@ -121,7 +139,7 @@ begin
     Result := 'No previous installation found.'
   else if RegKeyExists(HKCU, LegacyUninstall) or RegKeyExists(HKLM32, LegacyUninstall) or
      RegKeyExists(HKLM64, LegacyUninstall) then
-    Result := 'Remove your previous Strider from Installed apps before installing 1.0. Open striderwm.vercel.app/support/#uninstall for removal help.'
+    Result := 'Remove your previous Strider from Installed apps first. Open striderwm.vercel.app/support/#uninstall for removal help.'
   else if not StopInstalledStrider then
     Result := 'Windows cannot replace strider-app.exe. Check file permissions or close the program holding it, then retry.'
   else if Updating and not CopyFile(ExpandConstant('{app}\strider-app.exe'), ExpandConstant('{tmp}\previous.exe'), False) then
@@ -139,7 +157,7 @@ begin
   Exe := ExpandConstant('{app}\strider-app.exe');
   Reopen := ExpandConstant('{param:STRIDEROPEN|0}') = '1';
   if Reopen then Args := '--updated --settings' else Args := '--updated --probe';
-  Ready := NewReadyEvent(0, False, False, 'Local\app.strider.wm.UpdateReady');
+  Ready := NewReadyEvent(0, False, False, 'Local\{#AppIdent}.UpdateReady');
   Healthy := False;
   if Ready <> 0 then
   begin

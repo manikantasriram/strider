@@ -1,11 +1,9 @@
-## User-visible change
+## What changes for people using Strider
 
-Describe the problem, the new behaviour and how to reproduce it.
+## How you tested it
 
-## Verification
+Which test scripts you ran, the Windows version, and anything you couldn’t test. Cover private details in screenshots.
 
-List the commands or workflow runs, tested Windows versions or browser widths, and any gaps. Redact private data in screenshots.
+## Risks
 
-## Release impact
-
-Note changes to saved data, licence checks, update trust, installation or recovery. Include a rollback plan for distribution changes.
+Anything that affects saved settings, updates, installing or getting windows back.

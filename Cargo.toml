@@ -11,7 +11,7 @@ members = [
 ]
 
 [workspace.package]
-version = "1.0.0"
+version = "1.1.0"
 edition = "2024"
 license = "MIT"
 
@@ -22,3 +22,10 @@ strider-core = { path = "crates/core" }
 # Latest published release (crates.io, 2026-11-29). Feature names are the
 # namespace style (Win32_UI_WindowsAndMessaging). See docs/DESIGN.md 2.1.
 windows = "0.62"
+
+# The installed app: smaller and a little faster, for a slower build. Panics
+# still unwind, because a crash must put every window back.
+[profile.release]
+codegen-units = 1
+lto = "fat"
+strip = "debuginfo"

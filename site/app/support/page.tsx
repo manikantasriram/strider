@@ -20,7 +20,7 @@ export default function Support() {
       <h2 id="displays">The second display is empty</h2>
       <p>Press Windows+P and choose Extend. Then check that the display is switched on under Settings, Displays. Send a window there with CapsLock+M.</p>
       <h2 id="uninstall">Uninstall Strider</h2>
-      <p>Open Windows Settings, Apps, Installed apps, find Strider and choose Uninstall. Strider puts your windows back and closes by itself. Your settings and layouts stay in case you come back. To remove those too, delete the <code>Strider</code> folders in <code>%APPDATA%</code> and <code>%LOCALAPPDATA%</code> afterward.</p>
+      <p>Open Windows Settings, Apps, Installed apps, find Strider and choose Uninstall. Strider puts your windows back and closes by itself. Your settings and layouts stay in case you come back. To remove those too, delete these folders afterward: <code>%APPDATA%\Strider</code>, <code>%LOCALAPPDATA%\Strider</code> and <code>%LOCALAPPDATA%\app.strider.wm</code>.</p>
       <p>If an old version says it can’t be removed while Strider is running, install the <a href="/install/">current version</a> over it and uninstall that.</p>
       <h2 id="contact">Ask a question</h2>
       <p>Email <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a> or <a href={`${REPO_URL}/issues`}>open an issue on GitHub</a>. Say which version of Windows and Strider you have and what you did just before. Cover private titles in screenshots.</p>

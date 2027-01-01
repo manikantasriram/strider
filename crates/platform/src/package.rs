@@ -166,18 +166,19 @@ impl Registration {
 
 /// Do not depend on a settings window being open to clean up the strip.
 /// The check only queries this package family. It never inspects other apps.
-pub fn watch_removal(quit: impl FnOnce() + Send + 'static) -> std::io::Result<()> {
+/// `id` is the app's identifier, so a test build never answers the real setup.
+pub fn watch_removal(id: &str, quit: impl FnOnce() + Send + 'static) -> std::io::Result<()> {
     if !packaged() {
         // A per-session event lets setup request the normal tray shutdown even
         // while the settings UI is busy. No second WebView or process launch.
+        let name = HSTRING::from(format!("Local\\{id}.CloseForSetup"));
         std::thread::Builder::new().name("strider-setup".into()).spawn(move || {
             use windows::Win32::Foundation::{CloseHandle, WAIT_OBJECT_0};
             use windows::Win32::System::Threading::{CreateEventW, WaitForSingleObject, INFINITE};
-            use windows::core::w;
-            // SAFETY: the static name lives for the call, default security is
+            // SAFETY: the name lives for the call, default security is
             // used and this thread owns the handle until the wait completes.
             let Ok(signal) = (unsafe {
-                CreateEventW(None, false, false, w!("Local\\app.strider.wm.CloseForSetup"))
+                CreateEventW(None, false, false, &name)
             }) else { return }; // Older setup can still use --cmd quit.
             let result = unsafe { WaitForSingleObject(signal, INFINITE) };
             let _ = unsafe { CloseHandle(signal) };
@@ -277,13 +278,14 @@ pub fn set_startup(on: bool) -> Result<bool, String> {
 }
 
 
-pub fn signal_ready() {
+/// Tell a waiting setup that this version has started.
+pub fn signal_ready(id: &str) {
     use windows::Win32::Foundation::CloseHandle;
     use windows::Win32::System::Threading::{OpenEventW, SetEvent, EVENT_MODIFY_STATE};
-    use windows::core::w;
+    let name = HSTRING::from(format!("Local\\{id}.UpdateReady"));
     // SAFETY: open only the existing setup event in this session.
     unsafe {
-        if let Ok(handle) = OpenEventW(EVENT_MODIFY_STATE, false, w!("Local\\app.strider.wm.UpdateReady")) {
+        if let Ok(handle) = OpenEventW(EVENT_MODIFY_STATE, false, &name) {
             let _ = SetEvent(handle);
             let _ = CloseHandle(handle);
         }

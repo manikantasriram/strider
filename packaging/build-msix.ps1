@@ -14,7 +14,7 @@ if ($Validation) {
   $Publisher = 'CN=Strider.Desktop.Validation'
   $PublisherDisplayName = 'Strider Local Validation'
 } elseif (!$Name -or !$Publisher -or !$PublisherDisplayName -or $Name -like '*.Validation' -or $Publisher -notlike 'CN=*' -or $Name -notmatch '^[A-Za-z0-9.-]{3,50}$') {
-  throw 'Supply the reserved Partner Center name, publisher and display name. For CI only, use -Validation.'
+  throw 'Supply the reserved Partner Center name, publisher and display name. To test locally, use -Validation.'
 }
 if (!$ReservedName.Trim()) { throw 'A reserved display name is required.' }
 if (-not $Version) {

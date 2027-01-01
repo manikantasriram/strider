@@ -92,7 +92,7 @@ kbd { display: inline-flex; align-items: center; justify-content: center; min-wi
 .demo-keys button[aria-label] { padding-inline: 8px; }
 
 /* ---- sections ---- */
-main > section { padding-block: clamp(56px, 8vw, 104px); }
+main:not(.doc) > section { padding-block: clamp(56px, 8vw, 104px); }
 .split { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 32px clamp(32px, 6vw, 80px); align-items: center; }
 .split p, .lead { margin-top: 18px; color: var(--sub); max-width: 34em; }
 .split.even + .even { padding-top: 0; }
