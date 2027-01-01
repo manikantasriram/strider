@@ -4,14 +4,23 @@ import { REPO_URL } from '../site';
 
 export const metadata: Metadata = {
   title: 'What’s new',
-  description: 'What changed in Strider 1.1.0: nine workspaces on every display, a scratchpad, backups and more.',
+  description: 'What changed in Strider 1.1.1 and 1.1.0: the original blue design, nine workspaces on every display, a scratchpad, backups and more.',
   alternates: { canonical: '/release-notes/' },
 };
 
 export default function ReleaseNotes() {
   return (
-    <Doc title="What’s new" intro="Strider 1.1.0 adds workspaces, a scratchpad and a way to take your setup to another PC.">
-      <div className="cta-row"><Download>Download 1.1.0</Download></div>
+    <Doc title="What’s new" intro="Strider 1.1.1 brings back the original blue design and keeps everything that 1.1.0 added.">
+      <div className="cta-row"><Download>Download 1.1.1</Download></div>
+      <h2 id="v1-1-1">1.1.1</h2>
+      <ul>
+        <li>The original blue design is back, in Strider’s window and on this website.</li>
+        <li>The border around the focused window starts out blue. A color you picked yourself stays.</li>
+        <li>Saved layouts and templates are on the Workspaces page again, and Displays is under Automation.</li>
+        <li>Changing one key of a shortcut can no longer take the keys of another command.</li>
+        <li>When you reconnect a display, the windows that were on it go back to it.</li>
+      </ul>
+      <p>Checked with Narrator, Windows’ own screen reader, with two displays at different scaling, and through sleep and wake. Not checked yet: touchpad swipes. If something is wrong, <a href="/support/">tell me</a>.</p>
       <h2 id="v1-1-0">1.1.0</h2>
       <h3>New</h3>
       <ul>
@@ -32,8 +41,6 @@ export default function ReleaseNotes() {
         <li>If Strider stops responding, it restarts itself and brings your windows back.</li>
         <li>Everything to do with trials and activation is gone.</li>
       </ul>
-      <h3>Not tested yet</h3>
-      <p>These need special hardware or a person, so they haven’t been checked in this version: touchpad swipes, two or more displays, sleep and wake, and use with a real screen reader. If something is wrong, <a href="/support/">tell me</a>.</p>
       <h2 id="v1-0-0">1.0.0</h2>
       <p>The first release, in December 2026: the strip, pairs, grid, zones, saved layouts, rules, display profiles and signed updates.</p>
       <p>The <a href={`${REPO_URL}/blob/main/CHANGELOG.md`}>full changelog</a> is on GitHub.</p>

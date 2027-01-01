@@ -4,7 +4,7 @@
 Your windows sit side by side on one long strip, so opening another app never shrinks the rest.</p>
 
 <p align="center">
-  <a href="https://github.com/manikantasriram/strider/releases/download/v1.1.0/Strider_1.1.0_x64-setup.exe"><img alt="Download Strider for Windows" src="https://img.shields.io/badge/Download_for_Windows-065FCC?style=for-the-badge"></a>
+  <a href="https://github.com/manikantasriram/strider/releases/download/v1.1.1/Strider_1.1.1_x64-setup.exe"><img alt="Download Strider for Windows" src="https://img.shields.io/badge/Download_for_Windows-065FCC?style=for-the-badge"></a>
 </p>
 
 <p align="center">
@@ -27,14 +27,14 @@ Your windows sit side by side on one long strip, so opening another app never sh
 - **Scratchpad.** One window, such as your notes, that a key shows and hides.
 - **Saved layouts.** One key opens the apps you use together and puts them in place.
 - **Zones, stacks and tabs,** for when you want a fixed arrangement.
-- **Rules** for how each app should open, and layouts that return when you connect a monitor (beta).
+- **Rules** for how each app should open, and windows that go back to a display when you reconnect it.
 - **Backups.** Take your settings and layouts to another PC in one file.
 
 It’s free, with no account and no tracking. Your windows go back where they were when you pause or quit.
 
 ## Install
 
-1. [Download the installer](https://github.com/manikantasriram/strider/releases/download/v1.1.0/Strider_1.1.0_x64-setup.exe) and run it. It doesn’t need administrator rights.
+1. [Download the installer](https://github.com/manikantasriram/strider/releases/download/v1.1.1/Strider_1.1.1_x64-setup.exe) and run it. It doesn’t need administrator rights.
 2. Windows may say it doesn’t recognize the program, because the installer has no paid publisher certificate. You can [check your download](https://striderwm.vercel.app/install/#warning) first.
 3. Open Strider from Start and take the one-minute tour.
 

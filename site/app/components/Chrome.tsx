@@ -116,7 +116,7 @@ export function Footer() {
         </div>
         <div className="foot-base">
           <span>
-            © 2026–2027 <a href={AUTHOR_URL}>{AUTHOR}</a>. Strider is not affiliated with Microsoft.
+            © 2027 <a href={AUTHOR_URL}>{AUTHOR}</a>. Strider is not affiliated with Microsoft.
           </span>
           <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>
         </div>

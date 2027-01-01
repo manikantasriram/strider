@@ -65,7 +65,7 @@ export default function Guide() {
       <p>Under Automation, Rules, you can say how an app should open: never tiled, always tiled, at a width, at a place in the strip, or pinned to an edge. A rule can apply only to windows with certain words in the title. You can also restore a layout when an app opens.</p>
 
       <h2 id="two-displays">More than one display</h2>
-      <p>Each display has its own strip. <Keys combo="CapsLock+M" /> sends a window to the next display and <Keys combo="CapsLock+N" /> moves you there. Under Automation, Displays, you can leave a display alone or link the displays connected now to a saved layout. Display links are in beta, because docks don’t always identify a monitor the same way twice.</p>
+      <p>Each display has its own strip. <Keys combo="CapsLock+M" /> sends a window to the next display and <Keys combo="CapsLock+N" /> moves you there. If you unplug a display, its windows move to your main one, and they go back when you reconnect it. Under Automation, Displays, you can leave a display alone or link the displays connected now to a saved layout. Display links are in beta, because docks don’t always identify a monitor the same way twice.</p>
 
       <h2 id="settings">Settings</h2>
       <p>Changes apply as you make them. Appearance holds the theme, border, glow, dimming and dots. Settings, General holds startup, pausing, gaps, the mouse and touchpad, widths, animation and the space kept free at the screen edges.</p>

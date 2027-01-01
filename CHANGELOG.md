@@ -8,6 +8,10 @@ Windows 10 and 11, x64.
 - The border around the focused window is blue. If you still had the amber one Strider came with, it changes once. A color you picked yourself stays.
 - Saved layouts and templates are on the Workspaces page again, and Displays is under Automation.
 - Changing one key of a shortcut can no longer take the keys of another command.
+- Restoring a backup from 1.1.0 brings its settings up to date.
+- When you reconnect a display, the windows that were on it go back to it.
+
+Checked with Narrator, with two displays at different scaling, and through sleep and wake. Not tested yet: touchpad swipes.
 
 ## 1.1.0
 
