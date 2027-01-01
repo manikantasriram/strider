@@ -22,6 +22,7 @@ USAGE:
     strider-probe watch [--location]  Print window events live. Ctrl+C to stop.
                                       --location adds move/resize events (noisy).
     strider-probe monitors            Monitors, work areas and DPI.
+    strider-probe desktop <command>   Run a command on its own invisible desktop.
 ";
 
 fn main() {
@@ -34,6 +35,15 @@ fn main() {
         None | Some("list") => list(flag("--all")),
         Some("watch") => watch(flag("--location")),
         Some("monitors") => monitors(),
+        Some("desktop") if args.len() > 1 => {
+            match strider_platform::process::run_on_private_desktop(&args[1..], 70_000) {
+                Ok(code) => std::process::exit(code as i32),
+                Err(e) => {
+                    eprintln!("{e}");
+                    std::process::exit(1);
+                }
+            }
+        }
         Some("-h" | "--help" | "help") => print!("{HELP}"),
         Some(other) => {
             eprintln!("unknown command: {other}\n\n{HELP}");
