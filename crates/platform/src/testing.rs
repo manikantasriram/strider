@@ -26,9 +26,9 @@ pub fn idle_seconds() -> u32 {
 /// Goes to whichever desktop is on screen.
 pub fn press(keys: &[u16]) -> Result<(), String> {
     let key = |vk: u16, up: bool| {
-        // Arrows, Home, End and the Windows key are "extended" keys.
+        // Arrows, Home, End, Insert and the Windows key are "extended" keys.
         let mut flags = KEYBD_EVENT_FLAGS(0);
-        if matches!(vk, 0x21..=0x28 | 0x5B) {
+        if matches!(vk, 0x21..=0x28 | 0x2D | 0x5B) {
             flags |= KEYEVENTF_EXTENDEDKEY;
         }
         if up {

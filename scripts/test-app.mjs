@@ -167,6 +167,8 @@ try {
   });
   await step("open windows: filter, choose and hide titles", async () => {
     const list = page.locator(".window-list .found");
+    // Choosing the selected window again closes its controls, so start with none.
+    if (await inspector.isVisible()) await button("Close window controls").click();
     await page.getByRole("searchbox", { name: "Filter windows" }).fill("strider test 3");
     await until("one match", async () => await list.count() === 1);
     await list.first().locator(".pick-window").click();
