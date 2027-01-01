@@ -28,6 +28,7 @@ features = [
     "Win32_System_Diagnostics_ToolHelp", # running processes (other window managers)
     "Win32_System_Console",          # Ctrl+C / console close handler
     "Win32_System_LibraryLoader",    # GetModuleHandleW for our hidden window
+    "Win32_System_SystemInformation", # GetTickCount (test tools)
     "Win32_System_Threading",        # OpenProcess, QueryFullProcessImageNameW
     "Win32_UI_Accessibility",        # SetWinEventHook
     "Win32_UI_HiDpi",                # per-monitor DPI awareness and queries

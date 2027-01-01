@@ -11,7 +11,7 @@
 use strider_layout::classify::Verdict;
 use strider_platform::events::{self, WinEventKind};
 use strider_platform::window::{self, WindowInfo};
-use strider_platform::{Rect, dpi, monitor};
+use strider_platform::{Rect, dpi, monitor, testing};
 
 const HELP: &str = "\
 strider-probe: see what Strider sees (milestone M0)
@@ -23,6 +23,12 @@ USAGE:
                                       --location adds move/resize events (noisy).
     strider-probe monitors            Monitors, work areas and DPI.
     strider-probe desktop <command>   Run a command on its own invisible desktop.
+    strider-probe screen <command>    The same, but on screen for up to 50 s, so real keys work.
+                                      Refuses unless the PC has been idle for 3 minutes.
+    strider-probe press <codes>       Hold the first keys and tap the last (hex key codes).
+    strider-probe mouse <x> <y>       Move the mouse pointer.
+    strider-probe focus | idle        Title of the window in use; seconds since the last input.
+    strider-probe freeze <class>      Hang the thread that owns a window of this class.
 ";
 
 fn main() {
@@ -36,7 +42,7 @@ fn main() {
         Some("watch") => watch(flag("--location")),
         Some("monitors") => monitors(),
         Some("desktop") if args.len() > 1 => {
-            match strider_platform::process::run_on_private_desktop(&args[1..], 70_000) {
+            match strider_platform::process::run_on_private_desktop(&args[1..], 70_000, false) {
                 Ok(code) => std::process::exit(code as i32),
                 Err(e) => {
                     eprintln!("{e}");
@@ -44,11 +50,44 @@ fn main() {
                 }
             }
         }
+        Some("screen") if args.len() > 1 => {
+            let idle = testing::idle_seconds();
+            if idle < 180 {
+                eprintln!("someone used this PC {idle} s ago, so the screen was left alone");
+                std::process::exit(3);
+            }
+            match strider_platform::process::run_on_private_desktop(&args[1..], 50_000, true) {
+                Ok(code) => std::process::exit(code as i32),
+                Err(e) => fail(&e),
+            }
+        }
+        Some("focus") => println!("{}", window::foreground().map(window::title).unwrap_or_default()),
+        Some("idle") => println!("{}", testing::idle_seconds()),
+        Some("press") => {
+            let keys: Option<Vec<u16>> = args[1..].iter().map(|k| u16::from_str_radix(k, 16).ok()).collect();
+            done(keys.ok_or("key codes are hexadecimal".to_string()).and_then(|k| testing::press(&k)));
+        }
+        Some("mouse") => match (args.get(1).map(|v| v.parse()), args.get(2).map(|v| v.parse())) {
+            (Some(Ok(x)), Some(Ok(y))) => done(testing::move_mouse(x, y)),
+            _ => fail("mouse needs x and y"),
+        },
+        Some("freeze") if args.len() == 2 => done(testing::freeze(&args[1])),
         Some("-h" | "--help" | "help") => print!("{HELP}"),
         Some(other) => {
             eprintln!("unknown command: {other}\n\n{HELP}");
             std::process::exit(2);
         }
+    }
+}
+
+fn fail(why: &str) -> ! {
+    eprintln!("{why}");
+    std::process::exit(1)
+}
+
+fn done(result: Result<(), String>) {
+    if let Err(e) = result {
+        fail(&e)
     }
 }
 

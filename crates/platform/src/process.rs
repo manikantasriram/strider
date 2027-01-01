@@ -63,11 +63,16 @@ fn waiting_for_a_process_ends_when_it_does() {
 /// Windows, focus, hooks and shortcuts there are separate from the user's, so
 /// tests can move real windows without touching anything they have open.
 /// Returns the exit code, or an error if it didn't start or ran out of time.
-pub fn run_on_private_desktop(command: &[String], ms: u32) -> Result<u32, String> {
+///
+/// `show` puts that desktop on screen while the command runs, because only
+/// the desktop on screen gets real keys and mouse movement. The person's own
+/// desktop comes back when the command ends or the time is up.
+pub fn run_on_private_desktop(command: &[String], ms: u32, show: bool) -> Result<u32, String> {
     use windows::Win32::Foundation::{HANDLE_FLAG_INHERIT, SetHandleInformation, WAIT_OBJECT_0};
     use windows::Win32::System::Console::{GetStdHandle, STD_ERROR_HANDLE, STD_OUTPUT_HANDLE};
     use windows::Win32::System::StationsAndDesktops::{
-        CloseDesktop, CreateDesktopW, DESKTOP_CONTROL_FLAGS,
+        CloseDesktop, CreateDesktopW, DESKTOP_ACCESS_FLAGS, DESKTOP_CONTROL_FLAGS, OpenInputDesktop,
+        SwitchDesktop,
     };
     use windows::Win32::System::Threading::{
         CreateProcessW, GetExitCodeProcess, PROCESS_CREATION_FLAGS, PROCESS_INFORMATION,
@@ -92,6 +97,17 @@ pub fn run_on_private_desktop(command: &[String], ms: u32) -> Result<u32, String
             None,
         )
         .map_err(|e| format!("desktop: {e}"))?;
+        let mut theirs = None;
+        if show {
+            let current = OpenInputDesktop(DESKTOP_CONTROL_FLAGS(0), false, DESKTOP_ACCESS_FLAGS(GENERIC_ALL));
+            match current {
+                Ok(d) if SwitchDesktop(desktop).is_ok() => theirs = Some(d),
+                _ => {
+                    let _ = CloseDesktop(desktop);
+                    return Err("could not show the test desktop. Is the PC locked?".into());
+                }
+            }
+        }
         let out = GetStdHandle(STD_OUTPUT_HANDLE).unwrap_or_default();
         let err = GetStdHandle(STD_ERROR_HANDLE).unwrap_or_default();
         for h in [out, err] {
@@ -134,6 +150,10 @@ pub fn run_on_private_desktop(command: &[String], ms: u32) -> Result<u32, String
                 result
             }
         };
+        if let Some(theirs) = theirs {
+            let _ = SwitchDesktop(theirs);
+            let _ = CloseDesktop(theirs);
+        }
         let _ = CloseDesktop(desktop);
         result
     }

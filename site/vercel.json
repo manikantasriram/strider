@@ -26,19 +26,6 @@
       ]
     },
     {
-      "source": "/windows/Strider_1.0.0_x64-setup.exe",
-      "headers": [
-        {
-          "key": "Content-Disposition",
-          "value": "attachment; filename=\"Strider_1.0.0_x64-setup.exe\""
-        },
-        {
-          "key": "Cache-Control",
-          "value": "public, max-age=0, must-revalidate"
-        }
-      ]
-    },
-    {
       "source": "/updates/:channel.json",
       "headers": [
         {
@@ -51,6 +38,11 @@
   "redirects": [
     {
       "source": "/downloads/:file*",
+      "destination": "/install/",
+      "permanent": false
+    },
+    {
+      "source": "/windows/:file*",
       "destination": "/install/",
       "permanent": false
     },

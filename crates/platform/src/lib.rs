@@ -22,6 +22,7 @@ pub mod position;
 pub mod process;
 pub mod registry;
 pub mod search;
+pub mod testing;
 pub mod toast;
 pub mod touchpad;
 pub mod vdesk;

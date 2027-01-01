@@ -49,9 +49,9 @@ Source: "{#Exe}"; DestDir: "{app}"; DestName: "strider-app.exe"; Flags: ignoreve
 Name: "{userprograms}\{#AppTitle}"; Filename: "{app}\strider-app.exe"; Parameters: "--settings"
 
 [Registry]
-Root: HKCU; Subkey: "Software\Classes\{#Scheme}"; ValueType: string; ValueData: "URL:Strider"; Flags: uninsdeletekeyifempty
-Root: HKCU; Subkey: "Software\Classes\{#Scheme}"; ValueType: string; ValueName: "URL Protocol"; ValueData: ""; Flags: uninsdeletevalue
-Root: HKCU; Subkey: "Software\Classes\{#Scheme}\shell\open\command"; ValueType: string; ValueData: """{app}\strider-app.exe"" ""%1"""; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\Classes\{#Scheme}"; ValueType: string; ValueData: "URL:Strider"; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\Classes\{#Scheme}"; ValueType: string; ValueName: "URL Protocol"; ValueData: ""
+Root: HKCU; Subkey: "Software\Classes\{#Scheme}\shell\open\command"; ValueType: string; ValueData: """{app}\strider-app.exe"" ""%1"""
 
 [Run]
 Filename: "{app}\strider-app.exe"; Parameters: "--settings"; Description: "Open Strider"; Flags: nowait postinstall skipifsilent

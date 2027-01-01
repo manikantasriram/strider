@@ -110,7 +110,7 @@ function make(exe, version) {
 }
 const s = { work, settings: join(home, 'settings.json'), layout: join(home, 'layouts', 'Writing.json'), layoutText: '{"name":"Writing","monitors":[]}' }
 mkdirSync(join(home, 'layouts'))
-s.new = make(newExe, '1.1.0'); s.old = oldExe && make(oldExe, '1.0.0'); s.broken = make(tool('testwin'), '9.9.9')
+s.new = make(newExe, '1.1.0'); s.old = oldExe && make(oldExe, '1.0.0'); s.broken = make(tool('probe'), '9.9.9') // exits at once
 console.log(`Installer: ${(statSync(s.new.installer).size / 1048576).toFixed(1)} MB`)
 writeFileSync(join(work, 'state.json'), JSON.stringify(s))
 let failed = false
@@ -120,5 +120,6 @@ for (const phase of Object.keys(PHASES)) {
   if (r.status) { failed = true; break }
 }
 if (failed) { console.log(`FAILED. Logs: ${work}`); process.exit(1) }
-rmSync(work, { recursive: true, force: true })
+await sleep(1000)
+for (const path of [work, join(LOCAL, 'app.strider.test')]) try { rmSync(path, { recursive: true, force: true }) } catch { console.log(`left behind: ${path}`) }
 console.log('Installer: all passed')
