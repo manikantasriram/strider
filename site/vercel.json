@@ -53,6 +53,16 @@
       "source": "/downloads/:file*",
       "destination": "/install/",
       "permanent": false
+    },
+    {
+      "source": "/thanks",
+      "destination": "/install/",
+      "permanent": true
+    },
+    {
+      "source": "/llms-full.txt",
+      "destination": "/llms.txt",
+      "permanent": true
     }
   ]
 }

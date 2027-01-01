@@ -5,32 +5,21 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
-    "start": "npx serve out",
-    "og": "node scripts/og.mjs"
+    "check": "node scripts/check.mjs"
   },
   "dependencies": {
-    "@tailwindcss/postcss": "^4.3.5",
-    "@types/three": "^0.187.0",
     "@vercel/analytics": "^2.0.1",
     "@vercel/speed-insights": "^2.1.1",
-    "gsap": "3.14.2",
-    "lucide-react": "^1.88.0",
-    "motion": "^15.0.1",
     "next": "16.4.6",
-    "postcss": "^8.5.34",
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "tailwindcss": "^4.3.5",
-    "three": "^0.187.0"
+    "@fontsource-variable/schibsted-grotesk": "6.0.2",
+    "@fontsource-variable/ibm-plex-sans": "6.0.2"
   },
   "devDependencies": {
     "@types/node": "^24",
     "@types/react": "^19",
     "@types/react-dom": "^19",
-    "sharp": "^0.35.6",
     "typescript": "^5"
-  },
-  "allowScripts": {
-    "sharp@0.35.6": true
   }
 }

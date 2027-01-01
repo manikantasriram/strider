@@ -1,18 +1,18 @@
-import { LegalPage } from '../components/Chrome';
-import { AUTHOR, SUPPORT_EMAIL } from '../site';
+import type { Metadata } from 'next';
+import { Doc } from '../components/Chrome';
+import { AUTHOR, REPO_URL, SUPPORT_EMAIL } from '../site';
 
-export const metadata = {
-  title: 'License and previous purchases',
-  description: 'Strider open-source licensing and support for previous purchases.',
+export const metadata: Metadata = {
+  title: 'License',
+  description: 'Strider is free, open-source software under the MIT License.',
   alternates: { canonical: '/terms/' },
 };
 
 export default function Terms() {
-  return <LegalPage title="License and previous purchases">
-    <p>Strider is a Windows utility by {AUTHOR}. Strider 1.0.0 Free Edition RC1 is publicly available under the MIT License. Older release installers are legacy trial builds.</p>
-    <h2>Open-source license</h2>
-    <p>The source code is publicly available under the <a href="https://github.com/manikantasriram/strider/blob/main/LICENSE">MIT License</a>. Free Edition RC1 requires no activation, subscription or payment.</p>
-    <h2>Support for previous purchases</h2>
-    <p>Previous purchases and refund requests remain subject to their original transaction terms and applicable consumer rights. For assistance, contact <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a> with your order reference. Do not post payment information publicly.</p>
-  </LegalPage>;
+  return (
+    <Doc title="License" intro="Strider is free, open-source software under the MIT License.">
+      <p>You can use it at home or at work, change it and share it, as long as you keep the copyright notice. It comes without a warranty. Read the <a href={`${REPO_URL}/blob/main/LICENSE`}>full license</a>. Strider is copyright {AUTHOR}.</p>
+      <p>If you bought an earlier version, the terms of that purchase still apply. Write to <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a> with your order reference if you need help with it.</p>
+    </Doc>
+  );
 }

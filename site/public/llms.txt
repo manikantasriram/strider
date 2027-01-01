@@ -1,13 +1,15 @@
-# Strider 1.0 for Windows
+# Strider
 
-Strider is a scrolling window manager for Windows 10 (version 2004 or later) and Windows 11 x64. Use Quick Pair, Bento Grid and custom zones, save layouts, adjust window widths and automatically restore matching apps when opening an app or connecting a display.
+> A free, open-source scrolling window manager for Windows 10 (version 2004 or later) and Windows 11, x64. Windows sit side by side on one long strip, so opening another app never shrinks the rest.
 
-- [Windows installer availability, pricing and requirements](https://striderwm.vercel.app/install/)
-- [Compatibility](https://striderwm.vercel.app/install/#compatibility)
-- [Website and interactive demo](https://striderwm.vercel.app/#demo)
+Strider also has a grid of every window, pairs, zones, nine workspaces per display, a scratchpad, saved layouts, per-app rules, CapsLock shortcuts and a command line. It is written in Rust, Tauri and React under the MIT License. There is no account, trial or usage tracking. The installer has no publisher certificate, so Windows may warn about it. Photoshop, Premiere Pro and After Effects can resist being resized. Links between monitors and layouts are in beta.
+
+- [Download, requirements and checksum](https://striderwm.vercel.app/install/)
 - [User guide](https://striderwm.vercel.app/guide/)
 - [Keyboard shortcuts](https://striderwm.vercel.app/shortcuts/)
+- [What's new](https://striderwm.vercel.app/release-notes/)
+- [How it is built](https://striderwm.vercel.app/engineering/)
+- [About the creator, Manikanta Sriram](https://striderwm.vercel.app/about/)
 - [Privacy](https://striderwm.vercel.app/privacy/)
 - [Support](https://striderwm.vercel.app/support/)
-
-Strider is transitioning to a free and open-source edition with no activation. The currently downloadable Windows installer is still the older trial build until the replacement passes validation. Users have reported tiling issues with Adobe Photoshop, Premiere Pro and After Effects. Display profiles are in beta.
+- [Source code](https://github.com/manikantasriram/strider)

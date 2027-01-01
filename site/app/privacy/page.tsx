@@ -1,23 +1,28 @@
-import { LegalPage } from '../components/Chrome';
+import type { Metadata } from 'next';
+import { Doc } from '../components/Chrome';
 import { AUTHOR, SUPPORT_EMAIL } from '../site';
-export const metadata = { title:'Privacy policy', description:'How Strider uses window titles, shortcuts and local layout data, plus website analytics, legacy purchases and privacy controls.', alternates:{canonical:'/privacy/'} };
+
+export const metadata: Metadata = {
+  title: 'Privacy',
+  description: 'What Strider reads and stores on your PC, when it goes online, and what this website measures.',
+  alternates: { canonical: '/privacy/' },
+};
 
 export default function Privacy() {
-  return <LegalPage title="Privacy policy" updated="17 December 2026" intro="This policy covers Strider 1.0 for Windows, this website and support from the developer.">
-    <h2>What the Windows app uses</h2>
-    <p>{AUTHOR} develops Strider. The app runs at your user level and reads information about other desktop windows to move, identify and restore them. It uses window titles, executable names, window classes and identifiers, positions, display settings and the focused window. Titles can include a document name or a website title.</p>
-    <p>Strider listens for configured keyboard shortcuts, pointer movement, scrolling and supported touchpad gestures to arrange windows. It does not record a history of typed text or send your keystrokes, window titles, layout data or desktop screenshots to the developer. Strider has no in-app advertising or usage analytics.</p>
-    <h2>Local storage and controls</h2>
-    <p>Preferences, named layouts, session and recovery data and diagnostic logs stay in your Windows user profile. Saved arrangements can include app names and window titles. The embedded settings view keeps local preferences such as favorites. Local files use Windows account permissions. Anyone with access to your account may be able to read them.</p>
-    <p>Use the eye button to mask window titles in the interface. This does not redact previously saved data. Delete workspaces in Workspaces, remove links under Automation, disable session restore in Settings or quit from the tray to stop window management. Settings → About shows the preferences file location. To remove retained files, quit Strider and delete only the Strider data you no longer need after backing up your layouts.</p>
-    <h2>Legacy purchase data</h2>
-    <p>The upcoming free and open-source edition does not request activation keys, perform licence checks, or contact payment providers. Previously released trial builds may have stored activation and trial records locally or contacted Dodo Payments. For help with an earlier purchase, contact support. The currently available installer remains a legacy build until the free replacement is published.</p>
-    <h2>Update checks</h2>
-    <p>When automatic updates are enabled, Strider contacts this site at startup and every six hours to check your selected release channel. These requests expose your IP address to the hosting provider. The app verifies the release and can save a pending installer in your Windows user profile. You can change this in Settings → About.</p>
-    <h2>Website and support</h2>
-    <p>Vercel hosts this site and processes network information such as IP addresses and browser requests to deliver pages and protect the service. Web Analytics and Speed Insights measure page traffic and performance. When enabled, we count demo interactions, download clicks and checkout link clicks. We strip query strings and fragments from analytics page URLs. A browser setting remembers the theme. You can clear this in your browser. See <a href="https://vercel.com/legal/privacy-policy">Vercel’s privacy policy</a>.</p>
-    <p>If you email us, we use your email address and the information you provide to respond. Remove private details from screenshots. Support and prior purchase records are retained only as needed to resolve requests, honor purchases and meet applicable recordkeeping obligations. We do not sell personal data. Providers may process information outside your country. We may disclose information where required by law.</p>
-    <h2>Privacy requests</h2>
-    <p>To ask about access, correction or deletion of information we hold, contact <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>. We cannot access files stored only on your device. For data collected during checkout, contact Dodo Payments.</p>
-  </LegalPage>;
+  return (
+    <Doc title="Privacy" intro="Strider has no account, no ads and no usage tracking. What it knows about your windows stays on your PC.">
+      <p>Last changed on 1 January 2027. Strider is made by {AUTHOR}.</p>
+      <h2>On your PC</h2>
+      <p>To arrange windows, Strider reads their titles, program names, positions and which one is in use, along with your display setup. Titles can include the name of a document or website.</p>
+      <p>It listens for its own shortcuts, mouse movement, the wheel and touchpad swipes. It doesn’t record what you type and doesn’t take screenshots. The overview shows live pictures drawn by Windows, and Strider doesn’t save them.</p>
+      <p>Your settings, saved layouts, last session and error log are files in your Windows account. Layouts and the session include app names and window titles. Anyone who can use your account can read them. Hide titles on the Home page covers them in Strider’s window only.</p>
+      <h2>When Strider goes online</h2>
+      <p>It contacts this website at startup and every six hours to look for an update, and downloads one if you allow it. As with any download, the web host sees your IP address. Turn this off under Settings, Updates and help.</p>
+      <p>Versions before the free edition could store an activation record and check it with Dodo Payments. This version does neither.</p>
+      <h2>This website</h2>
+      <p>Vercel hosts the site and processes IP addresses and browser requests to deliver it. We use Vercel’s Web Analytics and Speed Insights to count page views and measure loading times, without search terms or other details in the address. The installer is downloaded from GitHub, which has its own privacy policy. Your browser remembers whether you chose the light or dark theme. See <a href="https://vercel.com/legal/privacy-policy">Vercel’s privacy policy</a>.</p>
+      <h2>If you write to us</h2>
+      <p>We use your address and what you send to answer you, and keep it only as long as that needs. Cover private details in screenshots. To see, correct or delete what we hold, write to <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>.</p>
+    </Doc>
+  );
 }

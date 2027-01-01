@@ -1,148 +1,71 @@
 import ThemeToggle from './ThemeToggle';
-import MobileNavigation from './MobileNavigation';
-import ScrollShadow from './ScrollShadow';
-import { REPO_URL, AUTHOR, AUTHOR_URL, SUPPORT_EMAIL } from '../site';
+import { AUTHOR, AUTHOR_URL, COFFEE_URL, DOWNLOAD_URL, REPO_URL, SUPPORT_EMAIL } from '../site';
+
+// Plain links throughout: the browser loads each page itself, so a click always
+// lands, even in a tab opened before a deploy.
 
 export function Logo() {
-  return (
-    <svg viewBox="0 0 1024 1024" aria-hidden>
-      <rect width="1024" height="1024" rx="224" fill="#1d2b44" />
-      <rect x="96" y="272" width="176" height="480" rx="48" fill="#5d7396" />
-      <rect x="336" y="176" width="352" height="672" rx="64" fill="#5b9bff" />
-      <rect x="752" y="272" width="176" height="480" rx="48" fill="#5d7396" />
-    </svg>
-  );
+  return <svg className="logo" viewBox="0 0 27 21" aria-hidden><rect x="0" y="3.5" width="6" height="14" rx="1.5" /><rect x="8" width="11" height="21" rx="2" /><rect x="21" y="3.5" width="6" height="14" rx="1.5" /></svg>;
 }
 
-const NAV = [
-  ['Demo', '/#demo'],
-  ['Shortcuts', '/#keys'],
-  ['Layouts', '/#layouts'],
-  ['Features', '/#features'],
-  ['FAQ', '/#faq'],
-  ['Guide', '/guide/'],
-] as const;
-
-function NavLinks() {
-  return NAV.map(([label, href]) => <a href={href} key={href}>{label}</a>);
+export function Download({ children = 'Download for Windows' }: { children?: React.ReactNode }) {
+  return <a className="button primary" href={DOWNLOAD_URL}>{children}</a>;
 }
 
 export function Header() {
   return (
-    <header className="top" id="top">
-      <ScrollShadow />
-      <div className="wrap top-in">
-        <a href="/" className="brand" aria-label="Strider home">
-          <Logo />
-          Strider
-        </a>
-        <nav className="nav" aria-label="Main">
-          <NavLinks />
-        </nav>
-        <div className="top-actions">
-          <ThemeToggle />
-          <a className="btn btn-primary btn-small" href={REPO_URL}>
-            <span className="nav-buy-full">Source code</span>
-            <span className="nav-buy-mobile">GitHub</span>
-          </a>
-          <MobileNavigation links={NAV} />
-        </div>
-      </div>
+    <header className="top wrap">
+      <a href="/" className="brand"><Logo />Strider</a>
+      <nav aria-label="Main">
+        <a href="/#features">Features</a>
+        <a href="/shortcuts/">Shortcuts</a>
+        <a href="/guide/">Guide</a>
+        <a href="/about/">About</a>
+        <a href={REPO_URL}>Source code</a>
+      </nav>
+      <ThemeToggle />
     </header>
   );
 }
 
-const FOOT: { title: string; links: [string, string][] }[] = [
-  {
-    title: 'Product',
-    links: [
-      ['Install Strider', '/install/'],
-      ['Features', '/#features'],
-    ],
-  },
-  {
-    title: 'Help',
-    links: [
-      ['User guide', '/guide/'],
-      ['Keyboard shortcuts', '/shortcuts/'],
-      ['Support', '/support/'],
-      ['Uninstall', '/support/#uninstall'],
-    ],
-  },
-  {
-    title: 'Company',
-    links: [
-      ['About Strider & creator', '/about/'],
-      ['Engineering', '/engineering/'],
-      ['Support the creator', 'https://buymeacoffee.com/manikantasriram'],
-      ['Privacy policy', '/privacy/'],
-      ['Terms of use', '/terms/'],
-    ],
-  },
+const LINKS: [string, [string, string][]][] = [
+  ['Strider', [['Install', '/install/'], ['What’s new', '/release-notes/'], ['How it’s built', '/engineering/'], ['About', '/about/']]],
+  ['Help', [['User guide', '/guide/'], ['Shortcuts', '/shortcuts/'], ['Support', '/support/'], ['Uninstall', '/support/#uninstall']]],
+  ['Guides', [['Split your screen', '/guides/split-screen-windows/'], ['Save window layouts', '/guides/save-window-layouts/'], ['CapsLock shortcuts', '/features/capslock-shortcuts/'], ['Grid', '/features/bento-grid/']]],
+  ['Compared with', [['FancyZones', '/vs/fancyzones-alternative/'], ['GlazeWM and komorebi', '/vs/glazewm-komorebi/'], ['niri', '/vs/niri-for-windows/'], ['PaperWM', '/vs/paperwm-for-windows/']]],
 ];
 
 export function Footer() {
   return (
     <footer className="foot">
       <div className="wrap">
-        <div className="foot-grid">
-          <div className="foot-brand">
-            <a href="/" className="brand" aria-label="Strider home">
-              <Logo />
-              Strider
-            </a>
-            <p>Strider is a scrolling window manager for Windows 10 and 11, with keyboard navigation, flexible layouts, and saved workspaces.</p><p>Created by <a href={AUTHOR_URL}>{AUTHOR}</a>. <a href="/about/#creator-title">Meet the creator</a>. <a href="https://buymeacoffee.com/manikantasriram" target="_blank" rel="noopener noreferrer">Buy me a coffee</a>.</p>
-          </div>
-          {FOOT.map((col) => (
-            <nav key={col.title} aria-label={col.title}>
-              <h4>{col.title}</h4>
-              <ul>
-                {col.links.map(([label, href]) => (
-                  <li key={href}>
-                    {/* Plain links: the browser loads each page itself (and scrolls to a
-                        section), so a click always lands, even on a tab opened before a deploy. */}
-                    <a href={href}>{label}</a>
-                  </li>
-                ))}
-              </ul>
+        <div className="foot-links">
+          {LINKS.map(([title, links]) => (
+            <nav key={title} aria-label={title}>
+              <h2>{title}</h2>
+              <ul>{links.map(([label, href]) => <li key={href}><a href={href}>{label}</a></li>)}</ul>
             </nav>
           ))}
         </div>
         <div className="foot-base">
-          <span>
-            © 2026 <a href={AUTHOR_URL}>{AUTHOR}</a>. Strider is not affiliated with Microsoft.
-          </span>
-          <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>
+          <p>Made by <a href={AUTHOR_URL}>{AUTHOR}</a>. <a href={COFFEE_URL}>Buy me a coffee</a>.</p>
+          <p><a href="/privacy/">Privacy</a> <a href="/terms/">MIT License</a> <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a></p>
+          <p>Not affiliated with Microsoft.</p>
         </div>
       </div>
     </footer>
   );
 }
 
-/** A plain reading page: guide, privacy, terms and the rest. */
-export function LegalPage({
-  title,
-  updated,
-  intro,
-  children,
-}: {
-  title: string;
-  updated?: string;
-  intro?: React.ReactNode;
-  children: React.ReactNode;
-}) {
-  return (
-    <>
-      <Header />
-      <main id="main" className="doc">
-        <div className="wrap" style={{ maxWidth: 780 }}>
-          <h1>{title}</h1>
-          {updated && <p className="updated">Last updated {updated}</p>}
-          {intro && <p className="intro">{intro}</p>}
-          {children}
-        </div>
-      </main>
-      <Footer />
-    </>
-  );
+/** A reading page: guide, privacy, support and the rest. */
+export function Doc({ title, intro, children }: { title: string; intro?: React.ReactNode; children: React.ReactNode }) {
+  return <>
+    <Header />
+    <main id="main" className="doc">
+      <h1>{title}</h1>
+      {intro && <p className="intro">{intro}</p>}
+      {children}
+    </main>
+    <Footer />
+  </>;
 }
