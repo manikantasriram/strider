@@ -698,6 +698,37 @@ pub fn shift_held() -> bool {
     unsafe { GetAsyncKeyState(VK_SHIFT.0 as i32) < 0 }
 }
 
+/// True while any mouse button is held down.
+pub fn any_button_down() -> bool {
+    use windows::Win32::UI::Input::KeyboardAndMouse::{VK_MBUTTON, VK_RBUTTON};
+    // SAFETY: plain key-state queries.
+    unsafe {
+        [VK_LBUTTON, VK_RBUTTON, VK_MBUTTON]
+            .iter()
+            .any(|k| GetAsyncKeyState(k.0 as i32) < 0)
+    }
+}
+
+/// Move the mouse pointer (the "mouse follows focus" setting).
+pub fn set_cursor_pos(x: i32, y: i32) -> bool {
+    // SAFETY: plain call.
+    unsafe { windows::Win32::UI::WindowsAndMessaging::SetCursorPos(x, y) }.is_ok()
+}
+
+/// The top-level window under a screen point.
+pub fn window_at(x: i32, y: i32) -> Option<strider_layout::model::WinId> {
+    use windows::Win32::UI::WindowsAndMessaging::{GA_ROOT, GetAncestor, WindowFromPoint};
+    // SAFETY: both calls accept any point or window handle.
+    let root = unsafe {
+        let hit = WindowFromPoint(windows::Win32::Foundation::POINT { x, y });
+        if hit.is_invalid() {
+            return None;
+        }
+        GetAncestor(hit, GA_ROOT)
+    };
+    (!root.is_invalid()).then_some(strider_layout::model::WinId(root.0 as isize))
+}
+
 /// The mouse pointer, in screen coordinates.
 pub fn cursor_pos() -> Option<(i32, i32)> {
     let mut p = windows::Win32::Foundation::POINT::default();

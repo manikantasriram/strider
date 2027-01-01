@@ -660,6 +660,55 @@ impl Strip {
         Some(col.pinned)
     }
 
+    /// Fill the screen with `n` windows: the focused column and its right-hand
+    /// neighbours (reaching back near the end of the strip). One to three sit
+    /// side by side; four make a 2x2 grid. Returns the first column used, or
+    /// `None` (nothing changed) if there aren't enough unpinned columns.
+    pub fn fill(&mut self, n: u8) -> Option<usize> {
+        let n = n as usize;
+        if !(1..=4).contains(&n) {
+            return None;
+        }
+        let focused = self.focused_win()?;
+        let free: Vec<usize> = (0..self.columns.len())
+            .filter(|i| self.columns[*i].pinned.is_none())
+            .collect();
+        let at = free.iter().position(|i| Some(*i) == self.focused)?;
+        if free.len() < n {
+            return None;
+        }
+        let from = at.min(free.len() - n);
+        let used = &free[from..from + n];
+        if n == 4 {
+            // Later column first, so the earlier indices stay valid.
+            for pair in [[used[2], used[3]], [used[0], used[1]]] {
+                let below = self.columns.remove(pair[1]);
+                let col = &mut self.columns[pair[0]];
+                col.tiles.extend(below.tiles);
+                col.mode = ColumnMode::Stacked;
+                for t in &mut col.tiles {
+                    t.weight = 1.0;
+                }
+            }
+        }
+        // The 2x2 grid's second column moved left by one when its neighbour
+        // was merged into the first.
+        let cols: Vec<usize> = if n == 4 {
+            vec![used[0], used[2] - 1]
+        } else {
+            used.to_vec()
+        };
+        let width = WidthSpec::Fraction(1.0 / cols.len() as f32);
+        for i in &cols {
+            self.columns[*i].width = width;
+            self.columns[*i].restore_width = None;
+        }
+        self.bento = None;
+        self.zones = None;
+        self.focus_win(focused);
+        Some(used[0])
+    }
+
     /// Toggle the focused column between 100 % and its previous width.
     /// Returns `Some(true)` if it is now full width.
     pub fn toggle_focused_full(&mut self) -> Option<bool> {
@@ -1357,5 +1406,74 @@ mod tests {
         let widths: Vec<WidthSpec> = s.columns.iter().map(|c| c.width).collect();
         assert_eq!(widths, vec![HALF, HALF, WidthSpec::Pixels(700), HALF]);
         assert!(s.before_bento.is_empty());
+    }
+}
+
+#[cfg(test)]
+mod fill_tests {
+    use super::*;
+
+    fn strip(n: isize) -> Strip {
+        let mut s = Strip::new();
+        for i in 1..=n {
+            s.push(WinId(i), WidthSpec::Fraction(0.5));
+        }
+        s
+    }
+
+    #[test]
+    fn fill_gives_the_focused_window_and_its_neighbours_equal_widths() {
+        for n in 1..=3u8 {
+            let mut s = strip(5);
+            s.focus_win(WinId(2));
+            assert_eq!(s.fill(n), Some(1));
+            for i in 1..1 + n as usize {
+                assert_eq!(s.columns[i].width, WidthSpec::Fraction(1.0 / n as f32));
+            }
+            assert_eq!(s.columns[4].width, WidthSpec::Fraction(0.5), "others are untouched");
+            assert_eq!(s.focused_win(), Some(WinId(2)));
+        }
+    }
+
+    #[test]
+    fn fill_near_the_end_reaches_back_so_the_screen_is_full() {
+        let mut s = strip(4);
+        s.focus_win(WinId(4));
+        assert_eq!(s.fill(3), Some(1));
+        assert_eq!(s.focused_win(), Some(WinId(4)));
+    }
+
+    #[test]
+    fn fill_four_makes_a_two_by_two_grid_and_keeps_every_window() {
+        let mut s = strip(6);
+        s.focus_win(WinId(3));
+        assert_eq!(s.fill(4), Some(2));
+        assert_eq!(s.len(), 4);
+        assert_eq!(s.columns[2].wins().collect::<Vec<_>>(), [WinId(3), WinId(4)]);
+        assert_eq!(s.columns[3].wins().collect::<Vec<_>>(), [WinId(5), WinId(6)]);
+        assert_eq!(s.window_count(), 6);
+        assert_eq!(s.focused_win(), Some(WinId(3)));
+    }
+
+    #[test]
+    fn fill_refuses_when_there_are_too_few_windows() {
+        let mut s = strip(2);
+        let before = s.clone();
+        assert_eq!(s.fill(3), None);
+        assert_eq!(s.fill(0), None);
+        assert_eq!(s.fill(5), None);
+        assert_eq!(s, before);
+        assert_eq!(Strip::new().fill(1), None);
+    }
+
+    #[test]
+    fn fill_skips_pinned_columns() {
+        let mut s = strip(4);
+        s.columns[1].pinned = Some(PinSide::Left);
+        s.focus_win(WinId(1));
+        assert_eq!(s.fill(2), Some(0));
+        assert_eq!(s.columns[2].width, WidthSpec::Fraction(0.5));
+        s.focus_win(WinId(2));
+        assert_eq!(s.fill(2), None, "a pinned window already has its place");
     }
 }

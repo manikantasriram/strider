@@ -14,6 +14,9 @@ pub enum Align {
     Edge,
     /// Always put it in the middle of the screen (niri's "center focused column").
     Center,
+    /// Middle of the screen, but only once the strip is wider than it. Strips
+    /// that fit stay put.
+    Overflow,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -108,6 +111,24 @@ pub enum Placement {
     Visible(Rect),
     /// Scrolled out of view: the platform moves it to a parking spot.
     Parked,
+}
+
+/// Keep `edges` free at the sides of the work area (for bars and widgets that
+/// don't reserve their own space). At least half the work area always remains.
+pub fn reserve_edges(work: Rect, edges: Insets) -> Rect {
+    let share = |a: i32, b: i32, size: i32| {
+        let (a, b) = (a.max(0), b.max(0));
+        let (sum, max) = (a as i64 + b as i64, (size / 2).max(0) as i64);
+        if sum <= max {
+            (a, b)
+        } else {
+            let a = (a as i64 * max / sum) as i32;
+            (a, max as i32 - a)
+        }
+    };
+    let (left, right) = share(edges.left, edges.right, work.w);
+    let (top, bottom) = share(edges.top, edges.bottom, work.h);
+    work.inset(Insets { left, top, right, bottom })
 }
 
 /// The area columns are laid out in: the work area minus outer gaps.
@@ -266,6 +287,18 @@ pub fn scroll_for_focus(strip: &Strip, cfg: &LayoutConfig, work: &Rect) -> i32 {
     let view = geo.scroll_area.w;
     match cfg.align {
         Align::Center => x + w / 2 - view / 2,
+        Align::Overflow => {
+            let end = geo
+                .spans
+                .iter()
+                .filter_map(|s| match s {
+                    Span::Scroll { x, w } => Some(x + w),
+                    Span::Pinned(_) => None,
+                })
+                .max()
+                .unwrap_or(0);
+            if end <= view { 0 } else { x + w / 2 - view / 2 }
+        }
         Align::Edge => {
             let s = strip.scroll_x;
             if w >= view || x < s {
@@ -832,5 +865,27 @@ mod tests {
         let s = strip(&[WidthSpec::Fraction(1.0)]);
         let r = visible(layout(&s, &cfg(0), &a)[0].1);
         assert_eq!(r, work);
+    }
+
+    #[test]
+    fn overflow_alignment_centres_only_when_the_strip_is_wider_than_the_screen() {
+        let c = LayoutConfig { align: Align::Overflow, ..cfg(8) };
+        let mut fits = strip(&[WidthSpec::Fraction(0.25); 3]);
+        fits.focused = Some(2);
+        fits.scroll_x = 400;
+        assert_eq!(scroll_for_focus(&fits, &c, &WORK), 0);
+        let mut long = strip(&[WidthSpec::Fraction(0.5); 4]);
+        long.focused = Some(1);
+        assert_eq!(scroll_for_focus(&long, &c, &WORK), scroll_to_center(&long, &c, &WORK, 1));
+    }
+
+    #[test]
+    fn reserved_edges_shrink_the_work_area_but_never_swallow_it() {
+        let r = reserve_edges(WORK, Insets { left: 10, top: 40, right: 20, bottom: 30 });
+        assert_eq!(r, Rect::new(10, 40, 1890, 970));
+        let huge = reserve_edges(WORK, Insets { left: 5000, top: 5000, right: 5000, bottom: 5000 });
+        assert!(huge.w >= WORK.w / 2 && huge.h >= WORK.h / 2);
+        assert!(huge.x >= WORK.x && huge.right() <= WORK.right() && huge.bottom() <= WORK.bottom());
+        assert_eq!(reserve_edges(WORK, Insets { left: -5, top: -5, right: -5, bottom: -5 }), WORK);
     }
 }

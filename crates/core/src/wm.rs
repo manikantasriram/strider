@@ -17,7 +17,7 @@ use strider_layout::classify::Verdict;
 use strider_layout::geom::{Insets, Rect};
 use strider_layout::gesture::{Axis, Gesture};
 use strider_layout::layout::{
-    Align, Area, HardEdges, LayoutConfig, Placement, Span, fraction_of, geometry, plan,
+    Align, Area, HardEdges, LayoutConfig, Placement, Span, fraction_of, geometry, plan, reserve_edges,
     scroll_for_focus, scroll_to_center, tab_bars, usable,
 };
 use strider_layout::model::{
@@ -70,6 +70,8 @@ pub struct Options {
     /// Exact hotkeys to use (from saved settings). `None` = the defaults,
     /// adding Win to any that are taken (first run, terminal mode).
     pub hotkeys: Option<Vec<(Action, Combo)>>,
+    /// A second shortcut for an action, on top of its main one.
+    pub extra_hotkeys: Vec<(Action, Combo)>,
     /// Width presets as fractions, cycled by "cycle width".
     pub presets: Vec<f32>,
     pub focus_border: bool,
@@ -100,6 +102,12 @@ pub struct Options {
     pub gestures: bool,
     /// CapsLock + one key runs actions (the two-key layer).
     pub caps_layer: bool,
+    /// Space kept free at the edges of every display, in DIPs.
+    pub reserve: Insets,
+    /// Resting the mouse on a tiled window focuses it.
+    pub focus_follows_mouse: bool,
+    /// Keyboard focus changes bring the mouse pointer along.
+    pub mouse_follows_focus: bool,
     /// Start paused: touch no windows until resumed.
     pub start_paused: bool,
 }
@@ -116,6 +124,7 @@ impl Default for Options {
             anim_ms: 180,
             anim_mode: AnimMode::Async,
             hotkeys: None,
+            extra_hotkeys: Vec::new(),
             presets: Vec::new(),
             focus_border: true,
             border_color: 0xF59E0B,
@@ -136,6 +145,9 @@ impl Default for Options {
             zone_snap_shift: true,
             gestures: true,
             caps_layer: true,
+            reserve: Insets::default(),
+            focus_follows_mouse: false,
+            mouse_follows_focus: false,
             start_paused: false,
         };
         Settings::default().apply_to(&mut o);
@@ -293,6 +305,8 @@ pub struct Report {
     pub recovery_apps: Vec<String>,
     pub mini_ids: Vec<(String, String)>,
     pub hotkeys: Vec<HotkeyStatus>,
+    /// Second shortcuts, for the actions that have one.
+    pub extra_hotkeys: Vec<HotkeyStatus>,
     pub paused: bool,
     pub windows: usize,
     pub monitor: String,
@@ -354,6 +368,12 @@ pub enum Action {
     ToggleFocusMode,
     CommandBar,
     StartWorkspace,
+    /// Focus the window in use on the next display, moving nothing.
+    FocusDisplay,
+    /// Fill the screen with 2, 3, 4 or 1 windows (again: the next count).
+    Fill,
+    Wider,
+    Narrower,
 }
 
 const JUMP_IDS: [&str; 9] = [
@@ -584,11 +604,31 @@ pub const BINDINGS: &[(Action, Mods, u32, &str, &str)] = &[
         "F",
         "focus mode: centre this window, dim the rest",
     ),
+    (
+        Action::FocusDisplay,
+        CAS,
+        b'N' as u32,
+        "N",
+        "focus the next display",
+    ),
+    (
+        Action::Fill,
+        CA,
+        b'V' as u32,
+        "V",
+        "fill the screen with 2, 3, 4 or 1 windows",
+    ),
+    (Action::Wider, CAS, EQUALS, "=", "a little wider"),
+    (Action::Narrower, CAS, MINUS, "-", "a little narrower"),
 ];
 
 impl Action {
     /// Every action, in the order the settings app lists them.
-    pub const ALL: [Action; 49] = [
+    pub const ALL: [Action; 53] = [
+        Action::FocusDisplay,
+        Action::Fill,
+        Action::Wider,
+        Action::Narrower,
         Action::CommandBar,
         Action::StartWorkspace,
         Action::FocusFirst,
@@ -691,6 +731,10 @@ impl Action {
             Action::ToggleFocusMode => "focus-mode",
             Action::CommandBar => "command-bar",
             Action::StartWorkspace => "start-workspace",
+            Action::FocusDisplay => "focus-display",
+            Action::Fill => "fill",
+            Action::Wider => "wider",
+            Action::Narrower => "narrower",
         }
     }
 
@@ -748,6 +792,13 @@ const ZONE_DRAG_TIMER: usize = 9;
 const CHEAT_TIMER: usize = 10;
 const WORKSPACE_TIMER: usize = 11;
 const STARTUP_TIMER: usize = 12;
+/// While "focus follows mouse" is on: where is the pointer resting?
+const HOVER_TIMER: usize = 13;
+const HOVER_MS: u32 = 70;
+/// Hotkey ids of second shortcuts start here, clear of the main ones.
+const EXTRA_HOTKEY_ID: i32 = 1000;
+/// One press of "a little wider": this share of the screen.
+const WIDTH_STEP: f32 = 0.05;
 const CHEAT_MS: u32 = 900;
 const SETTLE_MS: u32 = 250;
 
@@ -799,6 +850,7 @@ pub(crate) struct Wm {
     // ---- settings app (M5) ----
     bound: Vec<(i32, Action)>,
     hotkeys: Vec<HotkeyStatus>,
+    extra_hotkeys: Vec<HotkeyStatus>,
     commands: Option<Receiver<Command>>,
     paused: bool,
     // ---- overlays ----
@@ -857,6 +909,72 @@ pub(crate) struct Wm {
     pan_samples: VecDeque<(Instant, i32)>,
     /// A live grid resize is being laid out: move neighbours instantly.
     live_resizing: bool,
+    /// Repeated "fill" presses: the screen, the count shown, and the strip
+    /// before the first press (each count starts from that).
+    fill: Option<(usize, u8, Strip)>,
+    /// Focus follows mouse: the last pointer position and the window it
+    /// stopped on.
+    mouse_at: Option<(i32, i32)>,
+    hover: Option<WinId>,
+}
+
+/// The same windows, in any order?
+fn same_windows(a: &Strip, b: &Strip) -> bool {
+    let (mut a, mut b) = (a.all_wins(), b.all_wins());
+    a.sort_unstable();
+    b.sort_unstable();
+    a == b
+}
+
+/// The next arrangement after showing `shown` windows: 2, 3, 4, then 1,
+/// skipping counts there aren't enough windows for.
+fn next_fill(base: &Strip, shown: u8) -> Option<(u8, usize, Strip)> {
+    (0..4).map(|k| (shown + k) % 4 + 1).find_map(|n| {
+        let mut s = base.clone();
+        let first = s.fill(n)?;
+        Some((n, first, s))
+    })
+}
+
+#[cfg(test)]
+mod fill_cycle_tests {
+    use super::*;
+
+    fn strip(n: isize) -> Strip {
+        let mut s = Strip::new();
+        for i in 1..=n {
+            s.push(WinId(i), WidthSpec::Fraction(0.5));
+        }
+        s.focused = Some(0);
+        s
+    }
+
+    #[test]
+    fn presses_go_two_three_four_one_and_start_over() {
+        let base = strip(5);
+        let mut shown = 1;
+        let mut seen = Vec::new();
+        for _ in 0..5 {
+            let (n, _, s) = next_fill(&base, shown).expect("five windows are enough");
+            assert!(same_windows(&base, &s));
+            seen.push(n);
+            shown = n;
+        }
+        assert_eq!(seen, [2, 3, 4, 1, 2]);
+    }
+
+    #[test]
+    fn counts_without_enough_windows_are_skipped() {
+        assert_eq!(next_fill(&strip(1), 1).map(|f| f.0), Some(1));
+        assert_eq!(next_fill(&strip(2), 2).map(|f| f.0), Some(1));
+        assert_eq!(next_fill(&strip(3), 3).map(|f| f.0), Some(1));
+        assert!(next_fill(&Strip::new(), 1).is_none());
+    }
+
+    #[test]
+    fn a_closed_window_starts_a_new_cycle() {
+        assert!(!same_windows(&strip(3), &strip(2)));
+    }
 }
 
 fn hard_edges(m: &Rect, all: &[Rect]) -> HardEdges {
@@ -967,6 +1085,7 @@ impl Wm {
             stats: Stats::default(),
             bound: Vec::new(),
             hotkeys: Vec::new(),
+            extra_hotkeys: Vec::new(),
             commands: None,
             paused: false,
             border: Border::default(),
@@ -1002,6 +1121,9 @@ impl Wm {
             panning: false,
             pan_samples: VecDeque::new(),
             live_resizing: false,
+            fill: None,
+            mouse_at: None,
+            hover: None,
         })
     }
 
@@ -1041,6 +1163,24 @@ impl Wm {
         }
     }
 
+    /// The part of a display Strider lays windows out in.
+    fn area_for(&self, m: &MonitorInfo) -> Area {
+        let px = |dip: i32| dip * m.dpi as i32 / 96;
+        let r = self.opts.reserve;
+        Area {
+            work: reserve_edges(
+                m.work_area,
+                Insets {
+                    left: px(r.left),
+                    top: px(r.top),
+                    right: px(r.right),
+                    bottom: px(r.bottom),
+                },
+            ),
+            hard: hard_edges(&m.rect, &self.monitor_rects),
+        }
+    }
+
     fn monitor_index_for(&self, r: &Rect) -> Option<usize> {
         monitor_for_rect(r, &self.monitor_rects)
     }
@@ -1069,10 +1209,7 @@ impl Wm {
         }
         let m = self.monitors[mi].clone();
         let cfg = self.make_cfg(&m);
-        let area = Area {
-            work: m.work_area,
-            hard: hard_edges(&m.rect, &self.monitor_rects),
-        };
+        let area = self.area_for(&m);
         self.screens.push(Screen {
             monitor: m,
             desktop: desk,
@@ -1168,7 +1305,129 @@ impl Wm {
             self.register_hotkeys();
         } else {
             for (id, _) in self.bound.drain(..) { self.host.unregister_hotkey(id); }
+            self.host.kill_timer(HOVER_TIMER);
         }
+    }
+
+    /// Start or stop following the mouse, as the setting says.
+    fn watch_mouse(&mut self) {
+        self.hover = None;
+        if self.opts.focus_follows_mouse {
+            self.mouse_at = overlay::cursor_pos();
+            self.host.set_timer(HOVER_TIMER, HOVER_MS);
+        } else {
+            self.host.kill_timer(HOVER_TIMER);
+        }
+    }
+
+    /// Focus follows mouse. Only a pointer that moved and then came to rest
+    /// counts, so windows sliding under a still pointer never take focus.
+    fn hover_tick(&mut self) {
+        let Some(at) = overlay::cursor_pos() else { return };
+        let moved = self.mouse_at.replace(at) != Some(at);
+        if overlay::any_button_down()
+            || self.dragging.is_some()
+            || self.anim_start.is_some()
+            || self.panning
+            || self.overview.is_open()
+            || self.search.is_open()
+        {
+            self.hover = None;
+            return;
+        }
+        let under = overlay::window_at(at.0, at.1);
+        if moved {
+            self.hover = under;
+            return;
+        }
+        if let Some(win) = self.hover.take()
+            && under == Some(win)
+            && window::foreground() != Some(win)
+            && self.screen_of(win).is_some()
+            && !position::is_hung(win)
+        {
+            let _ = position::focus(win);
+        }
+    }
+
+    /// Mouse follows focus: put the pointer in the middle of `win`, unless
+    /// it is already on it.
+    fn bring_mouse(&mut self, win: WinId) {
+        if !self.opts.mouse_follows_focus {
+            return;
+        }
+        let Some((r, true)) = self.targets.get(&win).copied() else {
+            return;
+        };
+        let inside = overlay::cursor_pos()
+            .is_some_and(|(x, y)| x >= r.x && x < r.right() && y >= r.y && y < r.bottom());
+        if !inside {
+            let to = (r.x + r.w / 2, r.y + r.h / 2);
+            if overlay::set_cursor_pos(to.0, to.1) {
+                self.mouse_at = Some(to);
+                self.hover = None;
+            }
+        }
+    }
+
+    /// Focus the window in use on the next display that has one.
+    fn focus_next_display(&mut self) {
+        let here = self.active_screen().map(|i| self.screens[i].monitor.name.clone());
+        let n = self.monitors.len();
+        let at = here
+            .and_then(|name| self.monitors.iter().position(|m| m.name == name))
+            .unwrap_or(0);
+        let visible = self.visible_screens();
+        let next = (1..n).map(|k| (at + k) % n).find_map(|mi| {
+            visible.iter().copied().find(|si| {
+                let s = &self.screens[*si];
+                s.monitor.name == self.monitors[mi].name && !s.strip.is_empty()
+            })
+        });
+        let Some(si) = next else {
+            self.notify("No other display has a window".to_string());
+            return;
+        };
+        let strip = &mut self.screens[si].strip;
+        if strip.focused.is_none() {
+            strip.focused = Some(0);
+        }
+        self.cur = Some(si);
+        let Some(win) = self.screens[si].strip.focused_win() else { return };
+        if !position::is_hung(win) {
+            let _ = position::focus(win);
+        }
+        self.scroll_and_apply(si);
+        self.show_indicator(si);
+        self.bring_mouse(win);
+    }
+
+    /// Fill the screen with the focused window and its neighbours.
+    fn fill_screen(&mut self, si: usize) {
+        let (base, shown, first_press) = match self.fill.take() {
+            Some((i, n, base)) if i == si && same_windows(&base, &self.screens[si].strip) => {
+                (base, n, false)
+            }
+            _ => (self.screens[si].strip.clone(), 1, true),
+        };
+        let Some((n, first, strip)) = next_fill(&base, shown) else {
+            self.show_indicator(si);
+            return;
+        };
+        self.screens[si].strip = strip;
+        if first_press {
+            self.push_undo(si, base.clone(), Action::Fill.label());
+        }
+        self.fill = Some((si, n, base));
+        let s = &mut self.screens[si];
+        if let Span::Scroll { x, .. } = geometry(&s.strip, &s.cfg, &s.area.work).spans[first] {
+            s.strip.scroll_x = x;
+        }
+        self.log(format!("fill: {n} window(s)"));
+        self.retries.clear();
+        self.pending_width.clear();
+        self.apply();
+        self.show_indicator(si);
     }
 
     /// (Re-)register every hotkey (DESIGN.md 6.1).
@@ -1270,6 +1529,28 @@ impl Wm {
             statuses.push(status);
         }
         self.hotkeys = statuses;
+        self.register_extra_hotkeys();
+    }
+
+    /// Second shortcuts. One that is taken is reported and left out; the
+    /// action's main shortcut still works.
+    fn register_extra_hotkeys(&mut self) {
+        self.extra_hotkeys.clear();
+        for (i, (action, combo)) in self.opts.extra_hotkeys.clone().into_iter().enumerate() {
+            let id = EXTRA_HOTKEY_ID + i as i32;
+            let ok = self.host.register_hotkey(id, combo.mods, combo.vk);
+            if ok {
+                self.bound.push((id, action));
+            }
+            self.extra_hotkeys.push(HotkeyStatus {
+                action: action.id(),
+                label: action.label(),
+                combo: if ok { combo.name() } else { String::new() },
+                requested: combo.name(),
+                ok,
+                note: (!ok).then(|| "taken by Strider, Windows or another app".into()),
+            });
+        }
     }
 
     fn report(&self) -> Report {
@@ -1279,6 +1560,7 @@ impl Wm {
             mini_ids: self.minis.keys().map(|id| (id.0.to_string(),
                 self.meta.get(id).map(|x| x.0.clone()).unwrap_or_default())).collect(),
             hotkeys: self.hotkeys.clone(),
+            extra_hotkeys: self.extra_hotkeys.clone(),
             paused: self.paused,
             windows: self.total_windows(),
             monitor: format!(
@@ -1332,6 +1614,7 @@ impl Wm {
     }
 
     pub(crate) fn start(&mut self) {
+        self.watch_mouse();
         for m in &self.monitors {
             self.log(format!(
                 "display {}{}: {}x{} at {}% · work area {}x{}{}",
@@ -1691,6 +1974,7 @@ impl Wm {
             Input::Host(HostMsg::Timer(ADOPT_TIMER)) => self.adopt_tick(),
             Input::Host(HostMsg::Timer(STARTUP_TIMER)) => self.startup_tick(),
             Input::Host(HostMsg::Timer(WORKSPACE_TIMER)) => self.auto_workspace(),
+            Input::Host(HostMsg::Timer(HOVER_TIMER)) => self.hover_tick(),
             Input::Host(HostMsg::Timer(FULLSCREEN_TIMER)) => self.fullscreen_tick(),
             Input::Host(HostMsg::Timer(ZONE_DRAG_TIMER)) => self.zone_drag_tick(),
             Input::Host(HostMsg::Timer(CHEAT_TIMER)) => {
@@ -2230,6 +2514,8 @@ impl Wm {
             "move up",
             "move down",
             "cycle width",
+            "a little",
+            "fill the",
             "full width",
             "center",
             "stack into",
@@ -2247,6 +2533,7 @@ impl Wm {
             "pin to",
             "float",
             "send to next",
+            "focus the next",
             "focus border",
             "dim inactive",
             "quit",
@@ -2512,6 +2799,9 @@ impl Wm {
     }
 
     fn on_action(&mut self, action: Action) {
+        if action != Action::Fill {
+            self.fill = None;
+        }
         if matches!(action, Action::CommandBar | Action::StartWorkspace) {
             if let Some(tx) = &self.desktop_actions {
                 let _ = tx.send(action);
@@ -2573,9 +2863,17 @@ impl Wm {
             self.toggle_focus_mode();
             return;
         }
+        if action == Action::FocusDisplay {
+            self.focus_next_display();
+            return;
+        }
         let Some(si) = self.active_screen() else {
             return;
         };
+        if action == Action::Fill {
+            self.fill_screen(si);
+            return;
+        }
         if matches!(action, Action::ToggleZones | Action::NextZoneLayout) {
             let default = self.opts.zone_template;
             let strip = &mut self.screens[si].strip;
@@ -2669,6 +2967,23 @@ impl Wm {
                         .cycle_focused_width(&presets, action == Action::CycleWidth, current)
                         .is_some()
                 }
+                Action::Wider | Action::Narrower => {
+                    let Some(f) = strip.focused else { return };
+                    let base = if strip.columns[f].pinned.is_some() {
+                        usable(&s.area.work, &s.cfg).w
+                    } else {
+                        geometry(strip, &s.cfg, &s.area.work).scroll_area.w
+                    };
+                    let current = match strip.columns[f].width {
+                        WidthSpec::Fraction(x) => x,
+                        WidthSpec::Pixels(p) => fraction_of(p, base, s.cfg.inner_gap),
+                    };
+                    let max = if self.opts.wide_presets { 2.0 } else { 1.0 };
+                    let next = nudge_width(current, action == Action::Wider, max);
+                    strip.columns[f].width = WidthSpec::Fraction(next);
+                    strip.columns[f].restore_width = None;
+                    (next - current).abs() > 0.001
+                }
                 Action::ToggleFull => strip.toggle_focused_full().is_some(),
                 Action::Center => {
                     if strip.bento.is_some() {
@@ -2746,6 +3061,8 @@ impl Wm {
                 | Action::FocusAttention
                 | Action::CommandBar
                 | Action::StartWorkspace
+                | Action::FocusDisplay
+                | Action::Fill
                 | Action::ToggleFocusMode => false,
             }
         };
@@ -2754,6 +3071,8 @@ impl Wm {
                 action,
                 Action::CycleWidth
                     | Action::CycleWidthBack
+                    | Action::Wider
+                    | Action::Narrower
                     | Action::ToggleFull
                     | Action::StackLeft
                     | Action::StackRight
@@ -2810,6 +3129,9 @@ impl Wm {
             self.apply();
         } else {
             self.scroll_and_apply(si);
+        }
+        if focus_after && let Some(w) = self.screens[si].strip.focused_win() {
+            self.bring_mouse(w);
         }
         self.show_indicator(si);
     }
@@ -3063,7 +3385,7 @@ impl Wm {
             }
             let s = &mut self.screens[si];
             s.strip.scroll_x = scroll_to_center(&s.strip, &s.cfg, &s.area.work, i);
-            if self.opts.align == Align::Edge {
+            if self.opts.align != Align::Center {
                 s.strip.scroll_x = scroll_for_focus(&s.strip, &s.cfg, &s.area.work);
             }
             self.log("scroll: snapped to nearest window");
@@ -3215,11 +3537,9 @@ impl Wm {
                 .cloned()
             {
                 let cfg = self.make_cfg(&m);
+                let area = self.area_for(&m);
                 let s = &mut self.screens[i];
-                s.area = Area {
-                    work: m.work_area,
-                    hard: hard_edges(&m.rect, &self.monitor_rects),
-                };
+                s.area = area;
                 s.cfg = cfg;
                 s.monitor = m;
                 i += 1;
@@ -3336,17 +3656,25 @@ impl Wm {
                 Command::Apply(settings, reply) => {
                     let t0 = Instant::now();
                     let before_hotkeys = self.opts.hotkeys.clone();
+                    let before_extra = self.opts.extra_hotkeys.clone();
                     let before_disabled = self.opts.disabled_displays.clone();
                     settings.apply_to(&mut self.opts);
                     if !self.opts.preview_reconnect { self.recovery = None; }
                     for i in 0..self.screens.len() {
                         let m = self.screens[i].monitor.clone();
                         self.screens[i].cfg = self.make_cfg(&m);
+                        self.screens[i].area = self.area_for(&m);
                     }
                     if self.paused {
                         self.capture_input(false);
-                    } else if self.opts.hotkeys != before_hotkeys || self.opts.hotkeys.is_none() {
-                        self.register_hotkeys();
+                    } else {
+                        if self.opts.hotkeys != before_hotkeys
+                            || self.opts.extra_hotkeys != before_extra
+                            || self.opts.hotkeys.is_none()
+                        {
+                            self.register_hotkeys();
+                        }
+                        self.watch_mouse();
                     }
                     if !self.paused && self.opts.disabled_displays != before_disabled {
                         self.update_disabled_displays();
@@ -4881,6 +5209,10 @@ pub const CAPS_LAYER: &[(u32, &str, Action)] = &[
     (0xBC, ",", Action::PinLeft),
     (0xBE, ".", Action::PinRight),
     (0x4D, "M", Action::NextDisplay),
+    (0x4E, "N", Action::FocusDisplay),
+    (0x56, "V", Action::Fill),
+    (0x21, "PageUp", Action::Wider),
+    (0x22, "PageDown", Action::Narrower),
     (0x5A, "Z", Action::ToggleZones),
     (0x09, "Tab", Action::NextZoneLayout),
     (0x4F, "O", Action::Overview),
@@ -4994,6 +5326,22 @@ struct FocusModeSaved {
 
 // Compute percentages in logical pixels. Avoid an unreadably narrow editor
 // on a small laptop and leave room for three windows on a wide monitor.
+/// A column's width one step wider or narrower, between a tenth of the
+/// screen and `max`.
+fn nudge_width(current: f32, wider: bool, max: f32) -> f32 {
+    let step = if wider { WIDTH_STEP } else { -WIDTH_STEP };
+    (current + step).clamp(0.1, max.max(current))
+}
+
+#[test]
+fn width_nudges_stay_on_the_screen() {
+    assert!((nudge_width(0.5, true, 1.0) - 0.55).abs() < 0.001);
+    assert!((nudge_width(0.5, false, 1.0) - 0.45).abs() < 0.001);
+    assert_eq!(nudge_width(0.98, true, 1.0), 1.0);
+    assert_eq!(nudge_width(0.12, false, 1.0), 0.1);
+    assert!(nudge_width(1.5, false, 1.0) < 1.5, "a wide column can always shrink");
+}
+
 fn adaptive_width(physical: i32, scale: u32) -> u32 {
     match physical.max(0) as u64 * 100 / scale.max(1) as u64 {
         0..=1199 => 67,

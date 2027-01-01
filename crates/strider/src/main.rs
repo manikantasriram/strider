@@ -11,7 +11,9 @@ USAGE:
 OPTIONS:
     --gap <dip>          Gap between windows (default 8; 0 for none)
     --outer <dip>        Gap at the screen edges (default: same as --gap)
-    --align edge|center  Where the focused window goes (default edge)
+    --align edge|center|overflow
+                         Where the focused window goes (default edge; overflow
+                         centres it only when the strip is wider than the screen)
     --only <exe>         Only manage this app, e.g. --only strider-testwin.exe
                          (repeat for more). Safe way to try Strider out.
     --wide               Add 150 % and 200 % (wider than the screen) to the width cycle.
@@ -46,7 +48,8 @@ fn parse() -> Result<Option<Options>, String> {
                 opts.align = match args.next().as_deref() {
                     Some("edge") => Align::Edge,
                     Some("center") => Align::Center,
-                    _ => return Err("--align must be edge or center".into()),
+                    Some("overflow") => Align::Overflow,
+                    _ => return Err("--align must be edge, center or overflow".into()),
                 }
             }
             "--only" => opts

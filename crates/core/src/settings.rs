@@ -22,7 +22,8 @@ pub struct Settings {
     pub inner_gap: i32,
     /// DIPs at the screen edges.
     pub outer_gap: i32,
-    /// "edge" or "center".
+    /// "edge", "center", or "overflow" (centre only strips wider than the
+    /// screen).
     pub align: String,
     /// Animation length; 0 = off.
     pub anim_ms: u32,
@@ -32,6 +33,14 @@ pub struct Settings {
     /// Action id (e.g. "focus-left") -> combo (e.g. "Ctrl+Alt+Left").
     /// Empty means "use the defaults".
     pub hotkeys: BTreeMap<String, String>,
+    /// A second combo for an action, same shape as `hotkeys`.
+    pub extra_hotkeys: BTreeMap<String, String>,
+    /// Space kept free at the edges of every display.
+    pub reserved_edges: ReservedEdges,
+    /// Resting the mouse on a tiled window focuses it.
+    pub focus_follows_mouse: bool,
+    /// Moving focus with the keyboard brings the mouse pointer along.
+    pub mouse_follows_focus: bool,
     /// Width presets in percent, cycled by "cycle width" (editable).
     pub width_presets: Vec<u32>,
     /// Coloured ring around the focused window.
@@ -93,6 +102,17 @@ pub struct Settings {
 
 /// Current settings format (see `settings_version`).
 pub(crate) const SETTINGS_VERSION: u32 = 2;
+
+/// Space kept free at each screen edge, in DIPs (for bars and widgets that
+/// don't reserve their own).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct ReservedEdges {
+    pub top: i32,
+    pub right: i32,
+    pub bottom: i32,
+    pub left: i32,
+}
 
 /// User-tunable look of the strip indicator (the dot island). All DIPs.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -183,6 +203,10 @@ impl Default for Settings {
             anim_mode: "async".into(),
             wide_presets: false,
             hotkeys: BTreeMap::new(),
+            extra_hotkeys: BTreeMap::new(),
+            reserved_edges: ReservedEdges::default(),
+            focus_follows_mouse: false,
+            mouse_follows_focus: false,
             width_presets: vec![25, 33, 50, 66, 75],
             focus_border: true,
             border_color: "#F59E0B".into(),
@@ -282,7 +306,7 @@ impl Settings {
         self.inner_gap = self.inner_gap.clamp(0, 200);
         self.outer_gap = self.outer_gap.clamp(0, 200);
         self.anim_ms = self.anim_ms.min(2000);
-        if self.align != "center" {
+        if !matches!(self.align.as_str(), "center" | "overflow") {
             self.align = "edge".into();
         }
         if self.anim_mode != "defer" {
@@ -294,6 +318,13 @@ impl Settings {
         if self.width_presets.is_empty() {
             self.width_presets = vec![25, 33, 50, 66, 75];
         }
+        let r = &mut self.reserved_edges;
+        for edge in [&mut r.top, &mut r.right, &mut r.bottom, &mut r.left] {
+            *edge = (*edge).clamp(0, 600);
+        }
+        self.extra_hotkeys.retain(|id, combo| {
+            Action::from_id(id).is_some() && Combo::parse(combo).is_ok()
+        });
         self.border_width = self.border_width.clamp(1, 12);
         self.dim_amount = self.dim_amount.min(90);
         self.border_color = format!("#{:06X}", parse_color(&self.border_color));
@@ -317,11 +348,23 @@ impl Settings {
     pub fn apply_to(&self, opts: &mut Options) {
         opts.inner_gap = self.inner_gap;
         opts.outer_gap = self.outer_gap;
-        opts.align = if self.align == "center" {
-            Align::Center
-        } else {
-            Align::Edge
+        opts.align = match self.align.as_str() {
+            "center" => Align::Center,
+            "overflow" => Align::Overflow,
+            _ => Align::Edge,
         };
+        opts.reserve = strider_layout::geom::Insets {
+            left: self.reserved_edges.left,
+            top: self.reserved_edges.top,
+            right: self.reserved_edges.right,
+            bottom: self.reserved_edges.bottom,
+        };
+        opts.focus_follows_mouse = self.focus_follows_mouse;
+        opts.mouse_follows_focus = self.mouse_follows_focus;
+        opts.extra_hotkeys = Action::ALL
+            .iter()
+            .filter_map(|a| Some((*a, Combo::parse(self.extra_hotkeys.get(a.id())?).ok()?)))
+            .collect();
         opts.anim_ms = self.anim_ms;
         opts.anim_mode = if self.anim_mode == "defer" {
             AnimMode::Defer
@@ -521,6 +564,32 @@ mod tests {
             (p.inner_gap, p.outer_gap, p.align.as_str()),
             (200, 8, "edge")
         );
+    }
+
+    #[test]
+    fn new_layout_and_focus_settings_reach_the_window_manager() {
+        let json = r#"{"align": "overflow", "focusFollowsMouse": true, "mouseFollowsFocus": true,
+            "reservedEdges": {"top": 32, "left": -4, "right": 99999},
+            "extraHotkeys": {"quit": "Win+Alt+Q", "nope": "Win+Alt+X", "fill": "banana"}}"#;
+        let s = Settings::from_json(json).clamped();
+        let e = s.reserved_edges;
+        assert_eq!((e.top, e.right, e.bottom, e.left), (32, 600, 0, 0));
+        assert_eq!(s.extra_hotkeys.len(), 1, "unknown actions and keys are dropped");
+        let mut o = Options::default();
+        s.apply_to(&mut o);
+        assert_eq!(o.align, Align::Overflow);
+        assert!(o.focus_follows_mouse && o.mouse_follows_focus);
+        assert_eq!(o.reserve.top, 32);
+        assert_eq!(o.extra_hotkeys[0].0, Action::Quit);
+        assert_eq!(Settings::from_json(&serde_json::to_string(&s).unwrap()), s);
+    }
+
+    #[test]
+    fn settings_from_version_1_0_keep_working_and_change_nothing() {
+        let s = Settings::from_json(r#"{"settingsVersion": 2, "align": "center", "outerGap": 3}"#);
+        assert_eq!((s.align.as_str(), s.outer_gap), ("center", 3));
+        assert!(s.extra_hotkeys.is_empty() && !s.focus_follows_mouse && !s.mouse_follows_focus);
+        assert_eq!(s.reserved_edges, ReservedEdges::default());
     }
 
     #[test]
