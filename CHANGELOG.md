@@ -22,7 +22,7 @@ Windows 10 and 11, x64.
 ### Better
 
 - Strider’s window opens faster and uses less memory.
-- Every screen works with the keyboard and a screen reader.
+- Every screen works with the keyboard and has labels for screen readers.
 - If Strider stops responding, it restarts and restores your layout.
 - Strider warns you if another window manager is running.
 

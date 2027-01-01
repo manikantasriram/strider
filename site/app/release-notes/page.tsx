@@ -29,7 +29,7 @@ export default function ReleaseNotes() {
       <h3>Better</h3>
       <ul>
         <li>The tour shows you the strip with your own windows.</li>
-        <li>Every screen works with the keyboard and a screen reader.</li>
+        <li>Every screen works with the keyboard and has labels for screen readers.</li>
         <li>If Strider stops responding, it restarts itself and brings your windows back.</li>
         <li>Everything to do with trials and activation is gone.</li>
       </ul>
