@@ -135,7 +135,7 @@ impl Default for Options {
             extra_hotkeys: Vec::new(),
             presets: Vec::new(),
             focus_border: true,
-            border_color: 0xF59E0B,
+            border_color: 0x2B8CFF,
             border_width: 3,
             border_glow: false,
             outline_others: false,

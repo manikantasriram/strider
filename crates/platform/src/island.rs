@@ -973,7 +973,7 @@ mod tests {
             pad_x: 10,
             pad_y: 7,
             font_px: 12,
-            accent: 0xF59E0B,
+            accent: 0x2B8CFF,
             bg_color: 0x1C1C1E,
             dot_color: 0x5C5C60,
         }

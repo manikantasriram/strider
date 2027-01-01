@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
-import { Plus, Search } from 'lucide-react'
+import { Keyboard, Plus, Search } from 'lucide-react'
 import { comboFrom, matches, MODS } from './lib.ts'
 import { useStore } from './store.tsx'
-import type { Hotkey } from './types.ts'
+import type { Hotkey, Report } from './types.ts'
 import { Dialog, Keys, PageHead, Section, Switch } from './ui.tsx'
 
 const VIM = {
@@ -27,7 +27,7 @@ const SERIES: [first: string, rest: RegExp, label: string][] = [
 const sentence = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
 
 export default function Shortcuts() {
-  const { report, settings, update, boot } = useStore()
+  const { report, settings, update, boot, say } = useStore()
   const [filter, setFilter] = useState('')
   const [editing, setEditing] = useState<{ hotkey: Hotkey; second: boolean } | null>(null)
   const second = new Map(report.extraHotkeys.map(h => [h.action, h]))
@@ -47,46 +47,75 @@ export default function Shortcuts() {
   }
 
   return <>
-    <PageHead title="Shortcuts">Every command works from any app. Click a shortcut to change it.</PageHead>
-    <label className="filter big"><Search size={18} aria-hidden/>
-      <input type="search" aria-label="Filter shortcuts" placeholder="Find a command or a key" value={filter} onChange={e => setFilter(e.target.value)}/></label>
+    <PageHead title="Shortcuts">Find a command or change a key combination.</PageHead>
+    <label className="filter-layouts command-filter"><Search size={15} aria-hidden/>
+      <input type="search" aria-label="Filter shortcuts" placeholder="Find a command or key…" value={filter} onChange={e => setFilter(e.target.value)}/></label>
 
     {!filter && <>
-      <Section title="CapsLock" hint="Hold CapsLock and press a key. Shift+CapsLock still turns capitals on and off.">
-        <Switch label="Use CapsLock as the Strider key" checked={settings.capsLayer} onChange={capsLayer => update({ capsLayer }, true)}/>
-        {settings.capsLayer && <ul className="caps-list">{caps.map(([key, what]) => <li key={what}><Keys combo={key}/><span>{sentence(what)}</span></li>)}</ul>}
+      <Section title="CapsLock shortcuts" hint="Hold CapsLock to see this list. Shift+CapsLock still toggles capitals.">
+        <Switch label="Use CapsLock as the Strider key" sub="Off: CapsLock works as it always did, and only the shortcuts below work." checked={settings.capsLayer} onChange={capsLayer => update({ capsLayer }, true)}/>
+        {settings.capsLayer && <ul className="caps-grid">{caps.map(([key, what]) => <li key={what} className="caps-item">
+          <span className="caps-combo"><kbd>CapsLock</kbd><kbd>{key}</kbd></span><span className="caps-what" title={what}>{what}</span></li>)}</ul>}
       </Section>
-      <section className="section" aria-labelledby="presets-title">
-        <h2 id="presets-title">Key sets</h2><p className="hint">Replaces the shortcuts below. Your CapsLock keys stay the same.</p>
-        <div className="cards">{PRESETS.map(p => <button key={p.name} className="card" onClick={() => update({ hotkeys: p.keys ? { ...boot.defaults, ...p.keys } : {} }, true)}>
-          <b>{p.name}</b><small>{p.detail}</small></button>)}</div>
-      </section>
+      <Section title="Presets" hint="Choose a familiar set of keyboard bindings. Your CapsLock keys stay the same.">
+        <div className="preset-grid">{PRESETS.map(p => <button key={p.name} className="preset-card" onClick={() => update({ hotkeys: p.keys ? { ...boot.defaults, ...p.keys } : {} }, true)}>
+          <span className="preset-name">{p.name}</span><span className="preset-sub">{p.detail}</span></button>)}</div>
+      </Section>
     </>}
 
     <section className="section" aria-labelledby="all-title">
-      <div className="section-head"><h2 id="all-title">All shortcuts</h2>
-        <button className="quiet" onClick={() => update({ hotkeys: {}, extraHotkeys: {} }, true)}>Reset all</button></div>
+      <h2 id="all-title">Keyboard shortcuts</h2>
       {problems > 0 && !filter && <p className="hint">{problems} {problems === 1 ? 'shortcut is' : 'shortcuts are'} used by Windows or another app. Strider shows what it uses instead.</p>}
-      <div className="rows">
-        {!shown.length && <p className="empty-line" role="status">No shortcut matches.</p>}
+      <div className="card">
+        {!shown.length && <div role="status" className="row empty">No matching shortcuts.</div>}
         {shown.map(h => {
           const extra = second.get(h.action)
-          return <div className="row" key={h.action} data-action={h.action}>
-            <div className="row-text"><div className="row-label">{sentence(h.label)}</div>
-              {(h.note || !h.ok) && <div className={'row-sub' + (h.ok ? '' : ' bad-text')}>{h.requested}: {h.note ?? 'taken by Windows or another app'}</div>}
-              {extra && !extra.ok && <div className="row-sub bad-text">{extra.requested}: {extra.note ?? 'taken by Windows or another app'}</div>}</div>
-            <div className="row-control">
-              <button className="key-button" aria-label={`${sentence(h.label)}: ${h.combo || 'no shortcut'}. Change`} onClick={() => setEditing({ hotkey: h, second: false })}>{h.combo ? <Keys combo={h.combo}/> : 'Set'}</button>
-              {extra ? <><button className="key-button" aria-label={`Second shortcut: ${extra.combo || extra.requested}. Change`} onClick={() => setEditing({ hotkey: extra, second: true })}><Keys combo={extra.combo || extra.requested}/></button>
-                <button className="quiet" aria-label={`Remove the second shortcut for ${h.label}`} onClick={() => remove(h.action)}>Remove</button></>
-                : <button className="icon-button" aria-label={`Add a second shortcut for ${h.label}`} title="Add a second shortcut" onClick={() => setEditing({ hotkey: { ...h, requested: '' }, second: true })}><Plus size={16} aria-hidden/></button>}
+          const name = sentence(h.label)
+          const value = new Set(h.requested.split('+').slice(0, -1))
+          const key = h.requested.split('+').at(-1) ?? ''
+          const set = (mods: Set<string>, k: string) => {
+            const combo = [...MODS.filter(m => mods.has(m)), k].join('+')
+            const clash = clashWith(report, combo, h)
+            if (clash) say(`${combo} already does this: ${clash.label}. To change several keys at once, press the keyboard button.`, true)
+            else update({ hotkeys: { ...settings.hotkeys, [h.action]: combo } }, true)
+          }
+          return <div className="row hk" key={h.action} data-action={h.action}>
+            <div className="row-text"><div className="row-label">{name}</div><Badge h={h}/>
+              {extra && <div className="second-key"><span>or</span><Keys combo={extra.combo || extra.requested}/>
+                <button className="quiet" aria-label={`Change the second shortcut for ${h.label}`} onClick={() => setEditing({ hotkey: extra, second: true })}>Change</button>
+                <button className="quiet" aria-label={`Remove the second shortcut for ${h.label}`} onClick={() => remove(h.action)}>Remove</button>
+                {!extra.ok && <span className="badge bad">{extra.note ?? 'Taken by Windows or another app'}</span>}</div>}</div>
+            <div className="row-control hk-edit" role="group" aria-label={`Shortcut for ${h.label}`}>
+              {MODS.map(m => <button key={m} className={'chip' + (value.has(m) ? ' on' : '')} aria-pressed={value.has(m)} onClick={() => {
+                const mods = new Set(value)
+                if (!mods.delete(m)) mods.add(m)
+                if (['Ctrl', 'Win', 'Alt'].some(x => mods.has(x))) set(mods, key)
+                else say('Shortcuts need Ctrl, Win or Alt.', true)
+              }}>{m}</button>)}
+              <span className="plus">+</span>
+              <select value={key} aria-label={`Key for ${h.label}`} onChange={e => set(value, e.target.value)}>
+                {!boot.keys.includes(key) && <option value={key}>{key || 'Key'}</option>}
+                {boot.keys.map(k => <option key={k}>{k}</option>)}</select>
+              <button className="btn icon" aria-label={`Record a shortcut for ${h.label}`} title="Press the keys instead" onClick={() => setEditing({ hotkey: h, second: false })}><Keyboard aria-hidden/></button>
+              {!extra && <button className="btn icon" aria-label={`Add a second shortcut for ${h.label}`} title="Add a second shortcut" onClick={() => setEditing({ hotkey: { ...h, requested: '' }, second: true })}><Plus aria-hidden/></button>}
             </div>
           </div>
         })}
       </div>
+      <div className="actions"><button className="btn" onClick={() => update({ hotkeys: {}, extraHotkeys: {} }, true)}>Reset to defaults</button></div>
     </section>
     {editing && <Recorder {...editing} onClose={() => setEditing(null)}/>}
   </>
+}
+
+/** What already uses this combo, apart from the shortcut being edited. */
+function clashWith(report: Report, combo: string, edited: Hotkey) {
+  return [...report.hotkeys, ...report.extraHotkeys].find(h => h.combo === combo && !(h.action === edited.action && h.requested === edited.requested))
+}
+
+function Badge({ h }: { h: Hotkey }) {
+  if (!h.ok) return <div className="badge bad">{h.note ? sentence(h.note) : 'Taken by Windows or another app'}</div>
+  return <div className={'badge ' + (h.note ? 'warn' : 'good')}>Active{h.note && ` · ${h.note}`}</div>
 }
 
 /** Press the keys, or pick them: shortcuts Strider already owns never reach this window. */
@@ -97,7 +126,7 @@ function Recorder({ hotkey, second, onClose }: { hotkey: Hotkey; second: boolean
   const [key, setKey] = useState(parts.at(-1) ?? '')
   const combo = [...MODS.filter(m => mods.has(m)), key].join('+')
   const usable = Boolean(key) && ['Ctrl', 'Win', 'Alt'].some(m => mods.has(m))
-  const clash = [...report.hotkeys, ...report.extraHotkeys].find(h => h.combo === combo && !(h.action === hotkey.action && h.requested === hotkey.requested))
+  const clash = clashWith(report, combo, hotkey)
 
   useEffect(() => {
     const press = (e: KeyboardEvent) => {
@@ -115,25 +144,25 @@ function Recorder({ hotkey, second, onClose }: { hotkey: Hotkey; second: boolean
   return <Dialog title={sentence(hotkey.label)} onClose={onClose}>
     <p>Press the new {second ? 'second ' : ''}shortcut, or choose its keys.</p>
     <div className="recorder">
-      {MODS.map(m => <label key={m}><input type="checkbox" checked={mods.has(m)} onChange={() => {
+      {MODS.map(m => <label key={m} className={'chip' + (mods.has(m) ? ' on' : '')}><input type="checkbox" className="sr-only" checked={mods.has(m)} onChange={() => {
         const next = new Set(mods)
         if (!next.delete(m)) next.add(m)
         setMods(next)
-      }}/><span>{m}</span></label>)}
+      }}/>{m}</label>)}
       <select aria-label="Key" value={key} onChange={e => setKey(e.target.value)}>
         <option value="" disabled>Key</option>
         {boot.keys.map(k => <option key={k}>{k}</option>)}</select>
     </div>
     <p role="status" className={clash ? 'bad-text' : undefined}>{clash ? `${combo} already does this: ${clash.label}.` : usable ? combo : 'Include Ctrl, Win or Alt.'}</p>
-    <div className="buttons end">
+    <div className="btn-row">
       {!second && settings.hotkeys[hotkey.action] && <button className="quiet" onClick={() => {
         const next = { ...settings.hotkeys }
         delete next[hotkey.action]
         update({ hotkeys: next }, true)
         onClose()
       }}>Use the default</button>}
-      <button onClick={onClose}>Cancel</button>
-      <button className="primary" disabled={!usable || Boolean(clash)} onClick={() => {
+      <button className="btn" onClick={onClose}>Cancel</button>
+      <button className="btn primary" disabled={!usable || Boolean(clash)} onClick={() => {
         update(second ? { extraHotkeys: { ...settings.extraHotkeys, [hotkey.action]: combo } } : { hotkeys: { ...settings.hotkeys, [hotkey.action]: combo } }, true)
         onClose()
       }}>Save shortcut</button>

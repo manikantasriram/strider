@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { CircleHelp, Info, Keyboard, LayoutDashboard, Layers, Monitor, Palette, PanelsTopLeft, House, Scan, Search, Settings2, Workflow, type LucideIcon } from 'lucide-react'
-import { api, errorText, isBar, isTauri, isFullscreen, setFullscreen, showWindow } from './api.ts'
+import { Expand, House, Info, Keyboard, Layers, LayoutDashboard, ListChecks, Minimize, Monitor, Palette, PanelLeft, Scan, Search, Settings2, SlidersHorizontal, Workflow, X, type LucideIcon } from 'lucide-react'
+import { api, errorText, isBar, isFullscreen, isTauri, setFullscreen, showWindow } from './api.ts'
 import { saveLocal } from './lib.ts'
 import { readPrivacy, StoreProvider, useSettings, type Notice, type PageId, type Store } from './store.tsx'
 import type { AppState } from './types.ts'
-import { Mark } from './ui.tsx'
+import { Mark, Slide } from './ui.tsx'
+import Clock from './Clock.tsx'
 import Finder from './Palette.tsx'
 import Home from './Home.tsx'
 import Workspaces from './Workspaces.tsx'
@@ -19,19 +20,29 @@ export interface PageInfo { id: PageId; label: string; icon: LucideIcon; find: s
 
 /** `find` holds the words people search for that aren't in the name. */
 export const PAGES: PageInfo[] = [
-  { id: 'home', label: 'Home', icon: House, find: 'windows strip desktop pair focus mode grid undo timer width' },
-  { id: 'workspaces', label: 'Workspaces', icon: Layers, find: 'numbers names switch send scratchpad hidden window' },
-  { id: 'layouts', label: 'Layouts', icon: LayoutDashboard, find: 'saved restore start share import export zones snap grid template favorite pin' },
-  { id: 'shortcuts', label: 'Shortcuts', icon: Keyboard, find: 'hotkeys keys capslock vim presets record second' },
-  { id: 'rules', label: 'Rules', icon: Workflow, find: 'apps float tile automatic open at width exception compatibility' },
-  { id: 'look', label: 'Appearance', icon: Palette, find: 'theme dark light border glow outline dim color indicator dots gap animation presets accent' },
-  { id: 'general', label: 'General settings', icon: Settings2, find: 'startup pause meeting mouse touchpad gestures scroll widths edges backup restore import export quit' },
-  { id: 'displays', label: 'Displays', icon: Monitor, find: 'monitor screen dock reconnect profile' },
-  { id: 'diagnostics', label: 'Diagnostics', icon: Scan, find: 'window ignored excluded dpi debug report' },
-  { id: 'about', label: 'Updates and help', icon: Info, find: 'version support email bug command line link missing window release notes privacy' },
+  { id: 'home', label: 'Home', icon: House, find: 'windows timeline focus live strip columns pin move stack width float arrange pair split ratio bento grid undo timer' },
+  { id: 'workspaces', label: 'Workspaces', icon: Layers, find: 'numbers names switch send scratchpad hidden launch start apps templates favorite pinned saved layouts restore share import export' },
+  { id: 'layouts', label: 'Layouts', icon: LayoutDashboard, find: 'zones fancyzones grid snap drag priority' },
+  { id: 'shortcuts', label: 'Shortcuts', icon: Keyboard, find: 'hotkeys keys keyboard combo capslock vim presets record second' },
+  { id: 'rules', label: 'Rules', icon: ListChecks, find: 'automation apps auto float tile open at width slot exception compatibility' },
+  { id: 'displays', label: 'Displays', icon: Monitor, find: 'automation monitor screen dock reconnect profile' },
+  { id: 'look', label: 'Appearance', icon: Palette, find: 'theme dark light border glow outline dim colour color indicator island dots accent' },
+  { id: 'general', label: 'General', icon: SlidersHorizontal, find: 'settings startup pause meeting gap animation mouse touchpad gestures scroll widths height edges backup restore import export quit presets compact present deep work' },
+  { id: 'diagnostics', label: 'Diagnostics', icon: Scan, find: 'window ignored excluded monitor dpi debug report' },
+  { id: 'about', label: 'About', icon: Info, find: 'updates version support help email bug automation command line link rescue missing window release notes privacy tour' },
 ]
-const TABS: [PageId, string][] = [['general', 'General'], ['displays', 'Displays'], ['diagnostics', 'Diagnostics'], ['about', 'Updates and help']]
-const NAV: [PageId, string][] = [['home', 'Home'], ['workspaces', 'Workspaces'], ['layouts', 'Layouts'], ['shortcuts', 'Shortcuts'], ['rules', 'Rules'], ['look', 'Appearance'], ['general', 'Settings']]
+
+/** The sidebar. Some entries open a page with tabs. */
+const NAV: { id: string; label: string; icon: LucideIcon; pages: PageId[]; group?: string }[] = [
+  { id: 'home', label: 'Home', icon: House, pages: ['home'], group: 'Workspace' },
+  { id: 'workspaces', label: 'Workspaces', icon: Layers, pages: ['workspaces'] },
+  { id: 'layouts', label: 'Layouts', icon: LayoutDashboard, pages: ['layouts'] },
+  { id: 'shortcuts', label: 'Shortcuts', icon: Keyboard, pages: ['shortcuts'], group: 'Preferences' },
+  { id: 'rules', label: 'Automation', icon: Workflow, pages: ['rules', 'displays'] },
+  { id: 'look', label: 'Appearance', icon: Palette, pages: ['look'] },
+  { id: 'general', label: 'Settings', icon: Settings2, pages: ['general', 'diagnostics', 'about'] },
+  { id: 'diagnostics', label: 'Diagnostics', icon: Scan, pages: ['diagnostics'] },
+]
 
 /** Page names used by 1.0 links and scripts still work. */
 const OLD_NAMES: Record<string, PageId> = { windows: 'home', zones: 'layouts', hotkeys: 'shortcuts' }
@@ -53,22 +64,37 @@ function useTheme(theme: string | undefined, accent: string | null) {
   useEffect(() => {
     const style = document.documentElement.style
     if (!accent || !/^#[0-9a-f]{6}$/i.test(accent)) {
-      for (const name of ['--accent', '--accent-ink', '--stage', '--stage-ink', '--stage-sub']) style.removeProperty(name)
+      for (const name of ['--accent', '--accent-ink', '--accent-soft']) style.removeProperty(name)
       return
     }
     const [r, g, b] = accent.slice(1).match(/../g)!.map(part => {
       const v = parseInt(part, 16) / 255
       return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4
     }) as [number, number, number]
-    const ink = 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.179 ? '#000' : '#fff'
     style.setProperty('--accent', accent)
-    style.setProperty('--accent-ink', ink)
-    if (document.documentElement.dataset.theme === 'light') {
-      style.setProperty('--stage', accent)
-      style.setProperty('--stage-ink', ink)
-      style.setProperty('--stage-sub', ink)
-    }
-  }, [accent, theme])
+    style.setProperty('--accent-ink', 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.179 ? '#000' : '#fff')
+    style.setProperty('--accent-soft', `color-mix(in srgb, ${accent} 20%, transparent)`)
+  }, [accent])
+}
+
+/** Full screen covers the taskbar, unlike maximizing. F11 does the same. */
+function useFullscreen(say: (text: string, bad?: boolean) => void) {
+  const [full, setFull] = useState(false)
+  useEffect(() => {
+    const sync = () => void isFullscreen().then(setFull).catch(() => {})
+    sync()
+    addEventListener('resize', sync)
+    document.addEventListener('fullscreenchange', sync)
+    return () => { removeEventListener('resize', sync); document.removeEventListener('fullscreenchange', sync) }
+  }, [])
+  const change = useCallback(async (next?: boolean) => {
+    try {
+      const on = next ?? !await isFullscreen()
+      await setFullscreen(on)
+      setFull(on)
+    } catch { say('Full screen isn’t available here. Maximize the window instead.', true) }
+  }, [say])
+  return [full, change] as const
 }
 
 export default function App() {
@@ -82,7 +108,20 @@ export default function App() {
   const [autostart, setAutostart] = useState(false)
   const say = useCallback((text: string, bad = false) => setNotice(text ? { text, bad } : null), [])
   const { settings, report, setReport, update, adopt } = useSettings(say)
+  const [full, changeFull] = useFullscreen(say)
   const main = useRef<HTMLElement>(null)
+
+  // The sidebar folds to icons by itself in a narrow window, or when asked.
+  const [narrow, setNarrow] = useState(() => innerWidth < 760)
+  const [flyout, setFlyout] = useState(false)
+  const [collapsed, setCollapsed] = useState(false)
+  const rail = narrow ? !flyout : collapsed
+  useEffect(() => {
+    const size = matchMedia('(max-width: 759px)')
+    const resize = () => { setNarrow(size.matches); setFlyout(false) }
+    size.addEventListener('change', resize)
+    return () => size.removeEventListener('change', resize)
+  }, [])
 
   useTheme(settings?.theme, settings?.useSystemAccent ? boot?.systemAccent ?? null : null)
 
@@ -117,6 +156,7 @@ export default function App() {
 
   const go = useCallback((next: PageId) => {
     setPage(next)
+    setFlyout(false)
     setNotice(n => n?.bad ? n : null)
     requestAnimationFrame(() => {
       main.current?.scrollTo({ top: 0, behavior: 'instant' })
@@ -135,22 +175,26 @@ export default function App() {
   const touring = Boolean(boot?.showTour && !settings?.tourDone)
   useEffect(() => {
     if (isBar || touring) return
-    const key = async (e: KeyboardEvent) => {
+    const key = (e: KeyboardEvent) => {
       if (e.repeat || e.altKey || e.metaKey || e.shiftKey) return
+      const dialog = document.querySelector('dialog[open]:not(.quick-find)')
       if (e.key === 'F11' && !e.ctrlKey) {
         e.preventDefault()
-        try { await setFullscreen(!await isFullscreen()) } catch { say('Full screen isn’t available here. Maximize the window instead.', true) }
+        void changeFull()
+      } else if (e.key === 'Escape' && full && !document.querySelector('dialog[open]')) {
+        e.preventDefault()
+        void changeFull(false)
       } else if (e.ctrlKey && e.key.toLowerCase() === 'k') {
         e.preventDefault()
-        if (!document.querySelector('dialog[open]:not(.palette)')) setFinding(open => !open)
-      } else if (e.ctrlKey && /^[1-7]$/.test(e.key) && !document.querySelector('dialog[open]')) {
+        if (!dialog) setFinding(open => !open)
+      } else if (e.ctrlKey && /^[1-8]$/.test(e.key) && !document.querySelector('dialog[open]')) {
         e.preventDefault()
-        go(NAV[Number(e.key) - 1]![0])
+        go(NAV[Number(e.key) - 1]!.pages[0]!)
       }
     }
     addEventListener('keydown', key)
     return () => removeEventListener('keydown', key)
-  }, [touring, go, say])
+  }, [touring, go, full, changeFull])
 
   const store = useMemo<Store | null>(() => {
     if (!boot || !settings || !report) return null
@@ -172,44 +216,67 @@ export default function App() {
     }
   }, [boot, settings, report, paused, update, adopt, say, go, privacy, setReport])
 
-  if (fatal) return <div className="fatal" role="alert"><Mark/><h1>Strider couldn’t start this window</h1><p>{fatal}</p></div>
+  if (fatal) return <div className="fatal" role="alert"><h1>Strider couldn’t start this window</h1><p>{fatal}</p></div>
   if (!store) return null
 
-  const palette = <Finder onClose={() => isBar ? void api.finishBar() : setFinding(false)}
+  const finder = <Finder onClose={() => isBar ? void api.finishBar() : setFinding(false)}
     onPage={id => isBar ? void api.finishBar(id) : go(id)}/>
-  if (isBar) return <StoreProvider value={store}>{palette}</StoreProvider>
+  if (isBar) return <StoreProvider value={store}><div className="floating-bar">{finder}</div></StoreProvider>
 
-  const inSettings = TABS.some(([id]) => id === page)
+  const section = NAV.find(n => n.pages.includes(page))!
+  const current = NAV.findLast(n => n.pages.includes(page))!.id
   return <StoreProvider value={store}>
-    <a className="skip" href="#main" onClick={e => { e.preventDefault(); main.current?.querySelector('h1')?.focus() }}>Skip to content</a>
-    <div className="shell">
-      <header className="top">
-        <div className="brand"><Mark/><span>Strider</span></div>
-        <nav aria-label="Main">
-          {NAV.map(([id, label]) => {
-            const Icon = PAGES.find(p => p.id === id)!.icon
-            const on = id === page || (id === 'general' && inSettings)
-            return <button key={id} title={label} aria-current={on ? 'page' : undefined} onClick={() => go(id)}>
-              <Icon size={18} aria-hidden/><span>{label}</span>
-            </button>
-          })}
-        </nav>
-        <button className="icon-button" aria-label="Find anything" title="Find anything (Ctrl+K)" aria-keyshortcuts="Control+K" onClick={() => setFinding(true)}><Search size={18} aria-hidden/></button>
-        <button className={'state' + (paused ? ' off' : '')} aria-pressed={!paused} title={paused ? 'Resume tiling' : 'Pause tiling and put every window back'}
-          onClick={() => void store.attempt(async () => setPaused(await api.setPaused(!paused)))}>
-          <i aria-hidden/><span>{paused ? 'Paused' : 'Tiling on'}</span>
+    <div className={'shell' + (rail ? ' compact-nav' : '') + (flyout && narrow ? ' flyout' : '')}
+      onKeyDown={e => { if (e.key === 'Escape' && flyout) { e.preventDefault(); setFlyout(false) } }}>
+      <a className="skip" href="#main" onClick={e => { e.preventDefault(); main.current?.querySelector('h1')?.focus() }}>Skip to content</a>
+      {flyout && narrow && <button className="dismiss-rail" aria-label="Close the sidebar" onClick={() => setFlyout(false)}/>}
+      <nav className="side" aria-label="Main">
+        <div className="desk-buttons">
+          <button className="btn icon" aria-label={rail ? 'Expand sidebar' : 'Collapse sidebar'} title={rail ? 'Expand sidebar' : 'Collapse sidebar'}
+            aria-expanded={!rail} onClick={() => narrow ? setFlyout(!flyout) : setCollapsed(!collapsed)}><PanelLeft aria-hidden/></button>
+          <button className="btn icon" aria-label={full ? 'Exit full screen' : 'Full screen'} title={(full ? 'Exit full screen' : 'Full screen') + ' (F11)'}
+            aria-keyshortcuts="F11" onClick={() => void changeFull()}>{full ? <Minimize aria-hidden/> : <Expand aria-hidden/>}</button>
+        </div>
+        <div className="brand">
+          <Mark/>
+          <div>
+            <div className="brand-name">Strider</div>
+            <div className="brand-sub"><span className={'dot' + (paused ? ' off' : '')} aria-hidden/>{paused ? 'Paused' : 'Tiling active'}</div>
+          </div>
+        </div>
+        <button className="search find-trigger" aria-label="Search Ctrl K" title="Search (Ctrl+K)" aria-keyshortcuts="Control+K" onClick={() => { setFlyout(false); setFinding(true) }}>
+          <Search size={15} aria-hidden/> Search <kbd aria-hidden>Ctrl K</kbd>
         </button>
-      </header>
-      <main id="main" ref={main}>
-        {!isTauri && <p className="sample">Sample data. This is a preview of the screens in a browser.</p>}
-        {store.boot.conflicts.length > 0 && <p className="warning" role="status">
-          <CircleHelp size={18} aria-hidden/>{store.boot.conflicts.join(' and ')} is also arranging windows. Use one at a time, or they will fight.
-        </p>}
-        {inSettings && <div className="tabs" role="group" aria-label="Settings sections">
-          {TABS.map(([id, label]) => <button key={id} aria-current={id === page ? 'page' : undefined} onClick={() => go(id)}>{label}</button>)}
+        {NAV.map(({ id, label, icon: Icon, pages, group }) => <div key={id} className="nav-item">
+          {group && <div className="nav-group">{group}</div>}
+          <button className={'nav' + (current === id ? ' on' : '')} aria-label={label} title={rail ? label : undefined}
+            aria-current={current === id ? 'page' : undefined} onClick={() => go(pages[0]!)}>
+            {current === id && <Slide id="nav" className="nav-pill"/>}
+            <span className="nav-tile" data-icon={id}><Icon strokeWidth={1.8} aria-hidden/></span>
+            <span className="nav-label">{label}</span>
+          </button>
+        </div>)}
+        <div className="side-foot">
+          <Clock/>
+          <span className="license-link">Free &amp; open source</span>
+          {!isTauri && <div className="preview-tag">Sample windows</div>}
+          <div className="side-version">Strider {store.boot.version.split(' ')[0]}</div>
+        </div>
+      </nav>
+
+      <main className="content" id="main" ref={main} inert={narrow && flyout}>
+        {store.boot.conflicts.length > 0 && <div className="banner" role="status">
+          {store.boot.conflicts.join(' and ')} is also arranging windows. Use one at a time, or they will fight.
         </div>}
-        <div className={'page ' + page} key={page}>
-          {page === 'home' && <Home onFind={() => setFinding(true)} onPrivacy={() => {
+        <div className="page" data-view={page} key={page}>
+          {section.pages.length > 1 && <div className="section-switch">
+            <h1 tabIndex={-1}>{section.label}</h1>
+            <div className="subnav" role="group" aria-label={section.label}>
+              {section.pages.map(id => <button key={id} aria-pressed={page === id} onClick={() => go(id)}>
+                {page === id && <Slide id="tab" className="tab-surface"/>}<span>{PAGES.find(p => p.id === id)!.label}</span></button>)}
+            </div>
+          </div>}
+          {page === 'home' && <Home onPrivacy={() => {
             setPrivacy(!privacy)
             if (!saveLocal('privacy', String(!privacy))) say('Strider won’t remember this after you close the window.', true)
           }}/>}
@@ -225,13 +292,11 @@ export default function App() {
         </div>
       </main>
       <div className="notice-area" role="status" aria-live="polite">
-        {notice && <div className={'notice' + (notice.bad ? ' bad' : '')}>
-          <PanelsTopLeft size={16} aria-hidden/><span>{notice.text}</span>
-          <button onClick={() => setNotice(null)}>Close</button>
-        </div>}
+        {notice && <div className={'notice' + (notice.bad ? ' bad' : '')}><span>{notice.text}</span>
+          <button className="quiet" aria-label="Close message" onClick={() => setNotice(null)}><X size={15} aria-hidden/></button></div>}
       </div>
     </div>
     {touring && <Tour onDone={() => { update({ tourDone: true }, true); go('home') }}/>}
-    {finding && !touring && palette}
+    {finding && !touring && finder}
   </StoreProvider>
 }

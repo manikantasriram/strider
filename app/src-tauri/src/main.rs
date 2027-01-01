@@ -164,7 +164,7 @@ fn background_of(app: &AppHandle) -> tauri::window::Color {
         Some(t) => t == tauri::Theme::Light,
         None => strider_core::apps_use_light_theme(),
     };
-    if light { tauri::window::Color(255, 255, 255, 255) } else { tauri::window::Color(17, 19, 23, 255) }
+    if light { tauri::window::Color(244, 245, 248, 255) } else { tauri::window::Color(21, 22, 25, 255) }
 }
 
 fn apply(app: &AppHandle, settings: Settings) -> Result<Applied, String> {
@@ -824,7 +824,7 @@ fn main() {
                 .on_menu_event(|app, event| match event.id().as_ref() {
                     "commands" => workspaces::command_bar(app),
                     "settings" => open_settings(app),
-                    "manage-layouts" => open_settings_at(app, Some("layouts")),
+                    "manage-layouts" => open_settings_at(app, Some("workspaces")),
                     id if id.starts_with(SAVED_LAYOUT_ACTION) => {
                         let name = id[SAVED_LAYOUT_ACTION.len()..].to_string();
                         let core = app.state::<StriderApp>().core.clone();

@@ -116,7 +116,7 @@ pub struct Settings {
 }
 
 /// Current settings format (see `settings_version`).
-pub(crate) const SETTINGS_VERSION: u32 = 3;
+pub(crate) const SETTINGS_VERSION: u32 = 4;
 
 /// Space kept free at each screen edge, in DIPs (for bars and widgets that
 /// don't reserve their own).
@@ -224,7 +224,7 @@ impl Default for Settings {
             mouse_follows_focus: false,
             width_presets: vec![25, 33, 50, 66, 75],
             focus_border: true,
-            border_color: "#F59E0B".into(),
+            border_color: "#2B8CFF".into(),
             border_width: 3,
             border_glow: false,
             outline_others: false,
@@ -268,12 +268,12 @@ pub(crate) fn percent_to_fraction(p: u32) -> f32 {
     }
 }
 
-/// "#RRGGBB" -> 0xRRGGBB (amber if unreadable).
+/// "#RRGGBB" -> 0xRRGGBB (Strider blue if unreadable).
 pub(crate) fn parse_color(s: &str) -> u32 {
     u32::from_str_radix(s.trim().trim_start_matches('#'), 16)
         .ok()
         .filter(|v| *v <= 0xFFFFFF)
-        .unwrap_or(0xF59E0B)
+        .unwrap_or(0x2B8CFF)
 }
 
 impl Settings {
@@ -310,7 +310,13 @@ impl Settings {
             }
             // 1.1 brings its own light and dark themes. The accent switch was
             // on by default before, so it says nothing about what you chose.
-            s.use_system_accent = false;
+            if s.settings_version < 3 {
+                s.use_system_accent = false;
+            }
+            // The border used to start out amber. Strider is blue.
+            if s.border_color.eq_ignore_ascii_case("#F59E0B") {
+                s.border_color = Settings::default().border_color;
+            }
             s.settings_version = SETTINGS_VERSION;
         }
         s
@@ -665,12 +671,22 @@ mod tests {
         }
         .clamped();
         assert_eq!(s.width_presets, vec![25, 75]);
-        assert_eq!(s.border_color, "#F59E0B");
+        assert_eq!(s.border_color, "#2B8CFF");
         assert_eq!(s.dim_amount, 90);
         assert_eq!(s.border_width, 12);
         assert!(s.rules.is_empty());
         assert_eq!(percent_to_fraction(33), 1.0 / 3.0);
         assert_eq!(parse_color("#3366ff"), 0x3366FF);
+    }
+
+    #[test]
+    fn the_old_amber_border_turns_blue_once() {
+        let old = |v: u32, c: &str| Settings::from_json(&format!(r#"{{"settingsVersion":{v},"borderColor":"{c}","useSystemAccent":true}}"#));
+        assert_eq!(old(3, "#f59e0b").border_color, "#2B8CFF");
+        assert_eq!(old(1, "#F59E0B").border_color, "#2B8CFF");
+        assert_eq!(old(3, "#AA3366").border_color, "#AA3366", "a colour you chose stays");
+        assert_eq!(old(4, "#F59E0B").border_color, "#F59E0B", "choosing amber later is respected");
+        assert!(old(3, "#F59E0B").use_system_accent && !old(2, "#F59E0B").use_system_accent);
     }
 
     #[test]

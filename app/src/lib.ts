@@ -38,6 +38,12 @@ export function focusedWindow(strip: Pick<Strip, 'columns' | 'focused'>): Win | 
   return column?.windows.find(w => w.active) ?? column?.windows[0]
 }
 
+/** With titles hidden, windows are told apart by app and place: "Chrome · 2.1". */
+export function withTitles(strips: Strip[], hidden: boolean): Strip[] {
+  return strips.map(s => ({ ...s, columns: s.columns.map((c, i) => ({ ...c, windows: c.windows.map((w, j) =>
+    ({ ...w, title: hidden ? `${appName(w.exe)} · ${i + 1}.${j + 1}` : w.title || appName(w.exe) })) })) }))
+}
+
 export function plural(n: number, one: string, many = one + 's') {
   return `${n} ${n === 1 ? one : many}`
 }

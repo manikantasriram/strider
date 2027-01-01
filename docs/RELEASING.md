@@ -4,7 +4,7 @@ Everything happens on the developer’s PC. You need Inno Setup 6, and the updat
 
 ## Build and test
 
-1. Set the version in `Cargo.toml`, `app/package.json`, `app/src-tauri/tauri.conf.json` and `site/app/site.ts`. Raise the number in `config/update-build.txt`. A build number is used once.
+1. Set the version in `Cargo.toml`, `app/package.json`, `app/src/mock.ts`, `app/src-tauri/tauri.conf.json` and `site/app/site.ts`. Raise the number in `config/update-build.txt`. A build number is used once.
 2. Update `CHANGELOG.md` and the website’s release notes.
 3. Run every check in [TESTING.md](TESTING.md).
 4. Build the program and the installer:
@@ -24,8 +24,8 @@ The installer is in `target\installer`. Don’t rebuild it after this, because e
 1. Sign it for both channels, in Windows PowerShell:
 
 ```powershell
-powershell -File scripts\create-update.ps1 -Installer target\installer\Strider_1.1.0_x64-setup.exe -Channel stable
-powershell -File scripts\create-update.ps1 -Installer target\installer\Strider_1.1.0_x64-setup.exe -Channel beta
+powershell -File scripts\create-update.ps1 -Installer target\installer\Strider_<version>_x64-setup.exe -Channel stable
+powershell -File scripts\create-update.ps1 -Installer target\installer\Strider_<version>_x64-setup.exe -Channel beta
 ```
 
 2. Copy `target\update-feed\updates` over `site\public\updates` and remove the older numbered installers.

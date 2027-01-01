@@ -9,7 +9,7 @@ There is no hosted CI. Everything runs on a Windows PC, on a desktop of its own,
 | `node scripts/test-app.mjs` | The real app, button by button: every page, the tour, accessibility, and that quitting puts windows back |
 | `node scripts/test-input.mjs` | Real key presses and mouse movement, and recovery from a hang. Shows a test desktop for about 30 seconds, and only if you’ve been away from the PC for 3 minutes |
 | `node scripts/test-installer.mjs <new exe> [old exe]` | Installing, upgrading while running, undoing a broken update, and uninstalling |
-| `npm run check` in `site` | The built website |
+| `npm run check` in `site` | The built website: links, accessibility, the demo, the shortcut list, and that no yellow creeps into the blue design |
 
 The installer test uses its own name, “Strider Test”, so it never touches a real copy. Build the program for it with:
 

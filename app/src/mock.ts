@@ -27,6 +27,7 @@ const ACTIONS: [id: string, label: string, combo: string, caps?: string][] = [
   ['jump-1', 'jump to window 1', 'Ctrl+Alt+1', '1'],
   ['toggle-float', 'float / unfloat window', 'Ctrl+Alt+T', 'Enter'],
   ['toggle-zones', 'zones on/off', 'Ctrl+Alt+Z', 'Z'],
+  ['next-zone-layout', 'next zone layout', 'Ctrl+Alt+Shift+Z'],
   ['overview', 'overview: see every window', 'Ctrl+Alt+O', 'O'],
   ['undo', 'undo the last layout change', 'Ctrl+Alt+U', 'U'],
   ['focus-mode', 'focus mode: centre this window, dim the rest', 'Ctrl+Alt+Shift+F', '/'],
@@ -49,7 +50,7 @@ let settings: Settings = {
   innerGap: 8, outerGap: 8, align: 'edge', animMs: 180, animMode: 'async', widePresets: false,
   hotkeys: {}, extraHotkeys: { 'focus-right': 'Ctrl+Win+Alt+L' },
   reservedEdges: { top: 0, right: 0, bottom: 0, left: 0 }, focusFollowsMouse: false, mouseFollowsFocus: false,
-  widthPresets: [25, 33, 50, 66, 75], focusBorder: true, borderColor: '#F59E0B', borderWidth: 3, borderGlow: false,
+  widthPresets: [25, 33, 50, 66, 75], focusBorder: true, borderColor: '#2B8CFF', borderWidth: 3, borderGlow: false,
   outlineOthers: false, outlineColor: '#5C5C60', dimInactive: false, dimAmount: 30, indicator: true,
   rules: [{ app: 'Spotify.exe', action: 'pin-right', value: null, titleContains: '', display: '' }],
   autoMeetings: false, previewReconnect: false, appWorkspaces: {}, displayWorkspaces: {}, disabledDisplays: [],
@@ -84,7 +85,7 @@ let saved: Layout[] = [
 ]
 let pinned: string | null = 'Coding'
 let update: UpdateStatus = {
-  prefs: { check: true, download: true, onQuit: true, beta: false }, build: 3, available: null, ready: false, busy: false,
+  prefs: { check: true, download: true, onQuit: true, beta: false }, build: 4, available: null, ready: false, busy: false,
   message: 'Sample data. Updates work in the Windows app.',
 }
 
@@ -118,7 +119,7 @@ export const mock: Api = {
     keys: ['Left', 'Right', 'Up', 'Down', 'Home', 'End', 'PageUp', 'PageDown', 'Space', '[', ']', '=', '-', ',', '.', '/',
       ...'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789', ...Array.from({ length: 12 }, (_, i) => `F${i + 1}`)],
     defaults: Object.fromEntries(ACTIONS.map(([id, , combo]) => [id, combo])),
-    settingsPath: 'C:\\Users\\you\\AppData\\Roaming\\Strider\\settings.json', version: '1.1.0',
+    settingsPath: 'C:\\Users\\you\\AppData\\Roaming\\Strider\\settings.json', version: '1.1.1',
     capsKeys: ACTIONS.flatMap(([, label, , key]): [string, string][] => key ? [[key, label]] : []),
     showTour: new URLSearchParams(location.search).has('tour'),
   }),

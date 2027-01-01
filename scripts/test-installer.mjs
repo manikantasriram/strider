@@ -110,7 +110,7 @@ function make(exe, version) {
 }
 const s = { work, settings: join(home, 'settings.json'), layout: join(home, 'layouts', 'Writing.json'), layoutText: '{"name":"Writing","monitors":[]}' }
 mkdirSync(join(home, 'layouts'))
-s.new = make(newExe, '1.1.0'); s.old = oldExe && make(oldExe, '1.0.0'); s.broken = make(tool('probe'), '9.9.9') // exits at once
+s.new = make(newExe, '1.1.1'); s.old = oldExe && make(oldExe, '1.0.0'); s.broken = make(tool('probe'), '9.9.9') // exits at once
 console.log(`Installer: ${(statSync(s.new.installer).size / 1048576).toFixed(1)} MB`)
 writeFileSync(join(work, 'state.json'), JSON.stringify(s))
 let failed = false

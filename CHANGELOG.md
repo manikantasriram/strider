@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.1.1
+
+Windows 10 and 11, x64.
+
+- The original blue design is back, in Strider’s window and on the website. Everything added in 1.1.0 is still there and now fits that design.
+- The border around the focused window is blue. If you still had the amber one Strider came with, it changes once. A color you picked yourself stays.
+- Saved layouts and templates are on the Workspaces page again, and Displays is under Automation.
+- Changing one key of a shortcut can no longer take the keys of another command.
+
 ## 1.1.0
 
 Windows 10 and 11, x64.
