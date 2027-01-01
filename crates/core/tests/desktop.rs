@@ -333,6 +333,48 @@ fn a_layout_can_minimize_everything_else() {
     let _ = app.wait();
 }
 
+#[link(name = "user32")]
+unsafe extern "system" {
+    fn PostMessageW(hwnd: isize, msg: u32, wp: usize, lp: isize) -> i32;
+    fn SetWindowPos(hwnd: isize, after: isize, x: i32, y: i32, w: i32, h: i32, flags: u32) -> i32;
+}
+
+/// The messages Windows sends around sleep. Windows often shuffles windows
+/// while it wakes up, so this does too.
+#[test]
+#[ignore = "opens windows"]
+fn waking_up_puts_every_window_back() {
+    const WM_POWERBROADCAST: u32 = 0x0218;
+    let rig = Rig::new(4, quick());
+    rig.focus(rig.wins[3]);
+    rig.run(Action::SendToWorkspace(2));
+    rig.until("two workspaces", |v| spaces(v) == [(1, 3), (2, 1)]);
+    rig.focus(rig.wins[1]);
+    std::thread::sleep(Duration::from_millis(500));
+    let frames = || -> Vec<Rect> { rig.wins.iter().map(|w| frame(*w)).collect() };
+    let before = frames();
+    let host = window::top_level_windows()
+        .into_iter()
+        .find(|w| window::process_id(*w) == std::process::id() && window::title(*w) == "Strider")
+        .expect("Strider's hidden window");
+    for cycle in 0..3 {
+        // SAFETY: plain calls with windows of this test.
+        unsafe { PostMessageW(host.0, WM_POWERBROADCAST, 0x4, 0) };
+        for (i, w) in rig.wins.iter().enumerate() {
+            let at = 40 * (i as i32 + 1);
+            // SAFETY: as above. It returns once the window has moved.
+            assert_ne!(unsafe { SetWindowPos(w.0, 0, at, at, 500, 400, 0x0014) }, 0);
+        }
+        unsafe {
+            PostMessageW(host.0, WM_POWERBROADCAST, 0x12, 0);
+            PostMessageW(host.0, WM_POWERBROADCAST, 0x7, 0);
+        }
+        wait(&format!("every window is back after waking ({cycle})"), || frames() == before);
+        assert_eq!(spaces(&rig.views()), [(1, 3), (2, 1)]);
+    }
+    rig.quit();
+}
+
 /// Needs a second display. With one display it says so and checks nothing.
 #[test]
 #[ignore = "opens windows"]
