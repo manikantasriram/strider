@@ -12,6 +12,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod workspaces;
+mod backup;
 mod licensing;
 mod updater;
 mod watchdog;
@@ -333,6 +334,20 @@ fn second_launch(app: &AppHandle, argv: Vec<String>) {
         });
         return;
     }
+    // `--focus <app>` goes to that app's window; `--notify <text>` shows a
+    // short notice. For scripts and launchers, never from links.
+    if let Some(name) = value("--focus") {
+        let core = app.state::<StriderApp>().core.clone();
+        std::thread::spawn(move || {
+            core.ask(move |tx| Command::FocusApp(name, tx));
+        });
+        return;
+    }
+    if let Some(text) = value("--notify") {
+        let text: String = text.chars().filter(|c| !c.is_control()).take(200).collect();
+        app.state::<StriderApp>().core.send(Command::Notify(text));
+        return;
+    }
     let actions = actions_from_args(&argv);
     if actions.is_empty() {
         open_settings_at(app, page_from_args(&argv).as_deref());
@@ -596,6 +611,22 @@ fn window_diagnostics() -> WindowDiagnostics {
     }
 }
 
+/// The tray's hover text, e.g. "Strider · 3 of 8 · Workspace 2".
+fn tray_text(strips: &[strider_core::StripView]) -> String {
+    let Some(s) = strips.iter().find(|s| s.primary).or(strips.first()) else {
+        return "Strider".into();
+    };
+    let place = match s.focused {
+        Some(i) if !s.columns.is_empty() => format!("{} of {}", i + 1, s.columns.len()),
+        _ => "No windows".into(),
+    };
+    if s.workspace == 1 && s.workspaces.iter().all(|w| w.0 == 1) {
+        format!("Strider · {place}")
+    } else {
+        format!("Strider · {place} · Workspace {}", s.workspace)
+    }
+}
+
 /// Another window manager moves the same windows: say so, once per program.
 fn warn_about_conflicts(app: AppHandle) {
     if !only_from_args().is_empty() {
@@ -661,6 +692,8 @@ fn main() {
             get_strips,
             list_minis,
             layouts_list,
+            backup::export_settings,
+            backup::import_settings,
             workspaces::export_layout,
             workspaces::import_layout,
             workspaces::workspace_apps,
@@ -774,6 +807,14 @@ fn main() {
                     _ => {}
                 })
                 .on_tray_icon_event(|tray, event| {
+                    if let TrayIconEvent::Enter { .. } = event {
+                        let tray = tray.clone();
+                        std::thread::spawn(move || {
+                            let core = tray.app_handle().state::<StriderApp>().core.clone();
+                            let strips = core.ask(Command::Strips).unwrap_or_default();
+                            let _ = tray.set_tooltip(Some(tray_text(&strips)));
+                        });
+                    }
                     if let TrayIconEvent::Click {
                         button: MouseButton::Left,
                         button_state: MouseButtonState::Up,
@@ -859,6 +900,26 @@ mod tests {
 
     fn args(v: &[&str]) -> Vec<String> {
         v.iter().map(|s| s.to_string()).collect()
+    }
+
+    #[test]
+    fn tray_text_says_where_you_are() {
+        let mut s = strider_core::StripView {
+            history: vec![],
+            focusing: false,
+            display: "A".into(),
+            primary: true,
+            mode: "strip",
+            focused: None,
+            columns: vec![],
+            workspace: 1,
+            workspaces: vec![],
+        };
+        assert_eq!(tray_text(&[]), "Strider");
+        assert_eq!(tray_text(std::slice::from_ref(&s)), "Strider · No windows");
+        s.workspace = 2;
+        s.workspaces = vec![(1, 3)];
+        assert_eq!(tray_text(&[s]), "Strider · No windows · Workspace 2");
     }
 
     #[test]

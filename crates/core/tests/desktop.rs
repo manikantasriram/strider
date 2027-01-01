@@ -154,6 +154,12 @@ fn workspaces_hide_show_and_give_every_window_back() {
     wait("workspace 1 is back", || {
         hidden(moved) && (!hidden(rig.wins[0]) || !hidden(rig.wins[1]))
     });
+
+    // Going to a window goes to its workspace.
+    rig.focus(moved);
+    wait("its workspace is showing", || !hidden(moved) && hidden(rig.wins[0]));
+    assert_eq!(rig.core.ask(|tx| Command::FocusApp("strider-testwin".into(), tx)), Some(true));
+    assert_eq!(rig.core.ask(|tx| Command::FocusApp("not-open".into(), tx)), Some(false));
     rig.quit();
 }
 
@@ -258,6 +264,58 @@ fn outlines_come_and_go() {
     rig.core.ask(|tx| Command::Apply(quick(), tx)).unwrap();
     wait("outlines are gone", || overlays() == plain);
     rig.quit();
+}
+
+#[test]
+#[ignore = "opens windows"]
+fn the_scratchpad_leaves_the_strip_and_comes_back() {
+    let rig = Rig::new(3, quick());
+    let pad = rig.wins[1];
+    rig.focus(pad);
+    rig.run(Action::SetScratchpad);
+    rig.until("two windows stay tiled", |v| tiled(v) == 2);
+    wait("it is out of sight", || hidden(pad));
+    rig.run(Action::Scratchpad);
+    wait("it is showing", || !hidden(pad));
+    // Choosing another window gives the first one back.
+    rig.focus(rig.wins[0]);
+    rig.run(Action::SetScratchpad);
+    wait("the new one is out of sight", || hidden(rig.wins[0]));
+    rig.until("the first is tiled again", |v| {
+        v.iter().flat_map(|v| &v.columns).flat_map(|c| &c.windows).any(|w| w.id == pad.0.to_string())
+    });
+    // Quitting while it is hidden must bring it back (checked by `quit`).
+    rig.quit();
+}
+
+#[test]
+#[ignore = "opens windows"]
+fn a_layout_can_minimize_everything_else() {
+    let mut s = quick();
+    s.layout_hides_others = true;
+    let rig = Rig::new(3, s);
+    rig.run(Action::Workspace(2));
+    rig.run(Action::Workspace(1));
+    rig.focus(rig.wins[0]);
+    rig.run(Action::SendToWorkspace(2));
+    rig.until("two windows here", |v| spaces(v) == [(1, 2), (2, 1)]);
+    let saved = rig.core.ask(|tx| Command::SaveLayout("pair".into(), tx));
+    assert_eq!(saved, Some(Ok(2)));
+    // Bring the third window here, then ask for the pair.
+    rig.run(Action::Workspace(2));
+    rig.until("on workspace 2", |v| v.iter().any(|v| v.workspace == 2));
+    rig.run(Action::SendToWorkspace(1));
+    rig.until("all on workspace 1", |v| spaces(v) == [(1, 3)]);
+    rig.run(Action::Workspace(1));
+    let placed = rig.core.ask(|tx| Command::ApplyLayout("pair".into(), tx));
+    assert_eq!(placed, Some(Ok(2)));
+    wait("one window is minimized", || {
+        rig.wins.iter().filter(|w| WindowInfo::read(**w).minimized).count() == 1
+    });
+    rig.core.send(Command::Quit);
+    let mut app = rig.app;
+    let _ = app.kill();
+    let _ = app.wait();
 }
 
 #[test]

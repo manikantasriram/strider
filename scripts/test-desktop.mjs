@@ -8,9 +8,15 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
 const filter = process.argv[2] ?? "";
-const build = execFileSync("cargo", ["build", "--locked", "--tests", "--bins", "--message-format=json",
-  "-p", "strider-core", "-p", "strider-testwin", "-p", "strider-probe"],
-  { encoding: "utf8", stdio: ["ignore", "pipe", "inherit"], maxBuffer: 1 << 28 });
+let build;
+try {
+  build = execFileSync("cargo", ["build", "--locked", "--tests", "--bins", "--message-format=json-render-diagnostics",
+    "-p", "strider-core", "-p", "strider-testwin", "-p", "strider-probe"],
+    { encoding: "utf8", stdio: ["ignore", "pipe", "inherit"], maxBuffer: 1 << 28 });
+} catch {
+  console.error("the build failed");
+  process.exit(1);
+}
 const built = build.split("\n").filter((l) => l.startsWith("{")).map((l) => JSON.parse(l)).filter((m) => m.executable);
 const exe = (name, test) => built.find((m) => m.target.name === name && m.profile.test === test)?.executable;
 const suite = exe("desktop", true);

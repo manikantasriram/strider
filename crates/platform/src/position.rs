@@ -41,6 +41,13 @@ pub fn maximize(id: WinId) {
     let _ = unsafe { ShowWindowAsync(hwnd(id), SW_MAXIMIZE) };
 }
 
+/// Minimize without waiting on the app.
+pub fn minimize(id: WinId) {
+    use windows::Win32::UI::WindowsAndMessaging::SW_MINIMIZE;
+    // SAFETY: async show; returns immediately.
+    let _ = unsafe { ShowWindowAsync(hwnd(id), SW_MINIMIZE) };
+}
+
 /// The app hasn't answered messages for about 5 s.
 pub fn is_hung(id: WinId) -> bool {
     // SAFETY: read-only.

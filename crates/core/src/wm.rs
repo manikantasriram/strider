@@ -93,6 +93,8 @@ pub struct Options {
     pub display_workspaces: BTreeMap<String, String>,
     pub disabled_displays: Vec<String>,
     pub restore_session: bool,
+    /// Restoring a layout minimizes the windows that aren't in it.
+    pub layout_hides_others: bool,
     pub indicator_style: IndicatorStyle,
     /// Windows keep the height they opened with (aligned to the top).
     pub keep_height: bool,
@@ -145,6 +147,7 @@ impl Default for Options {
             display_workspaces: BTreeMap::new(),
             disabled_displays: Vec::new(),
             restore_session: true,
+            layout_hides_others: false,
             indicator_style: IndicatorStyle::default(),
             keep_height: false,
             scroll_pan: true,
@@ -202,6 +205,9 @@ pub enum Command {
     ApplyLayout(String, Sender<Result<usize, String>>),
     /// Icons for these windows' apps (one per app), for settings.
     Icons(Vec<isize>, Sender<Vec<AppIcon>>),
+    /// Go to an app's most recently used window, by executable name, on
+    /// whatever workspace it is. Replies false if it isn't tiled.
+    FocusApp(String, Sender<bool>),
     /// Show a short notice at the bottom of the screen.
     Notify(String),
     /// Put windows back and stop the core thread.
@@ -391,6 +397,10 @@ pub enum Action {
     Workspace(u8),
     /// Send the focused window to workspace 1-9 and stay here.
     SendToWorkspace(u8),
+    /// Show or hide the scratchpad window.
+    Scratchpad,
+    /// Make the focused window the scratchpad, or tile it again.
+    SetScratchpad,
 }
 
 const JUMP_IDS: [&str; 9] = [
@@ -669,13 +679,15 @@ pub const BINDINGS: &[(Action, Mods, u32, &str, &str)] = &[
     (Action::SendToWorkspace(7), CWA, b'7' as u32, "7", "send window to workspace 7"),
     (Action::SendToWorkspace(8), CWA, b'8' as u32, "8", "send window to workspace 8"),
     (Action::SendToWorkspace(9), CWA, b'9' as u32, "9", "send window to workspace 9"),
+    (Action::Scratchpad, CA, b'S' as u32, "S", "show or hide the scratchpad"),
+    (Action::SetScratchpad, CAS, b'S' as u32, "S", "make this window the scratchpad / tile it again"),
     (Action::Wider, CAS, EQUALS, "=", "a little wider"),
     (Action::Narrower, CAS, MINUS, "-", "a little narrower"),
 ];
 
 impl Action {
     /// Every action, in the order the settings app lists them.
-    pub const ALL: [Action; 71] = [
+    pub const ALL: [Action; 73] = [
         Action::CommandBar,
         Action::StartWorkspace,
         Action::FocusFirst,
@@ -749,6 +761,8 @@ impl Action {
         Action::SendToWorkspace(7),
         Action::SendToWorkspace(8),
         Action::SendToWorkspace(9),
+        Action::Scratchpad,
+        Action::SetScratchpad,
     ];
 
     fn binding(&self) -> &'static (Action, Mods, u32, &'static str, &'static str) {
@@ -806,6 +820,8 @@ impl Action {
             Action::Fill => "fill",
             Action::Wider => "wider",
             Action::Narrower => "narrower",
+            Action::Scratchpad => "scratchpad",
+            Action::SetScratchpad => "set-scratchpad",
             Action::Workspace(n) => WORKSPACE_IDS[(*n).clamp(1, 9) as usize - 1],
             Action::SendToWorkspace(n) => SEND_IDS[(*n).clamp(1, 9) as usize - 1],
         }
@@ -955,6 +971,9 @@ pub(crate) struct Wm {
     display_setup: String,
     recovery: Option<(String, Session)>,
     minis: HashMap<WinId, u32>,
+    /// The scratchpad window and whether it is showing. It is in `minis`
+    /// too, which keeps it on top and out of the strip.
+    scratch: Option<(WinId, bool)>,
     pending_workspace: Option<(WinId, String, String)>,
     /// Windows that flashed for attention, newest last (cleared on focus).
     attention: Vec<WinId>,
@@ -1236,6 +1255,7 @@ impl Wm {
             display_setup: String::new(),
             recovery: None,
             minis: HashMap::new(),
+            scratch: None,
             pending_workspace: None,
             attention: Vec::new(),
             managed_since: HashMap::new(),
@@ -1478,7 +1498,9 @@ impl Wm {
             !info.visible
                 || info.minimized
                 || info.cloaked != 0
-                || self.screen_of(w).is_none() && !self.floated.contains(&w)
+                || self.screen_of(w).is_none()
+                    && !self.floated.contains(&w)
+                    && !self.minis.contains_key(&w)
         })
     }
 
@@ -2300,7 +2322,7 @@ impl Wm {
                             self.notify(format!("Workspace {ws}"));
                         }
                         self.last_focused = Some(ev.win);
-                    } else if self.floated.contains(&ev.win) {
+                    } else if self.floated.contains(&ev.win) || self.minis.contains_key(&ev.win) {
                         self.last_focused = Some(ev.win);
                     }
                 }
@@ -2343,6 +2365,9 @@ impl Wm {
                 self.pending_adopt.retain(|w| *w != ev.win);
                 if ev.kind == Destroy {
                     self.minis.remove(&ev.win);
+                    if self.scratch.is_some_and(|(w, _)| w == ev.win) {
+                        self.scratch = None;
+                    }
                     self.fullscreen.remove(&ev.win);
                     self.pending_height.remove(&ev.win);
                     rescue::forget(ev.win);
@@ -3168,6 +3193,14 @@ impl Wm {
             self.focus_next_display();
             return;
         }
+        if action == Action::Scratchpad {
+            self.toggle_scratchpad();
+            return;
+        }
+        if action == Action::SetScratchpad {
+            self.set_scratchpad();
+            return;
+        }
         if let Action::Workspace(ws) = action {
             self.switch_workspace(ws);
             return;
@@ -3374,6 +3407,8 @@ impl Wm {
                 | Action::Fill
                 | Action::Workspace(_)
                 | Action::SendToWorkspace(_)
+                | Action::Scratchpad
+                | Action::SetScratchpad
                 | Action::ToggleFocusMode => false,
             }
         };
@@ -4124,6 +4159,10 @@ impl Wm {
                     let ok = !self.paused && self.window_op(WinId(id), op);
                     let _ = reply.send(ok);
                 }
+                Command::FocusApp(app, reply) => {
+                    let ok = !self.paused && self.focus_app(&app);
+                    let _ = reply.send(ok);
+                }
                 Command::Notify(text) => self.notify(text),
                 Command::Quit => self.shutdown(),
             }
@@ -4333,6 +4372,19 @@ impl Wm {
                 "applied layout \"{name}\": {placed} window(s) arranged"
             ));
             self.notify(format!("Layout \"{name}\": {placed} window(s) arranged"));
+            if self.opts.layout_hides_others {
+                for si in &visible {
+                    let s = &self.screens[*si];
+                    if !session.screens.iter().any(|x| x.monitor == s.monitor.name) {
+                        continue;
+                    }
+                    for w in s.strip.all_wins() {
+                        if !used.contains(&w) {
+                            position::minimize(w);
+                        }
+                    }
+                }
+            }
             self.scroll_and_apply_all();
             self.save_session();
         } else {
@@ -4421,7 +4473,76 @@ impl Wm {
         self.notify("Nothing to undo".to_string());
     }
 
+    /// Where the scratchpad sits: the middle of the display in use.
+    fn scratch_rect(&self) -> Rect {
+        let mi = self.current_display().map_or(0, |(mi, _)| mi);
+        let work = self.area_for(&self.monitors[mi]).work;
+        let (w, h) = (work.w * 3 / 5, work.h * 7 / 10);
+        Rect::new(work.x + (work.w - w) / 2, work.y + (work.h - h) / 2, w, h)
+    }
+
+    fn toggle_scratchpad(&mut self) {
+        let Some((win, showing)) = self.scratch.filter(|(w, _)| {
+            self.minis.get(w).is_some_and(|pid| window::process_id(*w) == *pid)
+        }) else {
+            self.scratch = None;
+            self.notify("No scratchpad yet. Focus a window and press its shortcut with Shift".into());
+            return;
+        };
+        if position::is_hung(win) {
+            return;
+        }
+        // Already out but behind other windows: bring it forward, don't hide.
+        if showing && window::foreground() == Some(win) {
+            self.hide_scratchpad(win);
+            return;
+        }
+        position::set_mini(win, Some(self.scratch_rect()));
+        self.scratch = Some((win, true));
+        let _ = position::focus(win);
+        self.fg_managed = false;
+        self.refresh_overlays(None);
+    }
+
+    fn hide_scratchpad(&mut self, win: WinId) {
+        let r = self.scratch_rect();
+        let mi = self.current_display().map_or(0, |(mi, _)| mi);
+        let mon = self.monitors[mi].rect;
+        let spot = parking_spot(&mon, &self.monitor_rects, r.w, r.h)
+            .unwrap_or_else(|| sliver(&mon, r.w, r.h, 5));
+        position::set_mini(win, Some(spot));
+        self.scratch = Some((win, false));
+        if let Some(si) = self.active_screen() {
+            self.focus_screen(si);
+        }
+    }
+
+    fn set_scratchpad(&mut self) {
+        let fg = window::foreground();
+        if let Some((win, true)) = self.scratch.filter(|(w, _)| fg == Some(*w)) {
+            self.toggle_mini(win);
+            self.notify("Tiled again".into());
+            return;
+        }
+        let Some(win) = self
+            .active_screen()
+            .and_then(|si| self.screens[si].strip.focused_win())
+        else {
+            return;
+        };
+        if let Some((old, _)) = self.scratch {
+            self.toggle_mini(old);
+        }
+        // Becoming a mini takes it out of the strip and keeps it on top.
+        if self.toggle_mini(win) {
+            self.scratch = Some((win, true));
+            self.hide_scratchpad(win);
+            self.notify("Saved as your scratchpad. Use its shortcut to show or hide it".into());
+        }
+    }
+
     fn release_minis(&mut self) {
+        self.scratch = None;
         for (win, pid) in self.minis.drain() {
             if window::process_id(win) == pid { position::set_mini(win, None); rescue::mark_mini(win, false); }
             else { rescue::forget(win); }
@@ -4433,7 +4554,12 @@ impl Wm {
             if window::process_id(win) != pid || !position::set_mini(win, None) { return false; }
             self.minis.remove(&win);
             rescue::mark_mini(win, false);
-            let info = WindowInfo::read(win);
+            let mut info = WindowInfo::read(win);
+            if self.scratch.is_some_and(|(w, _)| w == win) {
+                // It may be parked: tile it on the display in use.
+                info.frame = Some(self.scratch_rect());
+                self.scratch = None;
+            }
             if !info.minimized && let (Some(frame), Some(rect)) = (info.frame, info.window_rect) {
                 self.adopt(win, &info, frame, rect, false);
             }
@@ -4454,6 +4580,18 @@ impl Wm {
         self.undo.clear();
         self.scroll_and_apply_all();
         true
+    }
+
+    fn focus_app(&mut self, app: &str) -> bool {
+        let wanted = app_stem(app);
+        let mut wins: Vec<WinId> = self
+            .screens
+            .iter()
+            .flat_map(|s| s.strip.all_wins())
+            .filter(|w| self.meta.get(w).is_some_and(|m| app_stem(&m.0) == wanted))
+            .collect();
+        wins.sort_by_key(|w| self.recent.iter().position(|r| r == w).unwrap_or(usize::MAX));
+        wins.first().is_some_and(|w| self.window_op(*w, WinOp::Focus))
     }
 
     /// Focus `win` (scrolling it into view), then apply `op` to it.
@@ -4481,6 +4619,10 @@ impl Wm {
             }
             self.save_session();
             return true;
+        }
+        if !self.is_shown(si) {
+            let s = &self.screens[si];
+            self.shown.set(&s.monitor.name, s.desktop, s.workspace);
         }
         {
             let strip = &mut self.screens[si].strip;
@@ -5594,6 +5736,8 @@ pub const CAPS_LAYER: &[(u32, &str, Action)] = &[
     (0x47, "G", Action::FocusAttention),
     (0xBF, "/", Action::ToggleFocusMode),
     (0x0D, "Enter", Action::ToggleFloat),
+    (0x50, "P", Action::Scratchpad),
+    (0x49, "I", Action::SetScratchpad),
     (0xBB, "=", Action::Taller),
     (0xBD, "-", Action::Shorter),
     (0x30, "0", Action::EqualizeHeights),
@@ -5803,6 +5947,18 @@ fn title_rule_beats_legacy_default_and_ignores_case() {
     assert_eq!(matching_rule(&rules,"code.exe","work folder").unwrap().display, "right");
     assert_eq!(matching_rule(&rules,"CODE.exe","personal").unwrap().action, "float");
     assert!(matching_rule(&rules,"notepad.exe","work").is_none());
+}
+
+/// "Code.exe" and "code" name the same app.
+fn app_stem(app: &str) -> String {
+    let app = app.trim().to_ascii_lowercase();
+    app.strip_suffix(".exe").unwrap_or(&app).to_string()
+}
+
+#[test]
+fn apps_match_with_or_without_the_extension() {
+    assert_eq!(app_stem(" Code.exe"), app_stem("CODE"));
+    assert_ne!(app_stem("code"), app_stem("code-insiders.exe"));
 }
 
 fn mini_rect(area: Rect) -> Rect {

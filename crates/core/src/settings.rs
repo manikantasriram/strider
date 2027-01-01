@@ -70,6 +70,8 @@ pub struct Settings {
     pub display_workspaces: BTreeMap<String, String>,
     /// Monitor device names Strider leaves alone (e.g. a presentation screen).
     pub disabled_displays: Vec<String>,
+    /// Restoring a saved layout minimizes the windows that aren't in it.
+    pub layout_hides_others: bool,
     /// Bring column order and stacks back after a restart.
     pub restore_session: bool,
     /// Strip indicator look (all in DIPs, colours "#RRGGBB").
@@ -232,6 +234,7 @@ impl Default for Settings {
             app_workspaces: BTreeMap::new(),
             display_workspaces: BTreeMap::new(),
             disabled_displays: Vec::new(),
+            layout_hides_others: false,
             restore_session: true,
             indicator_style: IndicatorStyle::default(),
             keep_original_height: false,
@@ -415,6 +418,7 @@ impl Settings {
         opts.display_workspaces = self.display_workspaces.clone();
         opts.disabled_displays = self.disabled_displays.clone();
         opts.restore_session = self.restore_session;
+        opts.layout_hides_others = self.layout_hides_others;
         opts.indicator_style = self.indicator_style.clone().clamped();
         opts.keep_height = self.keep_original_height;
         opts.scroll_pan = self.scroll_pan;
