@@ -979,6 +979,9 @@ pub(crate) struct Wm {
     /// The display setup last seen (for display profiles).
     display_setup: String,
     recovery: Option<(String, Session)>,
+    /// Workspaces of displays that were unplugged, oldest first, so their
+    /// windows can go back when the display does.
+    away: Vec<Screen>,
     minis: HashMap<WinId, u32>,
     /// The scratchpad window and whether it is showing. It is in `minis`
     /// too, which keeps it on top and out of the strip.
@@ -1263,6 +1266,7 @@ impl Wm {
             focus_mode: None,
             display_setup: String::new(),
             recovery: None,
+            away: Vec::new(),
             minis: HashMap::new(),
             scratch: None,
             pending_workspace: None,
@@ -3895,6 +3899,7 @@ impl Wm {
         self.monitors = next;
         self.monitor_rects = self.monitors.iter().map(|m| m.rect).collect();
         let mut orphans: Vec<(u128, Vec<Column>)> = Vec::new();
+        let mut unplugged: Vec<Screen> = Vec::new();
         let mut i = 0;
         while i < self.screens.len() {
             if let Some(m) = self
@@ -3912,9 +3917,12 @@ impl Wm {
                 i += 1;
             } else {
                 let s = self.screens.remove(i);
-                orphans.push((s.desktop, s.strip.columns));
+                orphans.push((s.desktop, s.strip.columns.clone()));
+                unplugged.push(s);
             }
         }
+        self.away.retain(|a| unplugged.iter().all(|s| s.monitor.name != a.monitor.name));
+        self.away.extend(unplugged);
         for (desk, cols) in orphans {
             let to = self.screen_index(0, desk);
             self.screens[to].strip.columns.extend(cols);
@@ -3923,6 +3931,9 @@ impl Wm {
             }
         }
         self.cur = self.cur.filter(|c| *c < self.screens.len());
+        if !self.opts.preview_reconnect {
+            self.bring_back_away();
+        }
         self.adopt_missing();
         // Force every window to be re-placed: Windows may have moved them.
         self.targets.clear();
@@ -3952,6 +3963,39 @@ impl Wm {
                 self.log(format!("display setup changed: applying \"{setup}\""));
                 self.apply_layout(&l.session, &l.name);
             }
+        }
+    }
+
+    /// Displays that are connected again get the windows they had, in the
+    /// same columns and workspaces. Newest first, so a window that was moved
+    /// along twice ends up on the display it started on.
+    fn bring_back_away(&mut self) {
+        for i in (0..self.away.len()).rev() {
+            let name = &self.away[i].monitor.name;
+            let Some(mi) = self.monitors.iter().position(|m| m.name == *name) else {
+                continue;
+            };
+            if !self.enabled(mi) {
+                continue;
+            }
+            let back = self.away.remove(i);
+            let strip = still_open(&back.strip, |w| self.screen_of(w).is_some());
+            let wins = strip.all_wins();
+            if wins.is_empty() {
+                continue;
+            }
+            for w in &wins {
+                if let Some(si) = self.screen_of(*w) {
+                    self.screens[si].strip.remove(*w);
+                }
+            }
+            let si = self.workspace_index(mi, back.desktop, back.workspace);
+            if self.screens[si].strip.is_empty() {
+                self.screens[si].strip = strip;
+            } else {
+                self.screens[si].strip.columns.extend(strip.columns);
+            }
+            self.log(format!("{} is back: returned {} window(s)", back.monitor.name, wins.len()));
         }
     }
 
@@ -4748,6 +4792,7 @@ impl Wm {
         self.last_virtual.clear();
         self.dragging = None;
         self.pending_workspace = None;
+        self.away.clear();
         self.paused = true;
         self.clear_overlays();
         self.log(format!("paused: restored {n} windows"));
@@ -5908,6 +5953,20 @@ fn adaptive_width(physical: i32, scale: u32) -> u32 {
     }
 }
 
+/// `strip` without the windows that were closed in the meantime.
+fn still_open(strip: &Strip, open: impl Fn(WinId) -> bool) -> Strip {
+    let mut strip = strip.clone();
+    for w in strip.all_wins() {
+        if !open(w) {
+            strip.remove(w);
+        }
+    }
+    if strip.bento.is_some() {
+        strip.reflow_bento();
+    }
+    strip
+}
+
 // A pair of identical monitors swapped left-to-right is a different desk.
 // Ignore transient handles, taskbar changes and enumeration order.
 fn display_key(monitors: &[MonitorInfo]) -> String {
@@ -5934,6 +5993,19 @@ mod workspace_tests {
         assert_ne!(key,display_key(&[a.clone(),make("B",-1920)]));
         assert_ne!(key,display_key(&[a.clone(),MonitorInfo{dpi:144,..b}]));
         assert_ne!(key,display_key(&[a]));
+    }
+    #[test]
+    fn a_display_that_returns_gets_the_windows_still_open() {
+        let mut strip = Strip::new();
+        for (id, width) in [(1, 0.3), (2, 0.5), (3, 0.7)] {
+            strip.push(WinId(id), WidthSpec::Fraction(width));
+        }
+        assert_eq!(still_open(&strip, |_| true), strip);
+        let back = still_open(&strip, |w| w != WinId(2));
+        assert_eq!(back.all_wins(), vec![WinId(1), WinId(3)]);
+        assert_eq!(back.columns[1].width, WidthSpec::Fraction(0.7));
+        assert!(back.focused.is_some());
+        assert!(still_open(&strip, |_| false).is_empty());
     }
     #[test]
     fn widths_follow_available_logical_space() {

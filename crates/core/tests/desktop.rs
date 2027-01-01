@@ -333,6 +333,91 @@ fn a_layout_can_minimize_everything_else() {
     let _ = app.wait();
 }
 
+/// Needs a second display. With one display it says so and checks nothing.
+#[test]
+#[ignore = "opens windows"]
+fn two_displays_keep_their_own_strips() {
+    strider_platform::dpi::set_per_monitor_v2();
+    let screens = monitor::monitors();
+    if screens.len() < 2 {
+        println!("SKIPPED: connect a second display to run this test");
+        return;
+    }
+    let rig = Rig::new(4, quick());
+    // The display a window is on, and whether it fits that display's height.
+    let home = |w: WinId| {
+        let f = frame(w);
+        let (x, y) = (f.x + f.w / 2, f.y + f.h / 2);
+        screens.iter().position(|m| {
+            x >= m.rect.x && x < m.rect.right() && y >= m.rect.y && y < m.rect.bottom()
+        })
+    };
+    let fits = |w: WinId| {
+        home(w).is_some_and(|i| {
+            let (f, area) = (frame(w), screens[i].work_area);
+            f.y >= area.y && f.bottom() <= area.bottom() + 1 && f.h > area.h * 9 / 10
+        })
+    };
+    let count = || -> Vec<usize> { rig.views().iter().map(tiled_on).collect() };
+    let moved = rig.wins[0];
+    rig.focus(moved);
+    wait("it is on a display", || home(moved).is_some() && fits(moved));
+    let first = home(moved).unwrap();
+
+    // There: the window takes the other display's size and scaling.
+    rig.run(Action::NextDisplay);
+    wait("it moved to the other display and fits it", || {
+        home(moved).is_some_and(|i| i != first) && fits(moved)
+    });
+    let mut split = count();
+    split.sort();
+    assert_eq!(split, [1, 3]);
+
+    // Each display has its own workspaces, and commands go to the display in
+    // use. Windows reports no foreground window on an invisible desktop, so
+    // which display changes is what shows where the focus is.
+    let other = home(moved).unwrap();
+    let rest_shown = || rig.wins[1..].iter().any(|w| !hidden(*w) && home(*w) == Some(first));
+    // Without a foreground window Strider can't tell late focus news from new,
+    // so let it arrive before the next command.
+    let focus_other = || {
+        rig.run(Action::FocusDisplay);
+        std::thread::sleep(Duration::from_millis(250));
+    };
+    rig.run(Action::Workspace(5));
+    wait("focus followed the window: only its display changed", || hidden(moved) && rest_shown());
+    rig.run(Action::Workspace(1));
+    wait("its window is back", || !hidden(moved) && home(moved) == Some(other));
+    focus_other();
+    rig.run(Action::Workspace(6));
+    wait("focus went to the first display", || !rest_shown() && !hidden(moved));
+    rig.run(Action::Workspace(1));
+    wait("the first display is back", rest_shown);
+    focus_other();
+    rig.run(Action::Workspace(5));
+    wait("focus came back", || hidden(moved) && rest_shown());
+    rig.run(Action::Workspace(1));
+    wait("everything is showing again", || !hidden(moved) && rest_shown());
+
+    // Nothing that is parked on one display shows up on the other.
+    for w in &rig.wins[1..] {
+        assert!(home(*w) != Some(other), "{} is on the wrong display", window::title(*w));
+    }
+
+    // And back.
+    rig.focus(moved);
+    rig.run(Action::NextDisplay);
+    wait("it is back on the first display and fits it", || home(moved) == Some(first) && fits(moved));
+    let mut all = count();
+    all.sort();
+    assert_eq!(all, [0, 4]);
+    rig.quit();
+}
+
+fn tiled_on(v: &StripView) -> usize {
+    v.workspaces.iter().map(|w| w.1).sum()
+}
+
 #[test]
 #[ignore = "opens windows"]
 fn random_actions_never_lose_a_window() {
