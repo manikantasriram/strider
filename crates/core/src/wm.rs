@@ -296,6 +296,10 @@ pub struct StripView {
     pub mode: &'static str,
     pub focused: Option<usize>,
     pub columns: Vec<ColumnView>,
+    /// The workspace showing (1-9).
+    pub workspace: u8,
+    /// Every workspace with windows, and how many.
+    pub workspaces: Vec<(u8, usize)>,
 }
 
 /// State the settings app shows.
@@ -374,10 +378,23 @@ pub enum Action {
     Fill,
     Wider,
     Narrower,
+    /// Show numbered workspace 1-9 on this display.
+    Workspace(u8),
+    /// Send the focused window to workspace 1-9 and stay here.
+    SendToWorkspace(u8),
 }
 
 const JUMP_IDS: [&str; 9] = [
     "jump-1", "jump-2", "jump-3", "jump-4", "jump-5", "jump-6", "jump-7", "jump-8", "jump-9",
+];
+const WORKSPACE_IDS: [&str; 9] = [
+    "workspace-1", "workspace-2", "workspace-3", "workspace-4", "workspace-5", "workspace-6",
+    "workspace-7", "workspace-8", "workspace-9",
+];
+const SEND_IDS: [&str; 9] = [
+    "send-to-workspace-1", "send-to-workspace-2", "send-to-workspace-3", "send-to-workspace-4",
+    "send-to-workspace-5", "send-to-workspace-6", "send-to-workspace-7", "send-to-workspace-8",
+    "send-to-workspace-9",
 ];
 const JUMP_LABELS: [&str; 9] = [
     "jump to window 1",
@@ -402,6 +419,13 @@ const CAS: Mods = Mods {
     alt: true,
     ctrl: true,
     shift: true,
+};
+/// Ctrl+Win+Alt.
+const CWA: Mods = Mods {
+    win: true,
+    alt: true,
+    ctrl: true,
+    shift: false,
 };
 const LEFT: u32 = 0x25;
 const UP: u32 = 0x26;
@@ -618,17 +642,31 @@ pub const BINDINGS: &[(Action, Mods, u32, &str, &str)] = &[
         "V",
         "fill the screen with 2, 3, 4 or 1 windows",
     ),
+    (Action::Workspace(1), CAS, b'1' as u32, "1", "show workspace 1"),
+    (Action::Workspace(2), CAS, b'2' as u32, "2", "show workspace 2"),
+    (Action::Workspace(3), CAS, b'3' as u32, "3", "show workspace 3"),
+    (Action::Workspace(4), CAS, b'4' as u32, "4", "show workspace 4"),
+    (Action::Workspace(5), CAS, b'5' as u32, "5", "show workspace 5"),
+    (Action::Workspace(6), CAS, b'6' as u32, "6", "show workspace 6"),
+    (Action::Workspace(7), CAS, b'7' as u32, "7", "show workspace 7"),
+    (Action::Workspace(8), CAS, b'8' as u32, "8", "show workspace 8"),
+    (Action::Workspace(9), CAS, b'9' as u32, "9", "show workspace 9"),
+    (Action::SendToWorkspace(1), CWA, b'1' as u32, "1", "send window to workspace 1"),
+    (Action::SendToWorkspace(2), CWA, b'2' as u32, "2", "send window to workspace 2"),
+    (Action::SendToWorkspace(3), CWA, b'3' as u32, "3", "send window to workspace 3"),
+    (Action::SendToWorkspace(4), CWA, b'4' as u32, "4", "send window to workspace 4"),
+    (Action::SendToWorkspace(5), CWA, b'5' as u32, "5", "send window to workspace 5"),
+    (Action::SendToWorkspace(6), CWA, b'6' as u32, "6", "send window to workspace 6"),
+    (Action::SendToWorkspace(7), CWA, b'7' as u32, "7", "send window to workspace 7"),
+    (Action::SendToWorkspace(8), CWA, b'8' as u32, "8", "send window to workspace 8"),
+    (Action::SendToWorkspace(9), CWA, b'9' as u32, "9", "send window to workspace 9"),
     (Action::Wider, CAS, EQUALS, "=", "a little wider"),
     (Action::Narrower, CAS, MINUS, "-", "a little narrower"),
 ];
 
 impl Action {
     /// Every action, in the order the settings app lists them.
-    pub const ALL: [Action; 53] = [
-        Action::FocusDisplay,
-        Action::Fill,
-        Action::Wider,
-        Action::Narrower,
+    pub const ALL: [Action; 71] = [
         Action::CommandBar,
         Action::StartWorkspace,
         Action::FocusFirst,
@@ -678,6 +716,30 @@ impl Action {
         Action::ToggleBorder,
         Action::ToggleDim,
         Action::Quit,
+        // Newer actions go last: shortcuts register in this order, so a new
+        // default never takes a combo someone already uses for an older one.
+        Action::FocusDisplay,
+        Action::Fill,
+        Action::Wider,
+        Action::Narrower,
+        Action::Workspace(1),
+        Action::Workspace(2),
+        Action::Workspace(3),
+        Action::Workspace(4),
+        Action::Workspace(5),
+        Action::Workspace(6),
+        Action::Workspace(7),
+        Action::Workspace(8),
+        Action::Workspace(9),
+        Action::SendToWorkspace(1),
+        Action::SendToWorkspace(2),
+        Action::SendToWorkspace(3),
+        Action::SendToWorkspace(4),
+        Action::SendToWorkspace(5),
+        Action::SendToWorkspace(6),
+        Action::SendToWorkspace(7),
+        Action::SendToWorkspace(8),
+        Action::SendToWorkspace(9),
     ];
 
     fn binding(&self) -> &'static (Action, Mods, u32, &'static str, &'static str) {
@@ -735,6 +797,8 @@ impl Action {
             Action::Fill => "fill",
             Action::Wider => "wider",
             Action::Narrower => "narrower",
+            Action::Workspace(n) => WORKSPACE_IDS[(*n).clamp(1, 9) as usize - 1],
+            Action::SendToWorkspace(n) => SEND_IDS[(*n).clamp(1, 9) as usize - 1],
         }
     }
 
@@ -807,10 +871,12 @@ pub(crate) enum Input {
     Host(HostMsg),
 }
 
-/// One strip: a display on one virtual desktop.
+/// One strip: a numbered workspace of a display, on one virtual desktop.
 pub(crate) struct Screen {
     pub monitor: MonitorInfo,
     pub desktop: u128,
+    /// 1-9.
+    pub workspace: u8,
     pub area: Area,
     pub cfg: LayoutConfig,
     pub strip: Strip,
@@ -824,6 +890,10 @@ pub(crate) struct Wm {
     /// The screen the user is working on.
     cur: Option<usize>,
     current_desktop: u128,
+    shown: Shown,
+    /// The tiled window that last had focus, to tell "its window closed"
+    /// from "the user went to another one".
+    last_focused: Option<WinId>,
     vdm: Option<VirtualDesktops>,
     /// The foreground window is one of ours (tiled). Border/dims follow it.
     fg_managed: bool,
@@ -916,6 +986,58 @@ pub(crate) struct Wm {
     /// stopped on.
     mouse_at: Option<(i32, i32)>,
     hover: Option<WinId>,
+}
+
+/// Which numbered workspace each display shows, per virtual desktop.
+/// Workspace 1 until told otherwise.
+#[derive(Default)]
+struct Shown(HashMap<(String, u128), u8>);
+
+impl Shown {
+    fn get(&self, monitor: &str, desktop: u128) -> u8 {
+        self.0
+            .iter()
+            .find(|((m, d), _)| m == monitor && *d == desktop)
+            .map_or(1, |(_, ws)| *ws)
+    }
+
+    fn set(&mut self, monitor: &str, desktop: u128, ws: u8) {
+        self.0.insert((monitor.to_string(), desktop), ws.clamp(1, 9));
+    }
+}
+
+#[cfg(test)]
+mod workspace_number_tests {
+    use super::*;
+
+    #[test]
+    fn every_display_and_desktop_has_its_own_workspace() {
+        let mut s = Shown::default();
+        assert_eq!(s.get("A", 1), 1);
+        s.set("A", 1, 4);
+        s.set("B", 1, 200);
+        assert_eq!((s.get("A", 1), s.get("A", 2), s.get("B", 1)), (4, 1, 9));
+    }
+
+    #[test]
+    fn action_ids_and_default_keys_are_unique() {
+        let (mut ids, mut keys) = (std::collections::HashSet::new(), std::collections::HashSet::new());
+        for a in Action::ALL {
+            assert!(ids.insert(a.id()), "{} twice", a.id());
+            assert!(keys.insert(a.default_combo().name()), "{} twice", a.default_combo().name());
+            assert_eq!(Action::from_id(a.id()), Some(a));
+            assert!(!a.label().is_empty());
+        }
+        assert_eq!(ids.len(), BINDINGS.len());
+    }
+
+    #[test]
+    fn new_shortcuts_register_after_every_older_one() {
+        let quit = Action::ALL.iter().position(|a| *a == Action::Quit);
+        for new in [Action::Fill, Action::FocusDisplay, Action::Workspace(1)] {
+            assert!(Action::ALL.iter().position(|a| *a == new) > quit);
+        }
+    }
 }
 
 /// The same windows, in any order?
@@ -1066,6 +1188,8 @@ impl Wm {
             screens: Vec::new(),
             cur: None,
             current_desktop: 0,
+            shown: Shown::default(),
+            last_focused: None,
             vdm: VirtualDesktops::new(),
             fg_managed: true,
             dragging: None,
@@ -1198,12 +1322,19 @@ impl Wm {
     }
 
     /// Find or create the strip for monitor `mi` on desktop `desk`.
+    /// (its workspace showing now).
     fn screen_index(&mut self, mi: usize, desk: u128) -> usize {
+        let ws = self.shown.get(&self.monitors[mi].name, desk);
+        self.workspace_index(mi, desk, ws)
+    }
+
+    /// Find or create one numbered workspace of monitor `mi`.
+    fn workspace_index(&mut self, mi: usize, desk: u128, ws: u8) -> usize {
         let name = self.monitors[mi].name.clone();
         if let Some(i) = self
             .screens
             .iter()
-            .position(|s| s.monitor.name == name && s.desktop == desk)
+            .position(|s| s.monitor.name == name && s.desktop == desk && s.workspace == ws)
         {
             return i;
         }
@@ -1213,6 +1344,7 @@ impl Wm {
         self.screens.push(Screen {
             monitor: m,
             desktop: desk,
+            workspace: ws,
             area,
             cfg,
             strip: Strip::new(),
@@ -1226,20 +1358,124 @@ impl Wm {
             .position(|s| s.strip.index_of(win).is_some())
     }
 
-    /// Screens on the desktop the user is looking at.
+    /// Is this screen's workspace the one its display shows?
+    fn is_shown(&self, si: usize) -> bool {
+        let s = &self.screens[si];
+        s.workspace == self.shown.get(&s.monitor.name, s.desktop)
+    }
+
+    fn on_this_desktop(&self, si: usize) -> bool {
+        let d = self.screens[si].desktop;
+        d == 0 || self.current_desktop == 0 || d == self.current_desktop
+    }
+
+    /// Screens the user is looking at: on this virtual desktop, each
+    /// display's current workspace.
     fn visible_screens(&self) -> Vec<usize> {
         (0..self.screens.len())
-            .filter(|i| {
-                let d = self.screens[*i].desktop;
-                d == 0 || self.current_desktop == 0 || d == self.current_desktop
-            })
+            .filter(|i| self.on_this_desktop(*i) && self.is_shown(*i))
             .collect()
+    }
+
+    /// The display the user is working on, even if it has no windows.
+    fn current_display(&self) -> Option<(usize, u128)> {
+        let index = |name: &str| self.monitors.iter().position(|m| m.name == name);
+        if let Some(s) = self.cur.and_then(|c| self.screens.get(c)) {
+            return Some((index(&s.monitor.name)?, s.desktop));
+        }
+        let (x, y) = overlay::cursor_pos()?;
+        let mi = self.monitor_index_for(&Rect::new(x, y, 1, 1))?;
+        Some((mi, self.current_desktop))
+    }
+
+    /// Show workspace `ws` on the display in use. The other workspace's
+    /// windows are parked off-screen, like columns scrolled out of view.
+    fn switch_workspace(&mut self, ws: u8) {
+        let _ = self.active_screen();
+        let Some((mi, desk)) = self.current_display().filter(|(mi, _)| self.enabled(*mi)) else {
+            return;
+        };
+        let name = self.monitors[mi].name.clone();
+        if self.shown.get(&name, desk) != ws {
+            if self.focus_mode.is_some() {
+                self.toggle_focus_mode();
+            }
+            self.overview.close();
+            self.shown.set(&name, desk, ws);
+        }
+        let si = self.workspace_index(mi, desk, ws);
+        self.cur = Some(si);
+        self.scroll_and_apply(si);
+        self.focus_screen(si);
+        self.log(format!("workspace {ws} on {name}"));
+        self.notify(format!("Workspace {ws}"));
+        self.show_indicator(si);
+        if let Some(w) = self.screens[si].strip.focused_win() {
+            self.bring_mouse(w);
+        }
+    }
+
+    /// Give keyboard focus to this screen's window, or to the desktop if it
+    /// has none, so typing never goes to a window that is out of sight.
+    fn focus_screen(&mut self, si: usize) {
+        let win = self.screens[si].strip.focused_win();
+        self.last_focused = win;
+        let target = win.filter(|w| !position::is_hung(*w)).or_else(window::desktop_window);
+        if let Some(w) = target {
+            let _ = position::focus(w);
+        }
+        self.fg_managed = win.is_some();
+        self.refresh_overlays(None);
+    }
+
+    /// Move the focused window to workspace `ws` of its display; stay here.
+    fn send_to_workspace(&mut self, si: usize, ws: u8) {
+        let s = &self.screens[si];
+        let Some(win) = s.strip.focused_win().filter(|_| s.workspace != ws) else {
+            self.show_indicator(si);
+            return;
+        };
+        let desk = s.desktop;
+        let width = s.strip.columns[s.strip.focused.unwrap_or(0)].width;
+        let Some(mi) = self.monitors.iter().position(|m| m.name == s.monitor.name) else {
+            return;
+        };
+        if self.focus_mode.is_some() {
+            self.toggle_focus_mode();
+        }
+        self.screens[si].strip.remove(win);
+        self.screens[si].strip.reflow_bento();
+        let to = self.workspace_index(mi, desk, ws);
+        let strip = &mut self.screens[to].strip;
+        strip.insert_right_of_focused(win, width);
+        strip.reflow_bento();
+        if strip.zones.is_some() {
+            strip.zone_adopt(win);
+        }
+        self.cur = Some(si);
+        self.log(format!("sent window to workspace {ws}"));
+        self.notify(format!("Sent to workspace {ws}"));
+        self.scroll_and_apply(si);
+        self.focus_screen(si);
+    }
+
+    /// Did the window that had focus just close, hide or minimize? Windows
+    /// then activates some other window, which isn't the user's choice.
+    fn focus_was_lost(&self) -> bool {
+        self.last_focused.is_some_and(|w| {
+            let info = WindowInfo::read(w);
+            !info.visible
+                || info.minimized
+                || info.cloaked != 0
+                || self.screen_of(w).is_none() && !self.floated.contains(&w)
+        })
     }
 
     /// The screen actions apply to: the one with the focused window.
     fn active_screen(&mut self) -> Option<usize> {
         if let Some(fg) = window::foreground()
             && let Some(si) = self.screen_of(fg)
+            && self.is_shown(si)
         {
             self.cur = Some(si);
         }
@@ -1658,9 +1894,16 @@ impl Wm {
         {
             self.screens[si].strip.focus_win(fg);
             self.cur = Some(si);
+            self.last_focused = Some(fg);
+            // Whatever the user is looking at stays in view.
+            let s = &self.screens[si];
+            self.shown.set(&s.monitor.name, s.desktop, s.workspace);
         }
         if self.cur.is_none() {
-            self.cur = (0..self.screens.len()).find(|i| !self.screens[*i].strip.is_empty());
+            self.cur = self
+                .visible_screens()
+                .into_iter()
+                .find(|i| !self.screens[*i].strip.is_empty());
         }
         self.log(format!(
             "{} windows in {} strip(s)",
@@ -1737,7 +1980,11 @@ impl Wm {
             if columns.is_empty() {
                 continue;
             }
-            let si = self.screen_index(mi, desk);
+            let ws = ss.workspace.clamp(1, 9);
+            if ss.showing {
+                self.shown.set(&ss.monitor, desk, ws);
+            }
+            let si = self.workspace_index(mi, desk, ws);
             for j in &taken {
                 let (id, frame, wr, info) = &live[*j];
                 rescue::remember(*id, *wr, position::is_maximized(*id));
@@ -1780,7 +2027,9 @@ impl Wm {
             .iter()
             .enumerate()
             .filter(|(i, s)| !s.strip.is_empty() && (!visible_only || visible.contains(i)))
-            .map(|(_, s)| SavedScreen {
+            .map(|(i, s)| SavedScreen {
+                workspace: s.workspace,
+                showing: self.is_shown(i),
                 monitor: s.monitor.name.clone(),
                 desktop: format!("{:x}", s.desktop),
                 focused: s.strip.focused,
@@ -2015,6 +2264,33 @@ impl Wm {
                         if d != 0 && d != self.current_desktop {
                             self.current_desktop = d; // switched virtual desktop
                         }
+                        if !self.is_shown(si) {
+                            // Late news about a window that no longer has
+                            // focus must not switch anything.
+                            if window::foreground() != Some(ev.win) {
+                                return;
+                            }
+                            if self.focus_was_lost()
+                                && let Some(here) = self.cur.filter(|c| {
+                                    *c < self.screens.len() && self.is_shown(*c)
+                                })
+                            {
+                                self.focus_screen(here);
+                                return;
+                            }
+                            // Alt+Tab, the taskbar or search: go there.
+                            let s = &self.screens[si];
+                            let (name, desk, ws) =
+                                (s.monitor.name.clone(), s.desktop, s.workspace);
+                            self.shown.set(&name, desk, ws);
+                            self.cur = Some(si);
+                            self.screens[si].strip.focus_win(ev.win);
+                            self.scroll_and_apply(si);
+                            self.notify(format!("Workspace {ws}"));
+                        }
+                        self.last_focused = Some(ev.win);
+                    } else if self.floated.contains(&ev.win) {
+                        self.last_focused = Some(ev.win);
                     }
                 }
                 if let Some(si) = managed {
@@ -2435,7 +2711,7 @@ impl Wm {
                 .position(|r| r == w)
                 .unwrap_or(usize::MAX)
         });
-        let multi = self.screens.len() > 1;
+        let multi = self.monitors.len() > 1;
         let items: Vec<SearchItem> = wins
             .iter()
             .map(|(w, i)| {
@@ -2446,6 +2722,8 @@ impl Wm {
                 });
                 let note = if hidden {
                     "tab".to_string()
+                } else if !self.is_shown(*i) {
+                    format!("workspace {}", sc.workspace)
                 } else if multi {
                     sc.monitor.name.trim_start_matches(r"\\.\").to_string()
                 } else {
@@ -2479,14 +2757,21 @@ impl Wm {
             .hotkey_statuses()
             .iter()
             .filter(|h| h.ok && !h.combo.is_empty())
-            .filter(|h| !h.action.starts_with("jump-") || h.action == "jump-1")
+            .filter(|h| {
+                !(h.action.starts_with("jump-")
+                    || h.action.starts_with("workspace-")
+                    || h.action.starts_with("send-to-workspace-"))
+                    || h.action.ends_with("-1")
+                    || h.action == "jump-search"
+            })
             .map(|h| {
-                let label = if h.action == "jump-1" {
-                    "jump to window 1-9".to_string()
+                let family = h.action.ends_with("-1");
+                let label = if family {
+                    format!("{}-9", h.label)
                 } else {
                     h.label.to_string()
                 };
-                let combo = if h.action == "jump-1" {
+                let combo = if family {
                     h.combo.replace('1', "1-9")
                 } else {
                     h.combo.clone()
@@ -2533,6 +2818,8 @@ impl Wm {
             "pin to",
             "float",
             "send to next",
+            "show workspace",
+            "send window to",
             "focus the next",
             "focus border",
             "dim inactive",
@@ -2562,16 +2849,19 @@ impl Wm {
         let entries = if caps {
             CAPS_LAYER
                 .iter()
-                .filter(|(_, _, a)| !matches!(a, Action::Jump(n) if *n > 1))
+                .filter(|(_, _, a)| !matches!(a, Action::Jump(n) | Action::Workspace(n) if *n > 1))
                 .map(|(_, k, a)| {
                     let what = match a {
                         Action::Bento => "bento grid / pop out all".to_string(),
                         Action::Jump(1) => "jump to window 1-9".to_string(),
+                        Action::Workspace(1) => "show workspace 1-9".to_string(),
                         _ => a.label().to_string(),
                     };
                     (
                         if *k == "1" {
                             "1-9".to_string()
+                        } else if *k == "F1" {
+                            "F1-F9".to_string()
                         } else {
                             k.to_string()
                         },
@@ -2867,11 +3157,19 @@ impl Wm {
             self.focus_next_display();
             return;
         }
+        if let Action::Workspace(ws) = action {
+            self.switch_workspace(ws);
+            return;
+        }
         let Some(si) = self.active_screen() else {
             return;
         };
         if action == Action::Fill {
             self.fill_screen(si);
+            return;
+        }
+        if let Action::SendToWorkspace(ws) = action {
+            self.send_to_workspace(si, ws);
             return;
         }
         if matches!(action, Action::ToggleZones | Action::NextZoneLayout) {
@@ -3063,6 +3361,8 @@ impl Wm {
                 | Action::StartWorkspace
                 | Action::FocusDisplay
                 | Action::Fill
+                | Action::Workspace(_)
+                | Action::SendToWorkspace(_)
                 | Action::ToggleFocusMode => false,
             }
         };
@@ -3852,6 +4152,13 @@ impl Wm {
         self.monitors.iter().enumerate()
             .filter(|(mi, _)| self.enabled(*mi))
             .map(|(_, monitor)| {
+                let mut workspaces: Vec<(u8, usize)> = (0..self.screens.len())
+                    .filter(|i| self.on_this_desktop(*i))
+                    .map(|i| &self.screens[i])
+                    .filter(|s| s.monitor.name == monitor.name && !s.strip.is_empty())
+                    .map(|s| (s.workspace, s.strip.window_count()))
+                    .collect();
+                workspaces.sort_unstable();
                 let Some(s) = visible.iter().map(|&si| &self.screens[si])
                     .find(|s| s.monitor.name == monitor.name) else {
                     return StripView {
@@ -3862,6 +4169,8 @@ impl Wm {
                         mode: "strip",
                         focused: None,
                         columns: Vec::new(),
+                        workspace: self.shown.get(&monitor.name, self.current_desktop),
+                        workspaces,
                     };
                 };
                 let usable_w = usable(&s.area.work, &s.cfg).w.max(1);
@@ -3901,7 +4210,8 @@ impl Wm {
                     .collect();
                 StripView {
                     history: self.undo.iter().rev()
-                        .filter(|u| u.monitor == s.monitor.name && u.desktop == s.desktop)
+                        .filter(|u| u.monitor == s.monitor.name && u.desktop == s.desktop
+                            && u.workspace == s.workspace)
                         .map(|u| (u.id, u.label)).collect(),
                     focusing: self.focus_mode.is_some(),
                     display: s.monitor.name.clone(),
@@ -3915,6 +4225,8 @@ impl Wm {
                     },
                     focused: s.strip.focused,
                     columns,
+                    workspace: s.workspace,
+                    workspaces,
                 }
             })
             .collect()
@@ -4026,6 +4338,7 @@ impl Wm {
             id: self.history_id,
             monitor: s.monitor.name.clone(),
             desktop: s.desktop,
+            workspace: s.workspace,
             strip: before,
             label,
         });
@@ -4041,7 +4354,8 @@ impl Wm {
             .find(|&i| self.screens[i].monitor.name == monitor) else { return false; };
         let screen = &self.screens[si];
         let Some(step) = self.undo.iter().find(|u| u.id == id &&
-            u.monitor == monitor && u.desktop == screen.desktop) else { return false; };
+            u.monitor == monitor && u.desktop == screen.desktop
+            && u.workspace == screen.workspace) else { return false; };
         let before = screen.strip.clone();
         let mut restored = restore_like(&before, &step.strip);
         if restored.bento.is_some() { restored.reflow_bento(); }
@@ -4059,14 +4373,17 @@ impl Wm {
         let Some(si) = self.active_screen() else {
             return;
         };
-        let (monitor, desktop) = (
+        let (monitor, desktop, workspace) = (
             self.screens[si].monitor.name.clone(),
             self.screens[si].desktop,
+            self.screens[si].workspace,
         );
         while let Some(pos) = self
             .undo
             .iter()
-            .rposition(|u| u.monitor == monitor && u.desktop == desktop)
+            .rposition(|u| {
+                u.monitor == monitor && u.desktop == desktop && u.workspace == workspace
+            })
         {
             let step = self.undo.remove(pos);
             let restored = restore_like(&self.screens[si].strip, &step.strip);
@@ -4450,6 +4767,7 @@ impl Wm {
                 }
             }
         }
+        self.park_hidden_workspaces();
         self.host.set_timer(SESSION_TIMER, 1000);
         self.anims = anims;
         if self.anims.is_empty() {
@@ -4470,6 +4788,29 @@ impl Wm {
         self.animator.set_active(true);
         let f = self.in_flight();
         self.refresh_overlays(Some(&f));
+    }
+
+    /// Keep the windows of workspaces that aren't showing off-screen.
+    fn park_hidden_workspaces(&mut self) {
+        for si in 0..self.screens.len() {
+            if self.is_shown(si) || !self.on_this_desktop(si) {
+                continue;
+            }
+            let s = &self.screens[si];
+            let mon = s.monitor.rect;
+            for p in plan(&s.strip, &s.cfg, &s.area) {
+                let (w, h) = p.size;
+                let spot = parking_spot(&mon, &self.monitor_rects, w, h)
+                    .unwrap_or_else(|| sliver(&mon, w, h, 5));
+                // A maximized or full-screen window leaves with the rest.
+                self.fullscreen.remove(&p.win);
+                self.targets.insert(p.win, (spot, false));
+                if window::frame_bounds(p.win).is_some_and(|f| close(&f, &spot)) {
+                    continue;
+                }
+                let _ = self.place(p.win, spot, "other workspace");
+            }
+        }
     }
 
     /// One animation frame from the animator thread (DESIGN.md 5.2).
@@ -5181,6 +5522,7 @@ struct UndoStep {
     id: u64,
     monitor: String,
     desktop: u128,
+    workspace: u8,
     strip: Strip,
     label: &'static str,
 }
@@ -5237,6 +5579,15 @@ pub const CAPS_LAYER: &[(u32, &str, Action)] = &[
     (0x37, "7", Action::Jump(7)),
     (0x38, "8", Action::Jump(8)),
     (0x39, "9", Action::Jump(9)),
+    (0x70, "F1", Action::Workspace(1)),
+    (0x71, "F2", Action::Workspace(2)),
+    (0x72, "F3", Action::Workspace(3)),
+    (0x73, "F4", Action::Workspace(4)),
+    (0x74, "F5", Action::Workspace(5)),
+    (0x75, "F6", Action::Workspace(6)),
+    (0x76, "F7", Action::Workspace(7)),
+    (0x77, "F8", Action::Workspace(8)),
+    (0x78, "F9", Action::Workspace(9)),
 ];
 
 /// The action for CapsLock + `vk`, if any.
@@ -5280,6 +5631,7 @@ mod caps_layer_tests {
                     | Action::ToggleDim
                     | Action::PopOutLeft
                     | Action::PopOutAll
+                    | Action::SendToWorkspace(_)
             );
             assert!(
                 rare || covered.contains(&a),
@@ -5460,7 +5812,7 @@ fn small_and_negative_origin_monitors_keep_mini_windows_visible() {
 #[test]
 fn reconnect_selection_prunes_empty_monitors_and_resets_missing_tab() {
     let screen = |monitor: &str, names: &[&str]| SavedScreen {
-        monitor: monitor.into(), desktop:"0".into(), focused:Some(0),
+        monitor: monitor.into(), desktop:"0".into(), focused:Some(0), workspace:1, showing:true,
         columns: vec![SavedColumn { active:names.len()-1, width:0.5, pinned:None, tabbed:true,
             tiles:names.iter().map(|exe|SavedTile{hwnd:0,exe:exe.to_string(),class:String::new(),
                 title:"private".into(),weight:1.0}).collect() }]

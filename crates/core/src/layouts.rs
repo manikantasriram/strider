@@ -198,7 +198,7 @@ fn decode(text: &str, monitors: &[String]) -> Result<Session,String> {
         }
         let monitor = monitors.get(c.screen).unwrap_or(&monitors[0]);
         let i = session.screens.iter().position(|s| &s.monitor == monitor).unwrap_or_else(|| {
-            session.screens.push(SavedScreen { monitor: monitor.clone(), desktop:"0".into(), focused:None, columns:vec![] });
+            session.screens.push(SavedScreen { monitor: monitor.clone(), desktop:"0".into(), focused:None, columns:vec![], workspace:1, showing:true });
             session.screens.len()-1
         });
         session.screens[i].columns.push(SavedColumn {

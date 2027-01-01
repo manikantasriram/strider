@@ -23,6 +23,21 @@ pub struct SavedScreen {
     pub desktop: String,
     pub columns: Vec<SavedColumn>,
     pub focused: Option<usize>,
+    /// Numbered workspace on that display (1-9). Files from before
+    /// workspaces have neither field: everything is on workspace 1.
+    #[serde(default = "first_workspace")]
+    pub workspace: u8,
+    /// Was this the workspace showing?
+    #[serde(default = "yes")]
+    pub showing: bool,
+}
+
+fn first_workspace() -> u8 {
+    1
+}
+
+fn yes() -> bool {
+    true
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -192,9 +207,18 @@ mod tests {
                     pinned: Some("left".into()),
                 }],
                 focused: Some(0),
+                workspace: 3,
+                showing: false,
             }],
         };
         let json = serde_json::to_string(&s).unwrap();
         assert_eq!(serde_json::from_str::<Session>(&json).unwrap(), s);
+    }
+
+    #[test]
+    fn a_session_from_version_1_0_opens_on_workspace_one() {
+        let old = r#"{"screens":[{"monitor":"A","desktop":"0","columns":[],"focused":null}]}"#;
+        let s: Session = serde_json::from_str(old).unwrap();
+        assert_eq!((s.screens[0].workspace, s.screens[0].showing), (1, true));
     }
 }

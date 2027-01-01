@@ -52,6 +52,13 @@ pub fn top_level_windows() -> Vec<WinId> {
 }
 
 /// The window that currently has keyboard focus.
+pub fn desktop_window() -> Option<WinId> {
+    // SAFETY: plain query.
+    let h = unsafe { windows::Win32::UI::WindowsAndMessaging::GetShellWindow() };
+    (!h.is_invalid()).then_some(WinId(h.0 as isize))
+}
+
+/// The window with keyboard focus, if any.
 pub fn foreground() -> Option<WinId> {
     // SAFETY: read-only.
     let h = unsafe { windows::Win32::UI::WindowsAndMessaging::GetForegroundWindow() };
